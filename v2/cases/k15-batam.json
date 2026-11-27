@@ -86,7 +86,9 @@
       "apply_escalation": "Investasi!C15/C21 tidak dirujuk sel mana pun (A27); keputusan 2026-11-27: opsi, default mati",
       "teu_weight_dwt_ratio": "Muatan!AD5 = 90%*AC5",
       "berth_loa_min_ratio": "Keputusan data K15 (2026-11-21): dermaga ≥ 85% LOA",
-      "cargo_per_call_mode": "Model!N41 = D/F"
+      "cargo_per_call_mode": "Model!N41 = D/F",
+      "om_rate_infra": "Excel K15 tanpa O&M terminal; keputusan 2026-11-27: parameter, bawaan 0 (A31)",
+      "om_rate_equipment": "Excel K15 tanpa O&M terminal; keputusan 2026-11-27: parameter, bawaan 0 (A31)"
     },
     "at_hours": 2.0,
     "wt_hours": 2.0,
@@ -254,6 +256,26 @@
     "escalation_infra": 0.01,
     "escalation_equipment": 0.01,
     "apply_escalation": false,
+    "economic_life": {
+      "refs": {
+        "berth": "Keputusan 2026-11-27: umur ekonomis bawaan per kategori (Excel K15 membagi investasi awal 20 th tanpa bunga, A31)",
+        "waterside": "Keputusan 2026-11-27: umur ekonomis bawaan per kategori (Excel K15 membagi investasi awal 20 th tanpa bunga, A31)",
+        "storage": "Keputusan 2026-11-27: umur ekonomis bawaan per kategori (Excel K15 membagi investasi awal 20 th tanpa bunga, A31)",
+        "pipeline": "Keputusan 2026-11-27: umur ekonomis bawaan per kategori (Excel K15 membagi investasi awal 20 th tanpa bunga, A31)",
+        "handling": "Keputusan 2026-11-27: umur ekonomis bawaan per kategori (Excel K15 membagi investasi awal 20 th tanpa bunga, A31)",
+        "yard_equipment": "Keputusan 2026-11-27: umur ekonomis bawaan per kategori (Excel K15 membagi investasi awal 20 th tanpa bunga, A31)",
+        "trucks": "Keputusan 2026-11-27: umur ekonomis bawaan per kategori (Excel K15 membagi investasi awal 20 th tanpa bunga, A31)"
+      },
+      "berth": 50,
+      "waterside": 50,
+      "storage": 30,
+      "pipeline": 30,
+      "handling": 20,
+      "yard_equipment": 15,
+      "trucks": 10
+    },
+    "om_rate_infra": 0.0,
+    "om_rate_equipment": 0.0,
     "ballast_speed_ratio": 1.0,
     "payload_dwt_ratio": 0.85,
     "teu_weight_dwt_ratio": 0.9,

@@ -680,6 +680,91 @@
       "title": "DryBulkStorageParams",
       "type": "object"
     },
+    "EconomicLife": {
+      "additionalProperties": false,
+      "description": "Umur ekonomis per kategori aset (Tahap 8c): beban modal tahunan = I · CRF(r, umur) sejak tahun pakai sampai\nakhir horizon (aset berumur < horizon dianggap diganti dengan biaya sama; bagian setelah horizon = nilai sisa).",
+      "properties": {
+        "refs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "nama field -> sel Excel asal, mis. {'dwt_t': 'Data Kapal!M4'}",
+          "title": "Refs",
+          "type": "object"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "berth": {
+          "default": 50,
+          "description": "dermaga MP & jetty",
+          "minimum": 1,
+          "title": "Berth",
+          "type": "integer",
+          "unit": "th"
+        },
+        "waterside": {
+          "default": 50,
+          "description": "trestle & keruk kolam tambat",
+          "minimum": 1,
+          "title": "Waterside",
+          "type": "integer",
+          "unit": "th"
+        },
+        "storage": {
+          "default": 30,
+          "description": "lapangan penumpukan, gudang, silo, tangki",
+          "minimum": 1,
+          "title": "Storage",
+          "type": "integer",
+          "unit": "th"
+        },
+        "pipeline": {
+          "default": 30,
+          "description": "pipa curah cair dermaga–tangki",
+          "minimum": 1,
+          "title": "Pipeline",
+          "type": "integer",
+          "unit": "th"
+        },
+        "handling": {
+          "default": 20,
+          "description": "alat bongkar muat dermaga",
+          "minimum": 1,
+          "title": "Handling",
+          "type": "integer",
+          "unit": "th"
+        },
+        "yard_equipment": {
+          "default": 15,
+          "description": "alat lapangan (RTG, dozer, forklift)",
+          "minimum": 1,
+          "title": "Yard Equipment",
+          "type": "integer",
+          "unit": "th"
+        },
+        "trucks": {
+          "default": 10,
+          "description": "truk dermaga–lapangan",
+          "minimum": 1,
+          "title": "Trucks",
+          "type": "integer",
+          "unit": "th"
+        }
+      },
+      "title": "EconomicLife",
+      "type": "object"
+    },
     "Equipment": {
       "additionalProperties": false,
       "properties": {
@@ -1262,6 +1347,26 @@
           "description": "terapkan eskalasi: harga tahun bangun t = harga dasar × (1 + e)^t, t = tahun bangun (th 0 = tahun harga satuan); Excel K15 tidak menerapkan (A27)",
           "title": "Apply Escalation",
           "type": "boolean"
+        },
+        "economic_life": {
+          "$ref": "#/$defs/EconomicLife",
+          "description": "umur ekonomis per kategori aset untuk beban modal (A31)"
+        },
+        "om_rate_infra": {
+          "default": 0.0,
+          "description": "O&M infrastruktur (dermaga, perairan, penyimpanan, pipa) per tahun sebagai porsi investasi terpasang; Excel K15 tanpa O&M",
+          "minimum": 0,
+          "title": "Om Rate Infra",
+          "type": "number",
+          "unit": "/th"
+        },
+        "om_rate_equipment": {
+          "default": 0.0,
+          "description": "O&M alat (B/M, lapangan, truk) per tahun sebagai porsi investasi terpasang",
+          "minimum": 0,
+          "title": "Om Rate Equipment",
+          "type": "number",
+          "unit": "/th"
         },
         "ballast_speed_ratio": {
           "default": 1.0,

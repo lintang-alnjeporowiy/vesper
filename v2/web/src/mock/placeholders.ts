@@ -58,9 +58,9 @@ export const REQUIRED_DEPTH_PH = 21.3
 
 // ── Layar 9: investasi & ringkasan ──────────────────────────────────────────
 export const KPI_SUMMARY = [
-  { label: 'Total biaya 20 th', value: 'Rp 256 T', v: 'agg.tc' },
-  { label: 'Investasi awal / th', value: 'Rp 88 M', v: 'invest.total' },
-  { label: 'Anuitas', value: '551 rb/t', v: 'agg.annuity' },
+  { label: 'Total biaya 20 th (nominal)', value: 'Rp 256 T', v: 'agg.tc' },
+  { label: 'Anuitas unit cost · Rp/t', value: '551 rb', v: 'agg.annuity' },
+  { label: 'Anuitas unit cost · Rp/TEU', value: '1,8 jt', v: 'agg.annuity' },
   { label: 'NPV biaya total · objektif', value: 'Rp 48,2 T', v: 'obj.npv', final: true },
 ]
 /** Rp miliar per tahun 0–19: [infrastruktur, alat, penyimpanan] */

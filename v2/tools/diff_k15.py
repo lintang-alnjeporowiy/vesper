@@ -6,7 +6,8 @@ beroperasi, selisih maksimum 20 tahun, dan efek koreksi audit satu per satu (tir
 Bagian akhir: terminal KEK (tambatan, BOR, alat) per tahun, dengan koreksi tambahan A16 → A17; penyimpanan
 (sheet `Fasilitas Daratan`) dengan koreksi tambahan A18 → A19 → A20; perairan (`Fasilitas Perairan`, `Trestle`) dan
 truk dermaga–lapangan dengan koreksi tambahan A21 → A22 → A23 → A24 → A25; investasi (`Investasi`, `Model!K369:AF395`)
-per komponen dengan koreksi hulu sekaligus lalu A26 → A28 → A29 → A30 (A27 eskalasi = opsi, mati di K15).
+per komponen dengan koreksi hulu sekaligus lalu A26 → A28 → A29 → A30 (A27 eskalasi = opsi, mati di K15); agregasi &
+objektif (`Model!K398:AF409`) dengan koreksi hulu & investasi sekaligus lalu A32 → A31 → A7 (+ levelized A33).
 
 Jalankan dari folder v2:  uv run --project engine python tools/diff_k15.py [--flow in.damai] [--year 10]
 """
@@ -22,6 +23,7 @@ V2 = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(V2 / "engine" / "tests"))
 
 from excel_k15 import (  # noqa: E402
+    AGG_FIXES,
     CAUSES,
     EXCEL_SERIES,
     FIXES,
@@ -38,6 +40,7 @@ from excel_k15 import (  # noqa: E402
     WATERSIDE_FIXES,
     engine_series,
     engine_terminal,
+    excel_agg,
     excel_chain,
     excel_invest,
     excel_storage,
@@ -71,7 +74,7 @@ def main() -> None:
     args = ap.parse_args()
     case = load_case(V2 / "cases" / "k15-batam.json")
     golden = json.loads((V2 / "engine" / "tests" / "golden" / "k15_excel.json").read_text(encoding="utf-8"))
-    res = calculate(case, ["shipcost", "terminal", "storage", "waterside", "invest"], plan_id="k15-excel")
+    res = calculate(case, ["agg"], plan_id="k15-excel")
     v = res.values
     steps = ["A12", *FIXES]
 
@@ -115,6 +118,7 @@ def main() -> None:
         storage_report(case, golden, v, args.year)
         waterside_report(case, golden, res, args.year)
         invest_report(case, golden, res)
+        agg_report(case, golden, res)
 
 
 TLABEL = {"ship_days_kek": "Ship-days KEK", "berth_days": "Berth-days", "berths": "Tambatan", "bor": "BOR",
@@ -312,6 +316,91 @@ def invest_report(case, golden: dict, res) -> None:
         print(f"  {o.mode + (' (rencana)' if o.selected else ''):<26}{o.cost / 1e9:>12,.1f}{o.invest_total / 1e9:>12,.1f}"
               f"{o.pv / 1e9:>17,.1f}   " + ", ".join(f"{t} th {y}" for t, y in o.build_year.items()))
     print("  Excel: Trestle!C94 'Total PV' = 415,0 (trestle penuh) vs C110 = 602,3 (trestle + keruk), tanpa diskon (A29)")
+
+
+def agg_report(case, golden: dict, res) -> None:
+    """Agregasi & objektif (Model!K398:AF409): Excel → koreksi hulu & investasi sekaligus → A32 → A31 → A7 = engine.
+    Σ TC 20 th (Excel: K408 nominal), NPV TC ke th 0 (Excel tidak punya: dihitung dari K403), unit cost th 1 dan
+    anuitas K15 (Excel: Rp/t setara ton; v2: per kelompok satuan), levelized (A33) dan rincian per flow."""
+    v = res.values
+    fids = golden["flow_order"]
+    r = case.params.discount_rate
+    dem_xl = {f: golden["flows"][f]["series"]["demand"]["values"] for f in fids}
+    dem_v2 = v["cargo.demand_unit"]
+    vol_v2 = {**v["demand.base"], **v["demand.ratio"]}
+    up = {"A12", *FIXES, *TERMINAL_FIXES, *STORAGE_FIXES, *WATERSIDE_FIXES, *TRUCK_FIXES, *INVEST_FIXES}
+
+    def snap(applied: set[str], dem: dict, vol: dict) -> dict:
+        chains = {f: excel_chain(case, golden, f, applied, None if dem is dem_xl else dem[f]) for f in fids}
+        term = excel_terminal(case, golden, chains, applied)
+        store = excel_storage(case, golden, chains, dem, applied)
+        ws = excel_waterside(case, golden, chains, term, applied)
+        tr = None
+        if "A25" in applied:
+            tr = excel_trucks(case, golden, chains, term, max(ws["engine"]["waterside.trestle_len"]["MP"]), dem,
+                              applied)["engine"]
+        inv = excel_invest(case, golden, term, store, ws, tr, chains, dem, applied)
+        return excel_agg(case, golden, chains, inv, store, tr, vol, applied)
+
+    steps = ["hulu", *AGG_FIXES]
+    trail = [snap(set(), dem_xl, dem_xl), snap(set(up), dem_v2, vol_v2)]
+    applied = set(up)
+    for st in AGG_FIXES:
+        applied.add(st)
+        trail.append(snap(set(applied), dem_v2, vol_v2))
+
+    def npv(seq: list[float]) -> float:
+        return sum(x / (1 + r) ** (t + 1) for t, x in enumerate(seq))
+
+    ga = golden["aggregate"]
+    print()
+    print(f"== agregasi & objektif (Model!K398:AF409)  ·  r = {r:.0%}  ·  umur ekonomis "
+          + ", ".join(f"{k} {n}" for k, n in case.params.economic_life.model_dump(exclude={"refs", "note"}).items())
+          + f" th  ·  O&M infra {case.params.om_rate_infra:.1%}, alat {case.params.om_rate_equipment:.1%}")
+    print(f"  {'metrik':<34}{'Excel':>14}{'v2':>14}  penyebab  ·  " + " → ".join(steps))
+    rows = [
+        ("Σ TC th 1–20 (Rp T, nominal)", lambda t: sum(t["golden"]["total_cost_with_demand_rp"]) / 1e12,
+         sum(v["agg.tc"]["total"]) / 1e12, ("A31", "A32")),
+        ("NPV TC th 0 (Rp T)", lambda t: npv(t["golden"]["total_cost_with_demand_rp"]) / 1e12,
+         v["obj.npv"]["total"] / 1e12, ("A31", "A32")),
+        ("TC th 1 (Rp M)", lambda t: t["golden"]["total_cost_with_demand_rp"][0] / 1e9, v["agg.tc"]["total"][0] / 1e9,
+         ("A31", "A32")),
+        ("UC th 1, setara ton (Rp/t)", lambda t: t["golden"]["unit_cost_rp_per_unit"][0], None, ("A31", "A32")),
+        ("Anuitas K15, setara ton (Rp/t)", lambda t: t["golden"]["annuity"], None, ("A31", "A32")),
+    ]
+    for label, get, eng, causes in rows:
+        vals = [get(t) for t in trail]
+        hit = [st for st, a, b in zip(steps, vals[:-1], vals[1:], strict=True) if abs(b - a) > 1e-9 * max(1, abs(a))]
+        en = eng if eng is not None else vals[-1]
+        print(f"  {label:<34}{vals[0]:>14,.1f}{en:>14,.1f}  {','.join(hit) or '–':<9} ·  "
+              + " → ".join(f"{x:,.1f}" for x in vals))
+        if not set(hit) - {"hulu"} <= set(causes) | {"A7"}:
+            print(f"    ! penyebab {hit} tidak terdaftar")
+    print(f"  Excel: K400 investasi awal ÷ 20 = Rp {ga['annualized_initial_investment_rp']['value'] / 1e9:,.1f} M/th; "
+          f"K408 Σ nominal Rp {ga['grand_total_cost_rp']['value'] / 1e12:,.1f} T; K407 Rp {ga['annuity']['value']:,.0f}/t "
+          f"setara ton (TEU × ton/TEU, A7); K384 tangki Rp 42 M tidak di K399 (A32)")
+    print()
+    print(f"  {'v2 per kelompok satuan':<26}{'UC th 1':>14}{'UC th 20':>14}{'anuitas K15':>14}{'levelized':>14}  (A7, A33)")
+    for g in ("ton", "TEU"):
+        if g in v["agg.uc"]:
+            u = v["agg.uc"][g]
+            print(f"  {'Rp/' + g:<26}{u[0]:>14,.0f}{u[-1]:>14,.0f}{v['agg.annuity'][g]:>14,.0f}{v['agg.lcu'][g]:>14,.0f}")
+    cap, idle = v["agg.capital"], v["agg.idle"]
+    print()
+    print("  beban modal Σ 20 th (Rp M): " + ", ".join(f"{k} {sum(s) / 1e9:,.1f}" for k, s in cap.items()))
+    print("  kapasitas menganggur Σ 20 th (Rp M): " + ", ".join(f"{k} {sum(s) / 1e9:,.1f}" for k, s in idle.items()
+                                                             if sum(s) > 1e6))
+    print()
+    print(f"  {'flow':<12}{'satuan':>7}{'pelayaran Σ':>14}{'bersama Σ':>13}{'UC th aktif':>14}{'anuitas':>14}"
+          f"{'levelized':>14}   (Rp M · Rp/satuan)")
+    for f in fids:
+        if f not in v["agg.flow_cost"]:
+            continue
+        uc = v["agg.uc"][f]
+        y = next((i for i, x in enumerate(uc) if x), 0)
+        print(f"  {f:<12}{res.units[f]:>7}{sum(v['shipcost.total'][f]) / 1e9:>14,.1f}"
+              f"{sum(v['agg.shared'].get(f, [0.0])) / 1e9:>13,.1f}{uc[y]:>14,.0f}{v['agg.annuity'][f]:>14,.0f}"
+              f"{v['agg.lcu'][f]:>14,.0f}")
 
 
 if __name__ == "__main__":

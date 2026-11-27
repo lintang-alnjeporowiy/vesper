@@ -2,25 +2,28 @@
 
 Modul: `demand` (§5.1) → `voyage` (§5.2–5.3) → `shipcost` (§5.4) · `terminal` (§5.5) · `storage` (§5.6) ·
 `waterside` (§5.7 + truk & pipa dermaga–lapangan, menarik `terminal`) → `invest` (§5.8, menarik terminal, storage,
-waterside); modul menarik modul yang dibutuhkannya. Variabel bergantung kapal/alat memakai rencana kasus
+waterside) → `agg` (§5.9, menarik shipcost & invest); modul menarik modul yang dibutuhkannya. Variabel bergantung kapal/alat memakai rencana kasus
 (default plan pertama) + override dari UI.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from ..domain.case import CargoFlow, Case, Plan, Ship, teu_forms
-from . import cargo, demand, invest, shipcost, storage, terminal, vessel, voyage, waterside
+from . import agg, cargo, demand, invest, shipcost, storage, terminal, vessel, voyage, waterside
 
-Module = Literal["demand", "voyage", "shipcost", "terminal", "storage", "waterside", "invest"]
-MODULES: tuple[str, ...] = ("demand", "voyage", "shipcost", "terminal", "storage", "waterside", "invest")
+Module = Literal["demand", "voyage", "shipcost", "terminal", "storage", "waterside", "invest", "agg"]
+MODULES: tuple[str, ...] = ("demand", "voyage", "shipcost", "terminal", "storage", "waterside", "invest", "agg")
 REQUIRES: dict[str, tuple[str, ...]] = {"voyage": ("demand",), "shipcost": ("demand", "voyage"),
                                         "terminal": ("demand", "voyage"), "storage": ("demand", "voyage"),
                                         "waterside": ("demand", "voyage", "terminal"),
-                                        "invest": ("demand", "voyage", "terminal", "storage", "waterside")}
+                                        "invest": ("demand", "voyage", "terminal", "storage", "waterside"),
+                                        "agg": ("demand", "voyage", "shipcost", "terminal", "storage", "waterside",
+                                                "invest")}
 
 #: modul → id variabel registry yang dihitungnya (dites terhadap registry)
 COMPUTES: dict[str, tuple[str, ...]] = {
@@ -45,6 +48,8 @@ COMPUTES: dict[str, tuple[str, ...]] = {
                   "storage.trucks", "storage.pipeline"),
     "invest": ("invest.berth", "invest.handling", "invest.waterside", "invest.storage", "invest.pipeline",
                "invest.yard_equipment", "invest.total"),
+    "agg": ("agg.capital", "agg.om", "agg.shared", "agg.idle", "agg.flow_cost", "agg.tc", "agg.uc", "agg.pv_uc",
+            "agg.annuity", "agg.lcu", "obj.npv"),
 }
 #: variabel investasi: seri per tahun bangun, indeks 0 = `CalcResult.invest_start_year`
 INVEST_VARS = set(COMPUTES["invest"])
@@ -60,9 +65,13 @@ WATERSIDE_SITE = {"waterside.channel_width", "waterside.channel_length", "waters
                   "waterside.stopping_distance", "waterside.turning_basin", "waterside.turning_area",
                   "waterside.anchorage_radius"}
 GOV_DIMS = (("loa", "loa_m"), ("beam", "beam_m"), ("draft", "draft_m"))
+#: fasilitas penyimpanan → variabel kapasitas per flow (satuan penambahan kapasitas investasi)
+STORAGE_CAPACITY_VAR = {"cy": "storage.cy", "gc": "storage.gc", "bulk": "storage.silos", "liquid": "storage.tanks"}
 
 Value = float | list[float]
 ShipUnit = Literal["ton", "TEU"]
+#: kelompok unit cost (A7)
+UNIT_GROUPS: tuple[ShipUnit, ...] = ("ton", "TEU")
 
 
 class FeasCell(BaseModel):
@@ -633,11 +642,23 @@ def pipeline_chain(case: Case, chains: dict[str, tuple[Ship, dict[str, Value]]],
     return out
 
 
+@dataclass
+class InvestPlan:
+    """Hasil `invest_chain` untuk agregasi: item investasi (beban & grup pemakaian) dan penambahan kapasitas per grup
+    (tambatan per terminal, satuan fasilitas, unit alat, m pipa) per tahun bangun."""
+
+    values: dict[str, dict[str, Value]]
+    start_year: int
+    assets: list[agg.Asset]
+    capacity: dict[str, dict[int, float]]
+
+
 def invest_chain(case: Case, values: dict[str, dict[str, Value]], plan: Plan | None, options: list[WatersideOption],
-                 equip_by_term: dict[str, str], warnings: list[str]) -> tuple[dict[str, dict[str, Value]], int]:
+                 equip_by_term: dict[str, str], warnings: list[str]) -> InvestPlan:
     """§5.8 jadwal investasi dari kebutuhan terpasang per tahun (tambatan, alat, penyimpanan, alat lapangan, truk,
-    pipa) dan opsi perairan. Mengembalikan nilai `invest.*` (seri per tahun bangun) dan tahun indeks 0. Melengkapi
-    `options` dengan tahun bangun, investasi terjadwal dan PV per opsi."""
+    pipa) dan opsi perairan. Mengembalikan nilai `invest.*` (seri per tahun bangun), tahun indeks 0, item investasi
+    dan penambahan kapasitas per grup pemakaian (§5.9). Melengkapi `options` dengan tahun bangun, investasi terjadwal
+    dan PV per opsi."""
     h, p = case.horizon, case.params
     lead = h.construction_lead_years
     start, length = 1 - lead, h.years + lead
@@ -646,6 +667,8 @@ def invest_chain(case: Case, values: dict[str, dict[str, Value]], plan: Plan | N
     sp = case.storage
     out: dict[str, dict[str, Value]] = {k: {} for k in COMPUTES["invest"]}
     total: dict[int, float] = {}
+    assets: list[agg.Asset] = []
+    capacity: dict[str, dict[int, float]] = {}
 
     def need(var: str, key: str) -> list[float] | None:
         v = values.get(var, {}).get(key)
@@ -654,8 +677,9 @@ def invest_chain(case: Case, values: dict[str, dict[str, Value]], plan: Plan | N
     def sched(seq: list[float], look: int) -> dict[int, float]:
         return invest.schedule(seq, mode, phases, lead, look)
 
-    def put(var: str, key: str, by_year: dict[int, float]) -> None:
+    def put(var: str, key: str, by_year: dict[int, float], life: agg.LifeKey, om: agg.OmKind, group: str) -> None:
         out[var][key] = invest.series(by_year, start, length)
+        assets.append(agg.Asset(var, key, life, om, group, dict(by_year)))
         for y, v in by_year.items():
             total[y] = total.get(y, 0.0) + v
 
@@ -674,17 +698,18 @@ def invest_chain(case: Case, values: dict[str, dict[str, Value]], plan: Plan | N
             continue
         adds = sched(nb, h.berth_lookahead_years)
         berth_adds[tid] = adds
+        capacity[tid] = adds
         up = next((u for u in case.unit_prices if u.key == t.berth_price_key), None)
         pr = price(t.berth_price_key, f"tambatan {tid}")
         if pr is not None:
             unit = up.unit if up else "unit"
             put("invest.berth", tid, invest.costed({y: invest.berth_quantity(a, t, unit) for y, a in adds.items()}, pr,
-                                                   e_inf, apply))
+                                                   e_inf, apply), "berth", "infra", tid)
         ne = need("terminal.n_equip", tid)
         crane = next((e for e in case.equipment if e.id == equip_by_term.get(tid, "")), None)
         if ne is not None and crane is not None:
             put("invest.handling", tid, invest.costed(sched(ne, h.berth_lookahead_years), crane.price_usd * p.usd_rate,
-                                                      e_eq, apply))
+                                                      e_eq, apply), "handling", "equipment", tid)
 
     # perairan: trestle bersama tambatan pertama terminal, keruk kolam tambat per tambatan yang ditambahkan
     p_tr = _price(case, case.kek_site.trestle.unit_price_key, warnings)
@@ -704,7 +729,7 @@ def invest_chain(case: Case, values: dict[str, dict[str, Value]], plan: Plan | N
             opt.invest_total += sum(by.values())
             opt.pv += invest.present_value(by, p.discount_rate)
             if opt.selected:
-                put("invest.waterside", tid, by)
+                put("invest.waterside", tid, by, "waterside", "infra", tid)
 
     # penyimpanan (kapasitas terpasang total per fasilitas)
     fac_price = {"cy": (("storage.cy",), sp.container_yard.unit_price_key),
@@ -717,13 +742,15 @@ def invest_chain(case: Case, values: dict[str, dict[str, Value]], plan: Plan | N
             continue
         pr = price(key, f"penyimpanan {fac}")
         if pr is not None:
-            put("invest.storage", fac, invest.costed(sched(seq, h.storage_lookahead_years), pr, e_inf, apply))
+            capacity[fac] = sched(seq, h.storage_lookahead_years)
+            put("invest.storage", fac, invest.costed(capacity[fac], pr, e_inf, apply), "storage", "infra", fac)
     for fid, seq in values.get("storage.pipeline", {}).items():
         if not isinstance(seq, list) or not any(seq):
             continue
         pr = price(sp.liquid.pipe_price_key, f"pipa {fid}")
         if pr is not None:
-            put("invest.pipeline", fid, invest.costed(sched(seq, h.storage_lookahead_years), pr, e_inf, apply))
+            capacity[fid] = sched(seq, h.storage_lookahead_years)
+            put("invest.pipeline", fid, invest.costed(capacity[fid], pr, e_inf, apply), "pipeline", "infra", fid)
     # alat lapangan & truk
     for eq in sp.yard_equipment:
         seq = need("storage.yard_equipment" if eq.role == "yard" else "storage.trucks", eq.id)
@@ -731,12 +758,102 @@ def invest_chain(case: Case, values: dict[str, dict[str, Value]], plan: Plan | N
             continue
         pr = price(eq.unit_price_key, f"alat lapangan {eq.id}")
         if pr is not None:
-            put("invest.yard_equipment", eq.id, invest.costed(sched(seq, h.storage_lookahead_years), pr, e_eq, apply))
+            capacity[eq.id] = sched(seq, h.storage_lookahead_years)
+            put("invest.yard_equipment", eq.id, invest.costed(capacity[eq.id], pr, e_eq, apply),
+                "yard_equipment" if eq.role == "yard" else "trucks", "equipment", eq.id)
     out["invest.total"][storage.TOTAL] = invest.series(total, start, length)
-    return out, start
+    return InvestPlan(out, start, assets, capacity)
 
 
-SHIP_KEYED ={"vessel.ballast_speed", "vessel.ae_kw", "vessel.sfoc_me", "vessel.sfoc_ae", "shipcost.tch_rate"}
+def agg_chain(case: Case, values: dict[str, dict[str, Value]], d_flow: dict[str, list[float]],
+              units: dict[str, ShipUnit], ip: InvestPlan) -> dict[str, dict[str, Value]]:
+    """§5.9 dari biaya pelayaran per flow, item investasi (`ip`) dan pemakaian aset. Beban modal + O&M per item
+    dialokasikan ke flow menurut grup pemakaiannya: terminal → berth-days (kapasitas = tambatan terpasang × hari kerja ×
+    BOR maks), fasilitas penyimpanan → arus Q (kebutuhan kapasitas Σ flow / terpasang), alat lapangan & truk → Q flow
+    bentuk muatannya (kebutuhan unit / terpasang), pipa → flow-nya sendiri. Sisanya = kapasitas menganggur."""
+    p, h = case.params, case.horizon
+    n, r, lead = h.years, p.discount_rate, h.construction_lead_years
+    zero = [0.0] * n
+    flows = {f.id: f for f in case.flows}
+
+    def lists(var: str) -> dict[str, list[float]]:
+        return {k: v for k, v in values.get(var, {}).items() if isinstance(v, list)}
+
+    def add(by: dict[str, list[float]], key: str, seq: list[float]) -> None:
+        by[key] = [a + b for a, b in zip(by.get(key, zero), seq, strict=True)]
+
+    ship = lists("shipcost.total")
+    q = lists("storage.throughput")
+    # grup pemakaian → (kebutuhan dalam satuan kapasitas, bobot per flow)
+    usage: dict[str, tuple[list[float], dict[str, list[float]]]] = {}
+    berth_cap = p.working_days_per_year * p.bor_max
+    bd = lists("terminal.berth_days")
+    for term in case.kek_site.terminals:
+        w = {f: s for f, s in bd.items() if voyage.terminal_of(case, flows[f]).id == term.id}
+        usage[term.id] = ([sum(x) / berth_cap for x in zip(*w.values(), strict=True)] if w else zero, w)
+    for fac, var in STORAGE_CAPACITY_VAR.items():
+        per = {f: s for f, s in lists(var).items() if f != storage.TOTAL}
+        usage[fac] = ([sum(x) for x in zip(*per.values(), strict=True)] if per else zero,
+                      {f: q.get(f, zero) for f in per})
+    for eq in case.storage.yard_equipment:
+        need = lists("storage.yard_equipment" if eq.role == "yard" else "storage.trucks").get(eq.id, zero)
+        usage[eq.id] = (need, {f: s for f, s in q.items() if flows[f].cargo_form == eq.cargo_form})
+    for f, s in lists("storage.pipeline").items():
+        usage[f] = (s, {f: q.get(f, zero)})
+
+    capital: dict[str, list[float]] = {storage.TOTAL: zero}
+    om: dict[str, list[float]] = {storage.TOTAL: zero}
+    group_cost: dict[str, list[float]] = {}
+    for a in ip.assets:
+        c = agg.capital_charge(a.cost, lead, r, getattr(p.economic_life, a.life), n)
+        o = agg.om_cost(a.cost, lead, p.om_rate_infra if a.om == "infra" else p.om_rate_equipment, n)
+        cat = a.var.removeprefix("invest.")
+        for by, seq in ((capital, c), (om, o)):
+            add(by, cat, seq)
+            add(by, storage.TOTAL, seq)
+        add(group_cost, a.group, [x + y for x, y in zip(c, o, strict=True)])
+    shared: dict[str, list[float]] = {}
+    idle: dict[str, list[float]] = {storage.TOTAL: zero}
+    for g, cost in group_cost.items():
+        need, w = usage.get(g, (zero, {}))
+        sh, free = agg.shares(need, agg.installed(ip.capacity.get(g, {}), lead, n), w)
+        for f, s in sh.items():
+            add(shared, f, [c * x for c, x in zip(cost, s, strict=True)])
+        idle[g] = [c * x for c, x in zip(cost, free, strict=True)]
+        add(idle, storage.TOTAL, idle[g])
+
+    flow_cost: dict[str, list[float]] = {}
+    for f in dict.fromkeys([*ship, *shared]):
+        flow_cost[f] = [a + b for a, b in zip(ship.get(f, zero), shared.get(f, zero), strict=True)]
+    tc = zero
+    for seq in [*ship.values(), capital[storage.TOTAL], om[storage.TOTAL]]:
+        tc = [a + b for a, b in zip(tc, seq, strict=True)]
+
+    groups: dict[str, tuple[list[float], list[float]]] = {f: (c, d_flow.get(f, zero)) for f, c in flow_cost.items()}
+    for unit in UNIT_GROUPS:
+        fids = [f for f in flow_cost if units.get(f) == unit]
+        if fids:
+            groups[unit] = ([sum(x) for x in zip(*(groups[f][0] for f in fids), strict=True)],
+                            [sum(x) for x in zip(*(groups[f][1] for f in fids), strict=True)])
+    out: dict[str, dict[str, Value]] = {k: {} for k in COMPUTES["agg"]}
+    out["agg.capital"].update(capital)
+    out["agg.om"].update(om)
+    out["agg.shared"].update(shared)
+    out["agg.idle"].update(idle)
+    out["agg.flow_cost"].update(flow_cost)
+    out["agg.tc"][storage.TOTAL] = tc
+    out["obj.npv"][storage.TOTAL] = agg.npv(tc, r)
+    for key, (cost, vol) in groups.items():
+        uc = agg.unit_cost(cost, vol)
+        pv = agg.discounted(uc, r)
+        out["agg.uc"][key] = uc
+        out["agg.pv_uc"][key] = pv
+        out["agg.annuity"][key] = agg.annuity(sum(pv), r, n)
+        out["agg.lcu"][key] = agg.levelized(cost, vol, r)
+    return out
+
+
+SHIP_KEYED = {"vessel.ballast_speed", "vessel.ae_kw", "vessel.sfoc_me", "vessel.sfoc_ae", "shipcost.tch_rate"}
 
 
 def _flow_unit(case: Case, flow: CargoFlow) -> ShipUnit:
@@ -824,8 +941,11 @@ def calculate(case: Case, modules: list[str] | None = None, plan_id: str | None 
         values["storage.pipeline"] = pipeline_chain(case, chains, values, w_vals["waterside.trestle_len"])
     inv_start = 1
     if "invest" in mods:
-        i_vals, inv_start = invest_chain(case, values, plan, w_opts, equip_by_term, warnings)
-        values.update(i_vals)
+        ip = invest_chain(case, values, plan, w_opts, equip_by_term, warnings)
+        values.update(ip.values)
+        inv_start = ip.start_year
+        if "agg" in mods:
+            values.update(agg_chain(case, values, series, units, ip))
 
     matrix: dict[str, dict[str, FeasCell]] = {}
     if "voyage" in mods:

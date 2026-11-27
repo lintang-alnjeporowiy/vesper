@@ -5,6 +5,8 @@ ini (dengan kekeliruan Excel A1–A3, A5, A6, A9–A11, A13–A15 dan demand gol
 maka engine — yang identik kecuali pada titik-titik itu — hanya berbeda karena temuan tersebut.
 Terminal KEK (`excel_terminal`): A16, A17 di atas rantai per flow. Penyimpanan (`excel_storage`): A18–A20.
 Perairan (`excel_waterside`, sheet `Fasilitas Perairan` & `Trestle`): A21–A24; truk dermaga–lapangan (`excel_trucks`): A25.
+Investasi (`excel_invest`, sheet `Investasi`, `Model!K369:AF395`): A26, A28–A30; agregasi (`excel_agg`, `Model!K398:AF409`):
+A31, A32, A7.
 Dipakai oleh `test_calc_voyage.py`, `test_calc_shipcost.py`, `test_calc_terminal.py`, `test_calc_storage.py`,
 `test_calc_waterside.py` dan `tools/diff_k15.py`.
 """
@@ -16,6 +18,7 @@ import math
 from tpt_engine.calc import shipcost, storage, vessel, waterside
 from tpt_engine.calc.cargo import ceil_
 from tpt_engine.domain import Case
+from tpt_engine.domain.case import teu_forms
 
 EXCEL_SERIES = ("freq_required", "cargo_per_call", "port_days_kek_per_year", "port_days_ext_per_year",
                 "sea_time_days_per_call", "port_days_per_year", "port_days_per_call", "rtd_days",
@@ -743,6 +746,9 @@ def excel_invest(case: Case, golden: dict, term: dict[str, list[float]], store: 
 
     res: dict[str, dict[str, list[float]]] = {v: {} for v in INVEST_CAUSES}
     rows: dict[str, list[float]] = {}
+    # untuk agregasi (§5.9): penambahan kapasitas per grup pemakaian & kebutuhan pipa per flow
+    capacity: dict[str, dict[int, float]] = {}
+    pipes: dict[str, list[float]] = {}
     rate = case.params.usd_rate
     crane = {t: next(e for e in case.equipment if e.id == case.plans[0].equipment_by_terminal[t]) for t in ("MP", "CC")}
     for tid in ("MP", "CC"):
@@ -752,6 +758,7 @@ def excel_invest(case: Case, golden: dict, term: dict[str, list[float]], store: 
         res["invest.berth"][tid] = cost([b * qty for b in nb], "berth" if tid == "MP" else "jetty",
                                         _price(case, t.berth_price_key))
         res["invest.handling"][tid] = cost(ne, "std", crane[tid].price_usd * rate)  # Investasi!M23, M28
+        capacity[tid] = adds(nb, "std" if "A26" in fixes else ("berth" if tid == "MP" else "jetty"))
     # penyimpanan
     cy, sl, tk = (eng[v]["total"] for v in ("storage.cy", "storage.silos", "storage.tanks"))
     res["invest.storage"]["cy"] = cost(cy, "std", _price(case, sp.container_yard.unit_price_key))  # F33 × H27
@@ -767,13 +774,17 @@ def excel_invest(case: Case, golden: dict, term: dict[str, list[float]], store: 
                 gc = [g + v - (a[i - 1] if i else 0.0) for i, (g, v) in enumerate(zip(gc, a, strict=True))]
         rows["gc_area_row78_m2"] = gc
     res["invest.storage"]["gc"] = cost(gc, "std", _price(case, sp.general_cargo.unit_price_key))
+    for fac, need, kind in (("cy", cy, "std"), ("bulk", sl, "dbl"), ("liquid", tk, "std"), ("gc", gc, "std")):
+        capacity[fac] = adds(need, kind)
     # alat lapangan (RTG, dozer, forklift) & truk
     ye = eng["storage.yard_equipment"]
     eqs = {e.id: e for e in sp.yard_equipment}
     for eid in ("rtg", "dozer", "forklift"):
         res["invest.yard_equipment"][eid] = cost(ye[eid], "std", _price(case, eqs[eid].unit_price_key))
+        capacity[eid] = adds(ye[eid], "std")
     for eid, s in (trucks or {}).items():  # Excel tidak menginvestasikan truk (A25)
         res["invest.yard_equipment"][eid] = cost(s, "std", _price(case, eqs[eid].unit_price_key))
+        capacity[eid] = adds(s, "std")
     # pipa CC per produk (Fasilitas Daratan!F239:F240)
     w_opts = water["options"]
     sel = case.plans[0].waterside_mode
@@ -792,6 +803,8 @@ def excel_invest(case: Case, golden: dict, term: dict[str, list[float]], store: 
             ln = [tr + loa * b if demands["in.adi"][y] else 0.0 for y, b in enumerate(nb)]  # IF(F222 = 0, 0, …)
         pipe_tot = [a + b for a, b in zip(pipe_tot, ln, strict=True)]
         res["invest.pipeline"][fid] = cost(ln, "dbl", p_pipe)
+        capacity[fid] = adds(ln, "dbl")
+        pipes[fid] = ln
     rows["pipe_length_m"] = pipe_tot
     # perairan: trestle bersama tambatan pertama terminal + keruk per tambatan yang ditambahkan (koreksi A29)
     p_tr = _price(case, case.kek_site.trestle.unit_price_key)
@@ -831,4 +844,177 @@ def excel_invest(case: Case, golden: dict, term: dict[str, list[float]], store: 
             for i, v in enumerate(res[var].get(k, [])):
                 s[i + start + 1] += v
         gold[gk] = s
-    return dict(engine=res, golden=gold, rows=rows, options=opt_sched, start_year=start)
+    return dict(engine=res, golden=gold, rows=rows, options=opt_sched, start_year=start, capacity=capacity,
+                pipes=pipes)
+
+
+# ─── §5.9 agregasi & objektif (Tahap 8c) ───────────────────────────────────────────────────────────────────────────
+#: koreksi agregasi (di atas koreksi hulu & investasi); A33 = metrik levelized tambahan (anuitas K15 tetap dihitung)
+AGG_FIXES = ("A32", "A31", "A7")
+#: flow TEU → konversi ton/TEU yang dipakai muatan setara ton Model!AN80:AN87 (penyebut K404)
+XL_TON_PER_TEU = {"in.fantasi": "aluminium", "out.damai": "tepung_jagung", "out.fantasi": "baja_ringan",
+                  "out.baru": "tepung_terigu"}
+#: baris investasi yang dijumlahkan Model!K399 — tanpa K384 tangki CC (A32)
+XL_TC_ROWS = tuple(k for k in INVEST_GOLDEN if k != "storage_cc_rp")
+#: kategori umur ekonomis per variabel investasi (alat lapangan: truk = `trucks`)
+AGG_LIFE = {"invest.berth": "berth", "invest.handling": "handling", "invest.waterside": "waterside",
+            "invest.storage": "storage", "invest.pipeline": "pipeline"}
+AGG_INFRA = {"invest.berth", "invest.waterside", "invest.storage", "invest.pipeline"}
+#: penyebab selisih per variabel agregasi (selain koreksi hulu & investasi)
+AGG_CAUSES = {"agg.capital": ("A31",), "agg.om": ("A31",), "agg.shared": ("A7",), "agg.idle": ("A7",),
+              "agg.flow_cost": ("A7",), "agg.tc": ("A31", "A32"), "obj.npv": ("A31", "A32"),
+              "agg.uc": ("A7", "A31", "A32"), "agg.pv_uc": ("A7", "A31", "A32"), "agg.annuity": ("A7", "A31", "A32"),
+              "agg.lcu": ("A33",)}
+
+
+def _flow_berth_days(case: Case, golden: dict, chains: dict[str, dict[str, list[float]]],
+                     fixes: frozenset[str] | set[str]) -> dict[str, list[float]]:
+    """Berth-days per flow seperti `excel_terminal` (A16, A17 bila diterapkan)."""
+    prm = case.params
+    order = golden["flow_order"]
+    flows = {f.id: f for f in case.flows}
+    it_days = prm.it_hours / prm.working_hours_per_day
+    l_mp = next(t for t in case.kek_site.terminals if t.id == "MP").berth_unit_length_m
+    l_cc = next(t for t in case.kek_site.terminals if t.id == "CC").berth_unit_length_m
+    out: dict[str, list[float]] = {}
+    for fid in order:
+        is_cc = flows[fid].cargo_form == "CC"
+        ch = chains[fid]
+        ship = next(s for s in case.ships if s.id == golden["flows"][fid]["ship_id"])
+        res = []
+        for y, f in enumerate(ch["freq_required"]):
+            sd = ch["port_days_kek_per_year"][y] + (it_days * f if "A17" in fixes else 0.0)
+            if "A16" in fixes:
+                bd = (ceil_(sd) if is_cc else ceil_(sd * ship.loa_m / l_mp)) if sd else 0
+            else:
+                cc_label = is_cc and y == 0 and fid != order[0]
+                bd = ceil_(sd * ship.loa_m / (l_cc if cc_label else l_mp)) if sd else 0
+            res.append(float(bd))
+        out[fid] = res
+    return out
+
+
+def excel_agg(case: Case, golden: dict, chains: dict[str, dict[str, list[float]]], inv: dict, store: dict,
+              trucks: dict[str, list[float]] | None, volumes: dict[str, list[float]],
+              fixes: frozenset[str] | set[str] = frozenset()) -> dict[str, dict]:
+    """Tiruan `Model!K398:AF409` dari biaya pelayaran per flow (`chains`), investasi (`inv` = `excel_invest`),
+    penyimpanan (`store`), truk (`trucks`) dan muatan per flow dalam satuan flow (`volumes`; golden = Model!N3:AG12).
+
+    Excel: TC th −1..20 = baris investasi (tanpa K384 tangki CC, A32) + shipping; K400 = (TC[−1] + TC[0]) / 20 tanpa
+    bunga ditambahkan ke TC th 1..20 (K403), tahap berikutnya nominal, K408 = Σ nominal tanpa diskonto (A31); K404 =
+    K403 / muatan setara ton (TEU × ton/TEU, A7); K405 = UC / (1 + r)^t; K407 = PMT(r, 20, Σ K405); K409 = K407 × muatan
+    setara ton. Koreksi: A31 beban modal I·(1 + r)^(L − 1)·CRF(r, umur) sejak tahun pakai + O&M, NPV ke th 0; A7 alokasi
+    biaya bersama ke flow menurut pemakaian (porsi menganggur dipisah) dan unit cost per flow & per satuan.
+    `golden` = bentuk `golden["aggregate"]`, `engine` = bentuk variabel `agg.*` / `obj.npv` (sesuai koreksi).
+    """
+    p, h = case.params, case.horizon
+    r, n, lead = p.discount_rate, h.years, h.construction_lead_years
+    order = golden["flow_order"]
+    flows = {f.id: f for f in case.flows}
+    teu = teu_forms(case)
+    shipping = [sum(x) for x in zip(*(chains[f]["shipping_cost_rp"] for f in order), strict=True)]
+    gold: dict = {}
+    eng: dict[str, dict] = {}
+    rows = XL_TC_ROWS + (("storage_cc_rp",) if "A32" in fixes else ())
+    inv_y = [sum(inv["golden"][k][i] for k in rows) for i in range(n + 2)]  # th −1..20
+    gold["total_cost_rp"] = inv_y[:2] + [a + b for a, b in zip(inv_y[2:], shipping, strict=True)]
+    tpt = {f: golden["derived"]["ton_per_teu"][c]["value"] for f, c in XL_TON_PER_TEU.items()}
+    ton_eq = [sum(volumes[f][t] * tpt.get(f, 1.0) for f in order) for t in range(n)]
+    gold["ton_equivalent_t"] = ton_eq
+
+    def disc(seq: list[float]) -> list[float]:
+        return [x / (1 + r) ** (t + 1) for t, x in enumerate(seq)]
+
+    def crf(m: int) -> float:
+        return r / (1 - (1 + r) ** -m)
+
+    if "A31" in fixes:
+        start = inv["start_year"]
+        capital: dict[str, list[float]] = {"total": [0.0] * n}
+        om: dict[str, list[float]] = {"total": [0.0] * n}
+        group_cost: dict[str, list[float]] = {}
+        for var, by in inv["engine"].items():
+            if var == "invest.total":
+                continue
+            for key, s in by.items():
+                if not any(s):
+                    continue
+                life = getattr(p.economic_life, AGG_LIFE.get(var) or ("trucks" if key.startswith("truk")
+                                                                          else "yard_equipment"))
+                k = (1 + r) ** (lead - 1) * crf(life)
+                built = [sum(v for i, v in enumerate(s) if start + i + lead <= t) for t in range(1, n + 1)]
+                c = [b * k for b in built]
+                o = [(p.om_rate_infra if var in AGG_INFRA else p.om_rate_equipment) * b for b in built]
+                cat = var.removeprefix("invest.")
+                for d_, seq in ((capital, c), (om, o)):
+                    for kk in (cat, "total"):
+                        d_[kk] = [a + b for a, b in zip(d_.get(kk, [0.0] * n), seq, strict=True)]
+                group_cost[key] = [a + b + d for a, b, d in zip(group_cost.get(key, [0.0] * n), c, o, strict=True)]
+        tcd = [a + b + c for a, b, c in zip(shipping, capital["total"], om["total"], strict=True)]
+        eng.update({"agg.capital": capital, "agg.om": om, "agg.tc": {"total": tcd},
+                    "obj.npv": {"total": sum(disc(tcd))}})
+    else:
+        k400 = (gold["total_cost_rp"][0] + gold["total_cost_rp"][1]) / 20  # Model!K400
+        gold["annualized_initial_investment_rp"] = k400
+        tcd = [x + k400 for x in gold["total_cost_rp"][2:]]
+    gold["total_cost_with_demand_rp"] = tcd
+    uc = [c / d if d else 0.0 for c, d in zip(tcd, ton_eq, strict=True)]
+    pv = disc(uc)
+    ann = sum(pv) * crf(20)  # Model!K407 = −PMT(J403, 20, K406)
+    gold.update(unit_cost_rp_per_unit=uc, pv_unit_cost=pv, total_pv_unit_cost=sum(pv), annuity=ann,
+                grand_total_cost_rp=sum(tcd), required_revenue_rp=[ann * x for x in ton_eq],
+                total_required_revenue_rp=sum(ann * x for x in ton_eq))
+    if "A7" not in fixes:
+        return dict(golden=gold, engine=eng)
+
+    # A7: alokasi berbasis pemakaian (§13 no. 9), porsi menganggur dipisah; unit cost per flow & per satuan
+    se = store["engine"]
+    q = se["storage.throughput"]
+    zero = [0.0] * n
+    usage: dict[str, tuple[list[float], dict[str, list[float]]]] = {}
+    bd = _flow_berth_days(case, golden, chains, fixes)
+    cap_day = p.working_days_per_year * p.bor_max
+    for tid in ("MP", "CC"):
+        w = {f: bd[f] for f in order if (flows[f].cargo_form == "CC") == (tid == "CC")}
+        usage[tid] = ([sum(x) / cap_day for x in zip(*w.values(), strict=True)], w)
+    for fac, var in (("cy", "storage.cy"), ("gc", "storage.gc"), ("bulk", "storage.silos"), ("liquid", "storage.tanks")):
+        per = {f: s for f, s in se[var].items() if f != "total"}
+        usage[fac] = ([sum(x) for x in zip(*per.values(), strict=True)], {f: q[f] for f in per})
+    for e in case.storage.yard_equipment:
+        need = (se["storage.yard_equipment"] if e.role == "yard" else (trucks or {})).get(e.id, zero)
+        usage[e.id] = (need, {f: q[f] for f in q if flows[f].cargo_form == e.cargo_form})
+    for f, s in inv["pipes"].items():
+        usage[f] = (s, {f: q[f]})
+    shared: dict[str, list[float]] = {}
+    idle: dict[str, list[float]] = {"total": [0.0] * n}
+    for g, cost in group_cost.items():
+        need, w = usage[g]
+        adds = inv["capacity"][g]
+        cap = [sum(v for b, v in adds.items() if b + lead <= t) for t in range(1, n + 1)]
+        free = []
+        for t in range(n):
+            tot = sum(x[t] for x in w.values())
+            used = min(1.0, need[t] / cap[t]) if cap[t] > 0 and tot > 0 else 0.0
+            for f, x in w.items():
+                shared[f] = shared.get(f, [0.0] * n)
+                shared[f][t] += cost[t] * (used * x[t] / tot if tot > 0 and cap[t] > 0 else 0.0)
+            free.append(cost[t] * (1 - used))
+        idle[g] = free
+        idle["total"] = [a + b for a, b in zip(idle["total"], free, strict=True)]
+    flow_cost = {f: [a + b for a, b in zip(chains[f]["shipping_cost_rp"], shared.get(f, zero), strict=True)]
+                 for f in order}
+    groups = {f: (flow_cost[f], volumes[f]) for f in order}
+    for unit in ("ton", "TEU"):
+        fids = [f for f in order if (flows[f].cargo_form in teu) == (unit == "TEU")]
+        groups[unit] = ([sum(x) for x in zip(*(flow_cost[f] for f in fids), strict=True)],
+                        [sum(x) for x in zip(*(volumes[f] for f in fids), strict=True)])
+    eng.update({"agg.shared": shared, "agg.idle": idle, "agg.flow_cost": flow_cost,
+                "agg.uc": {}, "agg.pv_uc": {}, "agg.annuity": {}, "agg.lcu": {}})
+    for key, (cost, vol) in groups.items():
+        u = [c / d if d > 0 else 0.0 for c, d in zip(cost, vol, strict=True)]
+        eng["agg.uc"][key] = u
+        eng["agg.pv_uc"][key] = disc(u)
+        eng["agg.annuity"][key] = sum(disc(u)) * crf(n)
+        pv_d = sum(disc(vol))
+        eng["agg.lcu"][key] = sum(disc(cost)) / pv_d if pv_d > 0 else 0.0
+    return dict(golden=gold, engine=eng)

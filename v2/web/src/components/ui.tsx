@@ -232,7 +232,7 @@ export function Slider(props: { label: string; value: number; min: number; max: 
 }
 
 // ── KPI strip ───────────────────────────────────────────────────────────────
-export function KpiStrip(props: { items: { label: string; value: string; final?: boolean; delta?: ReactNode; v?: string }[]; ctx?: TraceCtx }) {
+export function KpiStrip(props: { items: { label: string; value: string; final?: boolean; delta?: ReactNode; v?: string; ctx?: TraceCtx }[]; ctx?: TraceCtx }) {
   return (
     <div className="flex w-full border-y border-garis">
       {props.items.map((k, i) => (
@@ -241,9 +241,9 @@ export function KpiStrip(props: { items: { label: string; value: string; final?:
           className={`flex grow basis-0 flex-col gap-1.5 py-4 ${i === 0 ? 'pr-4' : 'px-4'} ${i > 0 && !k.final ? 'border-l border-garis' : ''} ${k.final ? 'bg-hitam px-4 text-white' : ''}`}
         >
           <span className={`text-[13px] ${k.final ? 'text-white' : 'text-abu'}`}>{k.label}</span>
-          <span className="flex items-center gap-2">
-            <span className={`font-mono text-[28px] leading-none ${k.final ? 'text-white' : 'text-abu'}`}>
-              {k.v && k.value !== '–' ? <Tv v={k.v} ctx={props.ctx}>{k.value}</Tv> : k.value}
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className={`font-mono text-[28px] leading-none whitespace-nowrap ${k.final ? 'text-white' : 'text-abu'}`}>
+              {k.v && k.value !== '–' ? <Tv v={k.v} ctx={k.ctx ?? props.ctx}>{k.value}</Tv> : k.value}
             </span>
             {k.delta}
           </span>

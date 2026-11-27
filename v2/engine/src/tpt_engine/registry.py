@@ -94,6 +94,13 @@ INPUTS: tuple[VarDef, ...] = (
         screens=(1, 9), symbol="e_alat"),
     _in("in.param.apply_escalation", "Terapkan eskalasi harga", "ya | tidak", "params.apply_escalation",
         excel="Investasi!C15 · C21 (tidak dirujuk)", screens=(1, 9), note="A27: opsi, default mati seperti Excel"),
+    _in("in.param.economic_life", "Umur ekonomis per kategori aset", "th", "params.economic_life",
+        excel="Model!K400 (investasi awal ÷ 20)", screens=(1, 9), symbol="n",
+        note="A31: dermaga & perairan 50, penyimpanan & pipa 30, alat B/M 20, alat lapangan 15, truk 10 th"),
+    _in("in.param.om_rate_infra", "O&M infrastruktur", "/th", "params.om_rate_infra", screens=(1, 9), symbol="om_infra",
+        note="Excel K15 tanpa O&M; bawaan 0"),
+    _in("in.param.om_rate_equipment", "O&M alat", "/th", "params.om_rate_equipment", screens=(1, 9), symbol="om_alat",
+        note="Excel K15 tanpa O&M; bawaan 0"),
     _in("in.param.ballast_ratio", "Rasio kecepatan ballast", "–", "params.ballast_speed_ratio", screens=(1,), note="A5"),
     _in("in.param.payload_ratio", "α payload/DWT", "–", "params.payload_dwt_ratio", screens=(1,), symbol="α"),
     _in("in.param.teu_weight_ratio", "α batas berat per TEU", "–", "params.teu_weight_dwt_ratio", screens=(1,)),
@@ -484,19 +491,49 @@ DERIVED: tuple[VarDef, ...] = (
        sec="5.8", excel="Model!K370:AF372", audit=("A19", "A25", "A26"), screens=(8, 9)),
     _d("invest.total", "Investasi per tahun", "Rp/th", "year", "Σ komponen investasi yang dibangun di tahun t",
        ("invest.berth", "invest.handling", "invest.storage", "invest.pipeline", "invest.yard_equipment", "invest.waterside"),
-       sec="5.8", screens=(9,), symbol="I[t]"),
-    # §5.9 agregasi & objektif
-    _d("agg.tc", "Total cost", "Rp/th", "year", "TC[t] = Σ shipping cost + investasi tahun t",
-       ("shipcost.total", "invest.total"), sec="5.9", excel="Model!K399:AD399", screens=(9,), symbol="TC[t]",
-       note="K15 membagi investasi awal 20 lalu menambahkannya tiap tahun (Model!K400)"),
-    _d("agg.uc", "Unit cost per kelompok satuan", "Rp/t | Rp/TEU", "unit×year", "TC[t] dialokasikan ke flow / muatan[t], dipisah Rp/ton dan Rp/TEU",
-       ("agg.tc", "cargo.demand_unit", "in.flow.unit"), sec="5.9", excel="Model!K404:AD404", audit=("A7",), screens=(9,), symbol="UC[t]"),
-    _d("agg.pv_uc", "PV unit cost", "Rp/t | Rp/TEU", "unit×year", "UC[t] / (1+r)^t",
-       ("agg.uc", "in.param.discount_rate"), sec="5.9", excel="Model!K405:AD405", screens=(9,)),
-    _d("agg.annuity", "Anuitas unit cost", "Rp/t | Rp/TEU", "unit", "PMT(r, T, Σ PV_UC)",
-       ("agg.pv_uc", "in.param.discount_rate", "in.horizon.years"), sec="5.9", excel="Model!K407", screens=(9, 11), kind="metric"),
-    _d("obj.npv", "NPV biaya total (objektif)", "Rp", "global", "Σ_t TC[t] / (1+r)^t → diminimumkan atas y, z, w (dan V)",
-       ("agg.tc", "in.param.discount_rate", "in.horizon.years"), sec="5.9", screens=(9, 10, 11), kind="objective",
+       sec="5.8", screens=(9,), symbol="I[t]", kind="metric",
+       note="Arus kas investasi nominal (laporan); TC memakai beban modal agg.capital (A31)"),
+    # §5.9 agregasi & objektif (Tahap 8c)
+    _d("agg.capital", "Beban modal tahunan", "Rp/th", "category×year",
+       "Σ_b I_b · (1 + r)^(L − 1) · CRF(r, n) untuk b + L ≤ t (sejak tahun pakai sampai akhir horizon)",
+       ("invest.berth", "invest.handling", "invest.waterside", "invest.storage", "invest.pipeline",
+        "invest.yard_equipment", "in.param.discount_rate", "in.param.economic_life", "in.horizon.lead", "in.horizon.years"),
+       sec="5.9", excel="Model!K400 (investasi awal ÷ 20)", audit=("A31", "A32"), screens=(9,), symbol="K[t]"),
+    _d("agg.om", "Biaya O&M terminal", "Rp/th", "category×year", "porsi O&M × Σ investasi nominal yang sudah dipakai",
+       ("invest.berth", "invest.handling", "invest.waterside", "invest.storage", "invest.pipeline",
+        "invest.yard_equipment", "in.param.om_rate_infra", "in.param.om_rate_equipment", "in.horizon.lead"),
+       sec="5.9", audit=("A31",), screens=(9,), symbol="OM[t]"),
+    _d("agg.shared", "Biaya bersama teralokasi", "Rp/th", "flow×year",
+       "Σ grup (beban modal + O&M) · u · w_f / Σw; u = min(1, pemakaian / kapasitas terpasang); terminal: w = berth-days, "
+       "kapasitas = tambatan × hari kerja × BOR maks; penyimpanan & alat lapangan/truk: w = arus Q; pipa: flow sendiri",
+       ("agg.capital", "agg.om", "terminal.berth_days", "terminal.n_berth", "storage.throughput", "storage.cy",
+        "storage.gc", "storage.silos", "storage.tanks", "storage.yard_equipment", "storage.trucks", "storage.pipeline",
+        "in.param.bor_max", "in.param.working_days"),
+       sec="5.9", audit=("A7",), screens=(9,)),
+    _d("agg.idle", "Kapasitas menganggur", "Rp/th", "group×year", "Σ grup (beban modal + O&M) · (1 − u)",
+       ("agg.capital", "agg.om", "agg.shared"), sec="5.9", audit=("A7",), screens=(9,), kind="metric"),
+    _d("agg.flow_cost", "Biaya per flow", "Rp/th", "flow×year", "shipping cost flow + biaya bersama teralokasi",
+       ("shipcost.total", "agg.shared"), sec="5.9", audit=("A7",), screens=(9,)),
+    _d("agg.tc", "Total cost", "Rp/th", "year", "TC[t] = Σ shipping cost + beban modal + O&M (= Σ biaya flow + menganggur)",
+       ("shipcost.total", "agg.capital", "agg.om"), sec="5.9", excel="Model!K399:AF399, K403:AD403",
+       audit=("A31", "A32"), screens=(9,), symbol="TC[t]",
+       note="K15 membagi investasi awal (th −1 & 0) 20 tanpa bunga, tahap berikutnya nominal (Model!K400, K403)"),
+    _d("agg.uc", "Unit cost", "Rp/t | Rp/TEU", "flow|unit×year",
+       "biaya flow / muatan flow (satuan flow); kelompok Rp/ton & Rp/TEU = Σ biaya flow / Σ muatan per satuan",
+       ("agg.flow_cost", "demand.base", "demand.ratio", "in.flow.unit"), sec="5.9", excel="Model!K404:AD404",
+       audit=("A7", "A31", "A32"), screens=(9,), symbol="UC[t]"),
+    _d("agg.pv_uc", "PV unit cost", "Rp/t | Rp/TEU", "flow|unit×year", "UC[t] / (1+r)^t",
+       ("agg.uc", "in.param.discount_rate"), sec="5.9", excel="Model!K405:AD405", audit=("A7", "A31", "A32"),
+       screens=(9,)),
+    _d("agg.annuity", "Anuitas unit cost (cara K15)", "Rp/t | Rp/TEU", "flow|unit", "PMT(r, T, Σ PV_UC)",
+       ("agg.pv_uc", "in.param.discount_rate", "in.horizon.years"), sec="5.9", excel="Model!K406:K407",
+       audit=("A7", "A31", "A32"), screens=(9, 11), kind="metric"),
+    _d("agg.lcu", "Levelized unit cost", "Rp/t | Rp/TEU", "flow|unit", "Σ PV(biaya flow) / Σ PV(muatan)",
+       ("agg.flow_cost", "demand.base", "demand.ratio", "in.param.discount_rate"), sec="5.9", audit=("A33",),
+       screens=(9, 11), kind="metric", note="Tidak ada di Excel; anuitas K15 merata-ratakan UC tiap tahun tanpa bobot volume"),
+    _d("obj.npv", "NPV biaya total (objektif)", "Rp", "global", "Σ_t TC[t] / (1+r)^t, t = 1..T → diminimumkan atas y, z, w (dan V)",
+       ("agg.tc", "in.param.discount_rate", "in.horizon.years"), sec="5.9", excel="Model!K408 (Σ nominal, tanpa diskonto)",
+       audit=("A31", "A32"), screens=(9, 10, 11), kind="objective",
        note="K15/Evolver meminimumkan anuitas (Model!K407); v2 memakai NPV total cost sebagai objektif default"),
 )
 
@@ -589,6 +626,18 @@ IMPL: dict[str, str] = {
     "invest.pipeline": "invest:costed",
     "invest.yard_equipment": "invest:costed",
     "invest.total": "invest:series",
+    # Tahap 8c (§5.9)
+    "agg.capital": "agg:capital_charge",
+    "agg.om": "agg:om_cost",
+    "agg.shared": "agg:shares",
+    "agg.idle": "agg:shares",
+    "agg.flow_cost": "agg:shares",
+    "agg.tc": "agg:npv",
+    "agg.uc": "agg:unit_cost",
+    "agg.pv_uc": "agg:discounted",
+    "agg.annuity": "agg:annuity",
+    "agg.lcu": "agg:levelized",
+    "obj.npv": "agg:npv",
 }
 
 REGISTRY: tuple[VarDef, ...] = tuple(replace(v, desc=DESC.get(v.id, ""), impl=IMPL.get(v.id))
@@ -650,7 +699,9 @@ AUDIT: dict[str, str] = {
     "A4": "Excel: batas volume maks dicek ke sel tetap. v2: min(Dmax, D[t−1]·(1+g)); K15 tidak terdampak.",
     "A5": "Excel: V ballast = 130 % Vs. v2: rasio parameter, default 100 %.",
     "A6": "Excel: ME = HSD, AE = MFO. v2: jenis BBM per mesin = parameter, default keduanya HSD.",
-    "A7": "Excel membagi biaya dengan muatan campuran ton & TEU. v2: unit cost dipisah Rp/ton dan Rp/TEU.",
+    "A7": "Excel (Model!K404) membagi seluruh biaya dengan muatan setara ton (TEU × ton/TEU, Model!N13 = AN89) → satu "
+          "angka Rp/ton untuk semua flow. v2: biaya bersama dialokasikan ke flow menurut pemakaian; unit cost per flow "
+          "dan per kelompok Rp/ton & Rp/TEU.",
     "A8": "Excel: payload 85 % DWT di satu tempat, 90 % di tempat lain. v2: dua parameter α.",
     "A9": "Excel: BBM dari F_max · N_ship voyage. v2: dari frekuensi aktual F.",
     "A10": "Excel: alat per tambatan selalu 4 (XLOOKUP nama alat). v2: dari tabel rentang LOA.",
@@ -696,6 +747,18 @@ AUDIT: dict[str, str] = {
     "A30": "Excel (Fasilitas Daratan!F239:F240): panjang pipa CC = trestle opsi keruk 250 m + LOA × jetty walau rencana "
            "trestle penuh; kedua pipa ada bila CPO > 0. v2: trestle desain terminal CC (opsi rencana) + LOA × jetty, "
            "per flow sejak aktif.",
+    "A31": "Excel (Model!K400, K403, K408): investasi th −1 & th 0 dibagi rata 20 th tanpa bunga, tahap th 5/10 masuk "
+           "nominal di tahun bangun, total cost = jumlah nominal tanpa diskonto (tidak ada NPV). v2: beban modal "
+           "I · (1 + r)^(L − 1) · CRF(r, umur) sejak tahun pakai, umur per kategori, nilai sisa implisit, O&M opsional; "
+           "NPV ke th 0 = objektif.",
+    "A32": "Excel (Model!K399): baris K384 investasi tangki CC (Rp 42 M di th 10) tidak ikut dijumlahkan ke total cost. "
+           "v2: semua item investasi masuk.",
+    "A33": "Excel (Model!K405:K409): anuitas = PMT(r, 20, Σ PV unit cost) — tiap tahun berbobot sama tanpa melihat "
+           "volume, dan K409 = anuitas × muatan tidak mengembalikan total biaya. v2: anuitas cara K15 tetap dilaporkan, "
+           "ditambah levelized unit cost Σ PV(biaya) / Σ PV(muatan).",
+    "A34": "Excel (Rangkuman!DW2:EE24): blok Perhitungan Investasi menaut ke workbook eksternal [3] dan mengalikan kolom "
+           "$CU (bukan harga DY) → angka rangkuman investasi tidak bermakna; tidak dirujuk Model. v2: dicatat saja, "
+           "rangkuman disusun dari hasil engine (layar 11).",
 }
 AUDIT_IDS = tuple(AUDIT)
 

@@ -295,7 +295,8 @@
                 "terminal",
                 "storage",
                 "waterside",
-                "invest"
+                "invest",
+                "agg"
               ]
             },
             "type": "array",
@@ -308,7 +309,8 @@
               "terminal",
               "storage",
               "waterside",
-              "invest"
+              "invest",
+              "agg"
             ]
           },
           "plan_id": {
@@ -1496,6 +1498,90 @@
         ],
         "title": "DryBulkStorageParams"
       },
+      "EconomicLife": {
+        "properties": {
+          "refs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Refs",
+            "description": "nama field -> sel Excel asal, mis. {'dwt_t': 'Data Kapal!M4'}",
+            "default": {}
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "berth": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Berth",
+            "description": "dermaga MP & jetty",
+            "default": 50,
+            "unit": "th"
+          },
+          "waterside": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Waterside",
+            "description": "trestle & keruk kolam tambat",
+            "default": 50,
+            "unit": "th"
+          },
+          "storage": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Storage",
+            "description": "lapangan penumpukan, gudang, silo, tangki",
+            "default": 30,
+            "unit": "th"
+          },
+          "pipeline": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Pipeline",
+            "description": "pipa curah cair dermaga–tangki",
+            "default": 30,
+            "unit": "th"
+          },
+          "handling": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Handling",
+            "description": "alat bongkar muat dermaga",
+            "default": 20,
+            "unit": "th"
+          },
+          "yard_equipment": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Yard Equipment",
+            "description": "alat lapangan (RTG, dozer, forklift)",
+            "default": 15,
+            "unit": "th"
+          },
+          "trucks": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Trucks",
+            "description": "truk dermaga–lapangan",
+            "default": 10,
+            "unit": "th"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "EconomicLife",
+        "description": "Umur ekonomis per kategori aset (Tahap 8c): beban modal tahunan = I · CRF(r, umur) sejak tahun pakai sampai\nakhir horizon (aset berumur < horizon dianggap diganti dengan biaya sama; bagian setelah horizon = nilai sisa)."
+      },
       "Equipment": {
         "properties": {
           "refs": {
@@ -2095,6 +2181,26 @@
             "title": "Apply Escalation",
             "description": "terapkan eskalasi: harga tahun bangun t = harga dasar × (1 + e)^t, t = tahun bangun (th 0 = tahun harga satuan); Excel K15 tidak menerapkan (A27)",
             "default": false
+          },
+          "economic_life": {
+            "$ref": "#/components/schemas/EconomicLife",
+            "description": "umur ekonomis per kategori aset untuk beban modal (A31)"
+          },
+          "om_rate_infra": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Om Rate Infra",
+            "description": "O&M infrastruktur (dermaga, perairan, penyimpanan, pipa) per tahun sebagai porsi investasi terpasang; Excel K15 tanpa O&M",
+            "default": 0.0,
+            "unit": "/th"
+          },
+          "om_rate_equipment": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Om Rate Equipment",
+            "description": "O&M alat (B/M, lapangan, truk) per tahun sebagai porsi investasi terpasang",
+            "default": 0.0,
+            "unit": "/th"
           },
           "ballast_speed_ratio": {
             "type": "number",

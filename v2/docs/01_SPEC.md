@@ -301,15 +301,36 @@ Investasi = **penambahan kapasitas terpasang × harga satuan × faktor eskalasi*
 - **Implementasi Tahap 8b (2026-11-27)** — `calc/invest.py` (`schedule`, `escalation`, `costed`, `price_basis`, `berth_quantity`, `pipe_length`, `present_value`) + `run.pipeline_chain`, `run.invest_chain`; modul API `invest` (menarik `demand`, `voyage`, `terminal`, `storage`, `waterside`); `storage.pipeline` ikut modul `waterside` (butuh trestle desain). Keputusan pengguna (2026-11-27): kedua pola bangun, default per tahap; keruk ikut tambatan sampai kedalaman akhir, trestle penuh bersama tambatan pertama; tahun bangun = tahun pakai − masa konstruksi untuk semua komponen; eskalasi = opsi, default mati (saklar layar 1 & 9); batas kedalaman opsional; harga per fasilitas bisa diganti (silo bawaan harga tangki seperti Excel); GC = harga lapangan GC, truk curah & GC = headtruck.
 - **Validasi:** tiruan Excel `excel_invest` = golden `Model!K369:AF395` (22 kolom th −1..20: alat lapangan, pipa, alat B/M, penyimpanan, dermaga MP, jetty CC, trestle) beserta luas GC `Investasi!N78` dan panjang pipa; tiruan + koreksi A26, A28, A29, A30 (di atas koreksi hulu) = engine untuk setiap variabel & kunci, dan PV opsi perairan. Hitungan tangan: tambatan MP ke-3 dipakai th-14 → dibangun th 10 (per tahap) / th 13 (saat dibutuhkan); lookahead & masa konstruksi; eskalasi; diskonto I9; truk & pipa; batas kedalaman. K15 terkoreksi Σ investasi nominal **Rp 3.540,5 M** (tiruan Excel Rp 3.238,2 M): RTG 1.316 → 1.596 M dan CY 1.224,8 → 934,5 M (hulu A18/A19), GC 4,5 → 55,0 M (A28), pipa 4,6 → 7,5 M (A30), dermaga MP th −1 → th 0 (A26), trestle Rp 415 M di th −1 → MP th 0 + CC th 10 (A29), truk baru PK 158,4 / CK 28,8 / GC 28,8 M (A25). PV opsi: trestle penuh Rp 406,3 M, trestle + keruk 281,3 M, keruk penuh 146,8 M. Laporan: `tools/diff_k15.py` bagian investasi.
 
-Tahap 8 dipecah (2026-11-24): **8a** perairan (§5.7), **8b** investasi & staging (bagian ini, selesai 2026-11-27), **8c** agregasi & objektif (§5.9, layar 9).
+Tahap 8 dipecah (2026-11-24): **8a** perairan (§5.7), **8b** investasi & staging (bagian ini, selesai 2026-11-27), **8c** agregasi & objektif (§5.9, layar 9, selesai 2026-11-27). Seri `invest.total` = arus kas nominal (metrik laporan); total cost memakai beban modal `agg.capital` (§5.9).
 
-### 5.9 Agregasi & objektif — sheet `Model` 398–408
-| Variabel | Rumus (K15) |
+### 5.9 Agregasi & objektif — sheet `Model` 398–409
+Excel K15: `K399:AF399` TC th −1..20 = baris investasi (tanpa `K384` tangki CC, A32) + shipping cost 338–347; `K400` = (TC[−1] + TC[0]) / 20 tanpa bunga, ditambahkan ke TC th 1..20 (`K403`), tahap th 5/10 nominal di tahun bangun; `K404` = K403 / muatan setara ton (`N13` = `AN89`, TEU × ton/TEU, A7); `K405` = UC / (1 + J403)^t; `K407` = PMT(J403, 20, Σ K405); `K408` = Σ K403 nominal tanpa diskonto (tidak ada NPV, A31); `K409` = K407 × muatan setara ton (A33). Sheet `Rangkuman` tidak merujuk baris ini (blok investasinya rusak, A34).
+
+| Variabel | Kunci · rumus v2 |
 |---|---|
-| `TC[t]` total cost | Σ shipping cost + investasi (K15: investasi awal dibagi 20 lalu ditambahkan tiap tahun) |
-| **NPV total cost** | `Σ_t TC[t] / (1+r)^t` → **objektif default v2** |
-| `UC[t]` unit cost | **dipisah per satuan** (A7): `Rp/ton` untuk flow bersatuan ton, `Rp/TEU` untuk flow petikemas — tidak ada satu angka gabungan. Biaya bersama dialokasikan ke flow **berbasis pemakaian** (§13 no. 9), diterapkan di Tahap 8c |
-| `PV_UC[t]`, anuitas | `UC[t] / (1+r)^t`, `PMT(r, 20, Σ PV_UC)` per kelompok satuan — metrik laporan (cara K15) |
+| `agg.capital` beban modal | kategori (`berth`, `handling`, `waterside`, `storage`, `pipeline`, `yard_equipment`) + `total` · `Σ_b I_b · (1 + r)^(L − 1) · CRF(r, n)` untuk `b + L ≤ t`; I_b = investasi nominal tahun bangun (§5.8), L = masa konstruksi, n = `params.economic_life` per kategori (truk: `trucks`) |
+| `agg.om` O&M | kategori + `total` · porsi `om_rate_infra` (dermaga, perairan, penyimpanan, pipa) / `om_rate_equipment` (alat B/M, lapangan, truk) × Σ investasi yang sudah dipakai |
+| `agg.shared` biaya bersama teralokasi | flow · Σ grup (beban modal + O&M) · u · w_f / Σ w |
+| `agg.idle` kapasitas menganggur | grup + `total` · Σ grup (beban modal + O&M) · (1 − u) — metrik |
+| `agg.flow_cost` | flow · shipping cost + `agg.shared` |
+| `TC[t]` = `agg.tc` | `total` · Σ shipping cost + `agg.capital` + `agg.om` (= Σ biaya flow + menganggur) |
+| **NPV total cost** = `obj.npv` | `Σ_t TC[t] / (1 + r)^t`, t = 1..T, ke th 0 → **objektif default v2** |
+| `UC[t]` = `agg.uc` | flow (satuan flow) + `ton` + `TEU` · biaya / muatan; kelompok = Σ biaya flow bersatuan itu / Σ muatannya (A7) |
+| `PV_UC[t]`, anuitas | `UC[t] / (1+r)^t`, `PMT(r, T, Σ PV_UC)` per flow & kelompok — metrik cara K15 |
+| `agg.lcu` levelized unit cost | flow + kelompok · `Σ PV(biaya) / Σ PV(muatan)` — metrik (A33) |
+
+Grup pemakaian (u = porsi terpakai = min(1, kebutuhan / kapasitas terpasang); kapasitas terpasang = Σ penambahan §5.8 yang sudah dipakai, b + L ≤ t):
+
+| Grup | Item investasi | Bobot w_f | Kebutuhan / kapasitas |
+|---|---|---|---|
+| terminal (MP, CC) | tambatan, alat B/M, trestle & keruk | berth-days flow | Σ berth-days / (hari kerja · BOR maks) vs tambatan terpasang |
+| fasilitas (`cy`, `gc`, `bulk`, `liquid`) | penyimpanan | arus Q flow (`storage.throughput`) | Σ kebutuhan per flow (m², silo, tangki) vs terpasang |
+| alat lapangan & truk (per id) | `invest.yard_equipment` | Q flow bentuk muatannya | kebutuhan unit vs terpasang |
+| pipa (per flow CC) | `invest.pipeline` | flow itu sendiri | panjang perlu vs terpasang |
+
+- **Keputusan pengguna (2026-11-27):** investasi masuk TC sebagai **anuitas modal** sejak tahun pakai (bunga masa konstruksi dikapitalisasi; aset berumur < horizon dianggap diganti dengan biaya sama, beban berlanjut); **umur ekonomis per kategori** (bawaan dermaga & jetty, trestle & keruk 50 th; penyimpanan & pipa 30; alat B/M 20; alat lapangan 15; truk 10; bisa diedit); **nilai sisa implisit** (beban setelah horizon tidak dihitung); **O&M** = parameter % investasi terpasang per tahun, bawaan 0 seperti Excel; **diskonto ke th 0** (sama dengan PV opsi perairan §5.8 dan Excel K405); **kapasitas menganggur dipisah** (flow hanya menanggung porsi terpakai; sisanya tetap di TC & NPV, tidak masuk UC); unit cost **per flow + Rp/ton & Rp/TEU**; metrik **anuitas cara K15 + levelized**; objektif bawaan tetap NPV total cost (§13 no. 2).
+- **Implementasi Tahap 8c (2026-11-27)** — `calc/agg.py` (`crf`, `capital_charge`, `om_cost`, `installed`, `shares`, `unit_cost`, `discounted`, `npv`, `annuity`, `levelized`, `Asset`) + `run.agg_chain`; `run.invest_chain` mengembalikan `InvestPlan` (nilai, tahun indeks 0, item investasi + grup, penambahan kapasitas per grup); modul API `agg` (menarik semua modul). Kasus: `params.economic_life`, `om_rate_infra`, `om_rate_equipment`. Registry 210 variabel (+ `agg.capital`, `agg.om`, `agg.shared`, `agg.idle`, `agg.flow_cost`, `agg.lcu`, 3 input; `invest.total` & `agg.idle` = metrik).
+- **Validasi:** tiruan Excel `excel_agg` = golden `Model!K399:AF399` (th −1..20), `K400`, `K403:AD403`, `N13:AG13`, `K404:AD405`, `K406`, `K407`, `K408`, `K409:AD409`, `AE409` (toleransi 1e-6 seperti rantai per flow); tiruan + koreksi A32, A31, A7 (di atas koreksi hulu & investasi) = engine untuk setiap variabel `agg.*`/`obj.npv` dan kunci. Hitungan tangan: beban modal dermaga MP 7,5 M · CRF(10 %, 50) sejak th 1, masa konstruksi 2 th, PV beban = PV investasi bila umur pas habis di akhir horizon, identitas Σ biaya flow + menganggur = TC, porsi terminal MP = berth-days / (tambatan × 365 × BOR maks), anuitas & levelized, I9 (12 % → NPV turun), O&M & umur. K15 terkoreksi: **NPV TC Rp 105,2 T** (Excel tanpa NPV; K403 didiskon = Rp 84,4 T), Σ TC 20 th Rp 319,8 T nominal (Excel K408 Rp 256,4 T); beban modal Σ Rp 7,13 T, kapasitas menganggur Rp 1,14 T; anuitas **Rp 280 rb/t** & **Rp 1,82 jt/TEU** (levelized Rp 303 rb/t & 1,81 jt/TEU) vs Excel Rp 550.785/t setara ton. Laporan: `tools/diff_k15.py` bagian agregasi.
 
 ---
 
@@ -400,7 +421,8 @@ Shell: sidebar kiri = langkah pengerjaan (1–10, dengan status ✓/⚠/placehol
 - Layar 8: kartu per terminal (MP, CC) + grid staging per tahun (kotak hitam = tahun bangun) + tabel penyimpanan + profil batimetri dengan opsi trestle vs trestle+keruk.
 - Layar 8 · **perairan (Tahap 8a, 2026-11-24):** tabel *Kapal penentu & kedalaman perlu* (MP, CC, tapak: kapal, LOA, B, T, kedalaman perlu, x*, tahun mulai; nilai desain akhir horizon); *Alur & kolam (PIANC)* (lebar alur + komponen Wm/Wa/Wb/Ws dan rincian Wa, panjang alur, pintu masuk, jarak henti, kolam putar Ø & ha, radius labuh); profil batimetri; tiga kartu opsi **Trestle penuh | Trestle + keruk | Keruk penuh** (per terminal: trestle panjang × lebar, kedalaman ujung, volume keruk, biaya; biaya dasar total; badge *termurah*, *tidak layak* + alasan, selisih % terhadap opsi rencana; tombol *Pakai di rencana* mengubah `plans[0].waterside_mode`; PV tetap placeholder sampai 8b). Truk tampil di tabel penyimpanan per fasilitas dan tabel kebutuhan 20 th.
 - Layar 8 · **investasi (Tahap 8b, 2026-11-27):** kartu opsi perairan menampilkan PV th 0 (r = discount rate), nilai terjadwal dan tahun bangun trestle per terminal; *termurah* dan selisih % menurut PV. Tabel penyimpanan: kolom *Investasi Σ · tahun bangun* (fasilitas, alat lapangan & truk, pipa CC). Tabel kebutuhan 20 th menambah baris panjang pipa per flow CC.
-- Layar 9 · **jadwal investasi (Tahap 8b):** blok *Pola bangun & harga* — tab pola bangun (`plans[0].staging`: per tahap | saat dibutuhkan), masa konstruksi & dua lookahead (bisa diedit), saklar eskalasi (`params.apply_escalation`, juga di layar 1) + laju eskalasi; slider discount rate kini mengubah input (PV opsi perairan). Grafik biaya per tahun menumpuk biaya pelayaran (Σ flow) + investasi infrastruktur / alat / penyimpanan dari th `invest_start_year`; tabel *Jadwal investasi* (item × tahun bangun, Rp miliar, semua sel bisa ditelusuri) dan tabel *Item investasi* (kategori, tahun bangun, Σ nominal) berbadge `dihitung`. KPI investasi Σ dihitung; total cost, anuitas, NPV tetap placeholder (8c). Layar 3: baris tapak menampilkan lebar trestle per terminal, tinggi & panjang maks trestle, panjang trestle opsi trestle + keruk.
+- Layar 9 · **jadwal investasi (Tahap 8b):** blok *Pola bangun & harga* — tab pola bangun (`plans[0].staging`: per tahap | saat dibutuhkan), masa konstruksi & dua lookahead (bisa diedit), saklar eskalasi (`params.apply_escalation`, juga di layar 1) + laju eskalasi; slider discount rate kini mengubah input (PV opsi perairan). Grafik biaya per tahun menumpuk biaya pelayaran (Σ flow) + investasi infrastruktur / alat / penyimpanan dari th `invest_start_year`; tabel *Jadwal investasi* (item × tahun bangun, Rp miliar, semua sel bisa ditelusuri) dan tabel *Item investasi* (kategori, tahun bangun, Σ nominal) berbadge `dihitung`. KPI investasi Σ dihitung; total cost, anuitas, NPV tetap placeholder (8c).
+- Layar 9 · **agregasi & objektif (Tahap 8c, 2026-11-27):** KPI dihitung — total biaya th 1–T (nominal), anuitas unit cost Rp/t & Rp/TEU (cara K15, dengan levelized di bawahnya), NPV biaya total = objektif (bidang hitam); slider discount rate (I9) menghitung ulang NPV, beban modal, PV UC & anuitas langsung. Bagian *Total cost per tahun*: kolom bertumpuk pelayaran + beban modal + O&M (tahun operasi) dan tabel per tahun (baris = tahun; kolom TC, pelayaran, beban modal, O&M, kapasitas menganggur Rp M; UC & PV UC Rp/t dan Rp/TEU, rb). *Alokasi per flow*: slider tahun UC, tabel flow × (pelayaran langsung Σ, bagian biaya bersama Σ, biaya flow Σ, UC th t, anuitas, levelized) + baris Σ flow ton & Σ flow TEU; catatan kapasitas menganggur per grup. Blok *Beban modal & O&M*: umur ekonomis 7 kategori + O&M infra & alat (bisa diedit). Grafik investasi + pelayaran 8b menjadi *Arus kas* (nominal tahun bangun). Semua angka berbadge `dihitung` dan bisa ditelusuri; bar atas: optimasi placeholder. Layar 3: baris tapak menampilkan lebar trestle per terminal, tinggi & panjang maks trestle, panjang trestle opsi trestle + keruk.
 
 **Jejak & peta variabel (Tahap 3, 2026-11-21):**
 - Angka yang bisa ditelusuri = garis bawah titik-titik abu (`Tv` di `web/src/components/trace.tsx`); klik → laci jejak. Angka aktif dibingkai biru 2 px. Semua angka hasil dan input yang tampil di layar 6–9 bisa diklik.
@@ -514,7 +536,7 @@ Semua temuan sudah diputuskan (tabel keputusan di bawah). Engine v2 **hanya** me
 | A4 | `Proyeksi Muatan!H12…`, `O14…` | cek batas maks memakai sel tetap (`$G$12`, `$I$13`) bukan nilai tahun sebelumnya | batas maks tidak bekerja benar (kebetulan tidak terlampaui) |
 | A5 | `Data Kapal!L` | V ballast = 130 % Vs | sea time balik terlalu cepat? |
 | A6 | `Model!M247/M273` | BBM ME dihitung sebagai HSD, AE sebagai MFO | biasanya kebalikannya |
-| A7 | `Model!K404` | unit cost membagi biaya dengan muatan campuran ton & TEU | unit cost tidak sebanding antar tahun |
+| A7 | `Model!K404` | unit cost membagi biaya dengan muatan campuran ton & TEU (penyebut `N13` = Σ muatan setara ton: TEU × ton/TEU, `AN79:AN89`) → satu angka Rp/ton untuk semua flow | unit cost tidak sebanding antar tahun |
 | A8 | `Muatan!AD`, `Data Kapal!N` | payload 85 % DWT di satu tempat, 90 % di tempat lain | konsistensi |
 | A9 | `Model!M247`, `M260` | BBM dihitung dari `F_max × N_ship` voyage (AETOS th-1: 65 × 2 = 130), bukan frekuensi aktual (92) | biaya BBM ±40 % lebih tinggi |
 | A10 | `Model!CI8:CI17` | jumlah alat/tambatan di-XLOOKUP dengan **nama alat** ("Alat 7") ke tabel rentang LOA → selalu 4 | aturan LOA→alat tidak pernah aktif |
@@ -538,6 +560,10 @@ Semua temuan sudah diputuskan (tabel keputusan di bawah). Engine v2 **hanya** me
 | A28 | `Investasi!N78` | luas GC = baris **penambahan** `Fasilitas Daratan!F193:F195`, lalu diselisihkan lagi (penambahan negatif) | investasi gudang GC Rp 4,5 M, seharusnya Rp 55,0 M (ditemukan Tahap 8b) |
 | A29 | `Trestle!C92:N110`, `Model!K395` | trestle penuh kedua terminal seluruhnya di th −1 (jetty CC baru dipakai th-13); `K395` hanya mengambil bagian th −1 opsi terpilih (fase keruk th 5 & 10 hilang); "PV" dan "Total PV" tidak didiskon | perbandingan opsi perairan tidak memakai nilai waktu uang; trestle CC 13 th terlalu awal (ditemukan Tahap 8b) |
 | A30 | `Fasilitas Daratan!F239:F240` | panjang pipa CC = trestle opsi keruk 250 m (`Trestle!C69`) + LOA × jetty walau rencana trestle penuh | pipa 4,6 → 7,5 M (ditemukan Tahap 8b) |
+| A31 | `Model!K400`, `K403:AD403`, `K408` | investasi th −1 & th 0 (Rp 1.754 M) dibagi rata 20 th **tanpa bunga** dan ditambahkan ke tiap tahun; investasi tahap th 5/10 masuk nominal di tahun bangun; "Total Cost Keseluruhan" = jumlah nominal tanpa diskonto — workbook tidak punya NPV | total cost & unit cost tidak memperhitungkan nilai waktu uang; perlakuan investasi awal dan tahap berbeda (ditemukan Tahap 8c) |
+| A32 | `Model!K399` | `SUM(K387, K395, K376:K377, K381:K383, K391, K370:K373, …)` melewatkan `K384` (investasi tangki CC) | tangki Rp 42 M di th 10 tidak masuk total cost (ditemukan Tahap 8c) |
+| A33 | `Model!K405:K409` | anuitas = PMT(r, 20, Σ PV unit cost): tiap tahun berbobot sama tanpa melihat volume (flow yang baru aktif di tengah horizon ikut dirata-rata dengan tahun kosong); `K409` = anuitas × muatan tidak mengembalikan total biaya | anuitas bukan harga per satuan yang menutup biaya (ditemukan Tahap 8c) |
+| A34 | `Rangkuman!DW2:EE24` | blok "Perhitungan Investasi" menaut ke workbook eksternal `[3]` dan mengalikan kolom `$CU` (bukan harga `DY`), PV dengan 10 % tetap di th 5/10 | angka rangkuman investasi tidak bermakna (Rp 19,16 / 26,55); tidak dirujuk Model (ditemukan Tahap 8c, hanya dicatat) |
 
 Verifikasi: dengan rumus di atas (termasuk A1, A9, A10), rantai AETOS tahun-1 rute Badas mereproduksi `Model!M338` = Rp 734,3 M persis — lihat tab 3 blueprint.
 
@@ -574,10 +600,15 @@ Verifikasi: dengan rumus di atas (termasuk A1, A9, A10), rantai AETOS tahun-1 ru
 | A28 | **luas terpasang** (jelas bug) | investasi GC = penambahan luas GC terpasang × harga lapangan GC |
 | A29 | **trestle bersama tambatan pertama, keruk per tambatan, PV didiskon** (keputusan pengguna 2026-11-27) | trestle penuh per terminal di tahun bangun tambatan pertamanya; keruk kolam tambat ikut penambahan tambatan sampai kedalaman akhir; PV ke th 0 dengan I9 |
 | A30 | **trestle desain opsi rencana** (jelas bug) | pipa = trestle desain terminal CC + LOA × jetty, per flow sejak aktif |
+| A31 | **anuitas modal per kategori, nilai sisa implisit, O&M parameter, NPV th 0** (keputusan pengguna 2026-11-27) | `agg.capital` = I · (1 + r)^(L − 1) · CRF(r, umur) sejak tahun pakai; O&M % investasi terpasang (bawaan 0); `obj.npv` = Σ TC / (1 + r)^t |
+| A32 | **semua item investasi** (jelas bug) | beban modal dari setiap item `invest.*`, termasuk tangki |
+| A33 | **anuitas cara K15 + levelized** (keputusan pengguna 2026-11-27) | `agg.annuity` = PMT(r, T, Σ PV_UC) tetap dilaporkan; `agg.lcu` = Σ PV biaya / Σ PV muatan per flow & kelompok |
+| A34 | **dicatat saja** | engine tidak memakai sheet `Rangkuman`; layar 11 menyusun rangkuman dari hasil engine |
+| A7 (Tahap 8c) | **alokasi berbasis pemakaian, menganggur dipisah** (keputusan pengguna 2026-11-27) | §5.9 grup pemakaian; UC per flow, Rp/ton, Rp/TEU |
 
 **Data kasus:** celah data & asumsi ekstraksi K15 (batimetri, dermaga eksisting, mode produktivitas pelabuhan, batas LOA, kapasitas TEU, dll.) dicatat di `cases/k15-batam.json → assumptions`, bukan di dokumen ini.
 
-**Konsekuensi untuk golden test:** angka K15 yang terdampak A1–A3, A5, A6, A9–A30 (port time, RTD, jumlah kapal, BBM, biaya pelabuhan, pembulatan TEU, lama konsumsi, berth-days, BOR, penyimpanan, RTG, perairan, truk, jadwal & nilai investasi) tidak akan sama dengan Excel. Bagian itu dites dengan hitungan tangan; laporan validasi mencatat selisih per flow vs Excel beserta penyebabnya (Tahap 5: `tools/diff_k15.py`).
+**Konsekuensi untuk golden test:** angka K15 yang terdampak A1–A3, A5–A7, A9–A33 (port time, RTD, jumlah kapal, BBM, biaya pelabuhan, pembulatan TEU, lama konsumsi, berth-days, BOR, penyimpanan, RTG, perairan, truk, jadwal & nilai investasi, total cost, unit cost, anuitas, NPV) tidak akan sama dengan Excel. Bagian itu dites dengan hitungan tangan; laporan validasi mencatat selisih per flow vs Excel beserta penyebabnya (Tahap 5: `tools/diff_k15.py`).
 
 ---
 
@@ -604,6 +635,6 @@ Verifikasi: dengan rumus di atas (termasuk A1, A9, A10), rantai AETOS tahun-1 ru
 | 6 | Stack | **React (Vite) + engine Python (FastAPI), tanpa DB** (§9) |
 | 7 | LCT | **ya** — daftar tipe kapal & matriks kompatibilitas bisa diedit per kasus |
 | 8 | Bahasa UI | **Indonesia**, istilah teknis tetap (RTD, BOR, TCH, DWT, LOA) |
-| 9 | Alokasi biaya bersama ke flow (2026-11-24, keputusan pengguna) | **berbasis pemakaian**: biaya pelayaran langsung per flow; dermaga/jetty, alat B/M, dan trestle/keruk per terminal dibagi menurut berth-days flow; penyimpanan & alat lapangan per fasilitas menurut arus Q; alur & kolam putar (bila nanti diberi biaya) menurut jumlah call. Diterapkan di Tahap 8c (unit cost per satuan) |
+| 9 | Alokasi biaya bersama ke flow (2026-11-24, keputusan pengguna) | **berbasis pemakaian**: biaya pelayaran langsung per flow; dermaga/jetty, alat B/M, dan trestle/keruk per terminal dibagi menurut berth-days flow; penyimpanan & alat lapangan per fasilitas menurut arus Q; alur & kolam putar (bila nanti diberi biaya) menurut jumlah call. Diterapkan di Tahap 8c (2026-11-27, §5.9): kapasitas menganggur dipisah (flow menanggung porsi terpakai), alur & kolam putar belum berbiaya |
 
-Belum diputuskan (dijadwalkan): agregasi objektif unit cost (Tahap 9).
+Belum diputuskan (dijadwalkan): agregasi objektif unit cost (Tahap 9) — kandidat dari Tahap 8c: levelized unit cost per kelompok satuan (`agg.lcu`) atau anuitas cara K15 (`agg.annuity`).

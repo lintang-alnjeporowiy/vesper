@@ -94,6 +94,19 @@ class ContainerSpec(Rec):
     share_20ft: Rate = F(1.0, desc="porsi petikemas 20' (sisanya 40')")
 
 
+class EconomicLife(Rec):
+    """Umur ekonomis per kategori aset (Tahap 8c): beban modal tahunan = I · CRF(r, umur) sejak tahun pakai sampai
+    akhir horizon (aset berumur < horizon dianggap diganti dengan biaya sama; bagian setelah horizon = nilai sisa)."""
+
+    berth: int = F(50, ge=1, unit="th", desc="dermaga MP & jetty")
+    waterside: int = F(50, ge=1, unit="th", desc="trestle & keruk kolam tambat")
+    storage: int = F(30, ge=1, unit="th", desc="lapangan penumpukan, gudang, silo, tangki")
+    pipeline: int = F(30, ge=1, unit="th", desc="pipa curah cair dermaga–tangki")
+    handling: int = F(20, ge=1, unit="th", desc="alat bongkar muat dermaga")
+    yard_equipment: int = F(15, ge=1, unit="th", desc="alat lapangan (RTG, dozer, forklift)")
+    trucks: int = F(10, ge=1, unit="th", desc="truk dermaga–lapangan")
+
+
 class GlobalParams(Rec):
     at_hours: NonNeg = F(unit="jam/call", desc="approach time")
     wt_hours: NonNeg = F(unit="jam/call", desc="waiting time")
@@ -119,6 +132,12 @@ class GlobalParams(Rec):
     escalation_equipment: NonNeg = F(unit="/th", desc="kenaikan harga alat")
     apply_escalation: bool = F(False, desc="terapkan eskalasi: harga tahun bangun t = harga dasar × (1 + e)^t, "
                                            "t = tahun bangun (th 0 = tahun harga satuan); Excel K15 tidak menerapkan (A27)")
+    economic_life: EconomicLife = Field(default_factory=EconomicLife,
+                                        description="umur ekonomis per kategori aset untuk beban modal (A31)")
+    om_rate_infra: NonNeg = F(0.0, unit="/th", desc="O&M infrastruktur (dermaga, perairan, penyimpanan, pipa) per tahun "
+                                                   "sebagai porsi investasi terpasang; Excel K15 tanpa O&M")
+    om_rate_equipment: NonNeg = F(0.0, unit="/th", desc="O&M alat (B/M, lapangan, truk) per tahun sebagai porsi "
+                                                       "investasi terpasang")
     ballast_speed_ratio: Pos = F(1.0, desc="V_ballast / Vs default (A5)")
     payload_dwt_ratio: Rate = F(desc="α payload: payload = α·DWT (A8)")
     teu_weight_dwt_ratio: Rate = F(desc="α batas berat per TEU: NetMax = α·DWT/TEU − tare (A8)")

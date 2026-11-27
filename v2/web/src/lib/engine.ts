@@ -12,7 +12,7 @@ const DEBOUNCE_MS = 300
 /** Selang coba lagi selama API tidak terjangkau. */
 const RETRY_MS = 5000
 /** Modul engine yang sudah tersedia. */
-export const ENGINE_MODULES: NonNullable<CalcRequest['modules']> = ['demand', 'voyage', 'shipcost', 'terminal', 'storage', 'waterside', 'invest']
+export const ENGINE_MODULES: NonNullable<CalcRequest['modules']> = ['demand', 'voyage', 'shipcost', 'terminal', 'storage', 'waterside', 'invest', 'agg']
 /** Kunci hasil untuk lingkup tapak (semua terminal): variabel `site×year` dan baris tapak variabel kapal penentu. */
 export const SITE = 'site'
 
@@ -91,6 +91,20 @@ export function withInvest(result: CalcResult | undefined): CalcResult | undefin
   return result?.modules.includes('invest') ? result : undefined
 }
 
+/** Hasil yang memuat modul agregasi (undefined bila belum dihitung / API mati). */
+export function withAgg(result: CalcResult | undefined): CalcResult | undefined {
+  return result?.modules.includes('agg') ? result : undefined
+}
+
+/** Nilai skalar sebuah variabel (mis. agg.annuity, obj.npv). */
+export function scalar(result: CalcResult | undefined, id: string, key: string): number | undefined {
+  const v = result?.values[id]?.[key]
+  return typeof v === 'number' ? v : undefined
+}
+
+/** Variabel unit cost agregasi (kunci = flow, 'ton' atau 'TEU'). */
+const AGG_UNIT = new Set(['agg.uc', 'agg.pv_uc', 'agg.annuity', 'agg.lcu'])
+
 /** Tahun bangun (label) seri investasi yang bernilai ≠ 0. */
 export function buildYears(result: CalcResult | undefined, s: number[] | undefined): number[] {
   const y0 = result?.invest_start_year ?? 1
@@ -142,6 +156,10 @@ export function unitOf(caseData: Case, result: CalcResult | undefined, id: strin
   if ((id === 'demand.base' || id === 'demand.ratio' || id === 'shipcost.unit') && flow) {
     const u = caseData.flows.find((f) => f.id === flow)?.unit === 'TEU' ? 'TEU' : 't'
     return id === 'shipcost.unit' ? `Rp/${u}` : u
+  }
+  if (AGG_UNIT.has(id) && flow) {
+    const teu = flow === 'TEU' || (flow !== 'ton' && caseData.flows.find((f) => f.id === flow)?.unit === 'TEU')
+    return teu ? 'Rp/TEU' : 'Rp/t'
   }
   return VAR[id]?.unit ?? ''
 }

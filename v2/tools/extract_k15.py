@@ -335,7 +335,14 @@ def build_case(b: Book, xlsx: Path) -> dict:
     r.note_ref("teu_weight_dwt_ratio", "Muatan!AD5 = 90%*AC5")
     r.note_ref("berth_loa_min_ratio", "Keputusan data K15 (2026-11-21): dermaga ≥ 85% LOA")
     r.note_ref("cargo_per_call_mode", "Model!N41 = D/F")
+    params["om_rate_infra"] = 0.0
+    params["om_rate_equipment"] = 0.0
+    for k in ("om_rate_infra", "om_rate_equipment"):
+        r.note_ref(k, "Excel K15 tanpa O&M terminal; keputusan 2026-11-27: parameter, bawaan 0 (A31)")
     params["refs"] = r.take()
+    life = dict(berth=50, waterside=50, storage=30, pipeline=30, handling=20, yard_equipment=15, trucks=10)
+    params["economic_life"] = dict(life, refs={k: "Keputusan 2026-11-27: umur ekonomis bawaan per kategori (Excel K15 "
+                                                  "membagi investasi awal 20 th tanpa bunga, A31)" for k in life})
 
     cargo_forms = [
         dict(code="CC", name="Curah cair", default_unit="ton"),
@@ -931,12 +938,24 @@ def build_golden(b: Book, xlsx: Path, case: dict) -> dict:
                 "pipa CC (Investasi!L62); baris 371 = dozer (Investasi!K46 berlabel 'Truck', harga Bull Dozer H69).",
     }
     aggregate = {
-        "total_cost_rp": ks(399, ["semua"]), "total_cost_with_demand_rp": ks(403, ["semua"]),
-        "unit_cost_rp_per_unit": ks(404, ["semua", "A7"]), "pv_unit_cost": ks(405, ["semua", "A7"]),
+        "total_cost_rp": ki(399, ["semua", "A31", "A32"]),
+        "total_cost_with_demand_rp": ks(403, ["semua", "A31", "A32"]),
+        "ton_equivalent_t": dict(ref=rng("model", 13, YEAR_COLS_N), affected_by=["A7"],
+                                 values=series(b, "model", 13, YEAR_COLS_N)),
+        "unit_cost_rp_per_unit": ks(404, ["semua", "A7", "A31", "A32"]),
+        "pv_unit_cost": ks(405, ["semua", "A7", "A31", "A32"]),
+        "required_revenue_rp": ks(409, ["semua", "A7", "A31", "A32", "A33"]),
         "annualized_initial_investment_rp": dict(ref="Model!K400", value=num(b.raw("model", "K400"))),
         "total_pv_unit_cost": dict(ref="Model!K406", value=num(b.raw("model", "K406"))),
         "annuity": dict(ref="Model!K407", value=num(b.raw("model", "K407"))),
         "grand_total_cost_rp": dict(ref="Model!K408", value=num(b.raw("model", "K408"))),
+        "total_required_revenue_rp": dict(ref="Model!AE409", value=num(b.raw("model", "AE409"))),
+        "discount_rate": dict(ref="Model!J403", value=num(b.raw("model", "J403"))),
+        "note": "Model!K399:AF399 = TC th −1..20 (investasi baris 370–373, 376–377, 381–383, 387, 391, 395 + shipping "
+                "338–347; baris 384 tangki CC tidak dijumlahkan, A32). K400 = (TC[−1] + TC[0]) / 20; K403:AD403 = "
+                "TC[1..20] + K400 (A31); K404 = K403 / N13, N13 = Σ muatan setara ton (TEU × ton/TEU, Model!AN79:AN89, "
+                "A7); K405 = UC / (1 + J403)^t; K406 = Σ K405; K407 = PMT(J403, 20, K406); K408 = Σ K403 (nominal); "
+                "K409 = K407 × N13 (A33).",
     }
     def fs(row, aff):
         return dict(ref=rng("daratan", row, YEAR_COLS_F), affected_by=list(aff), values=series(b, "daratan", row, YEAR_COLS_F))
@@ -987,6 +1006,8 @@ def build_golden(b: Book, xlsx: Path, case: dict) -> dict:
             "tepung_jagung": dict(ref="Muatan!L21", value=num(b.raw("muatan", "L21"))),
             "tepung_terigu": dict(ref="Muatan!L59", value=num(b.raw("muatan", "L59"))),
             "aluminium": dict(ref="Muatan!C70", value=num(b.raw("muatan", "C70")), note="dibatasi NetMax kapal"),
+            "baja_ringan": dict(ref="Muatan!C75", value=num(b.raw("muatan", "C75")),
+                                note="out.fantasi; dipakai Model!AN85 (muatan setara ton)"),
         },
         "tch_regression_usd_per_day": tch_reg,
         "ships": ships,

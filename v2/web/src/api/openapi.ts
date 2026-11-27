@@ -154,10 +154,11 @@ export interface components {
              *       "terminal",
              *       "storage",
              *       "waterside",
-             *       "invest"
+             *       "invest",
+             *       "agg"
              *     ]
              */
-            modules: ("demand" | "voyage" | "shipcost" | "terminal" | "storage" | "waterside" | "invest")[];
+            modules: ("demand" | "voyage" | "shipcost" | "terminal" | "storage" | "waterside" | "invest" | "agg")[];
             /**
              * Plan Id
              * @description rencana kapal & alat; default plan pertama kasus
@@ -669,6 +670,65 @@ export interface components {
              */
             unit_price_key?: string | null;
         };
+        /**
+         * EconomicLife
+         * @description Umur ekonomis per kategori aset (Tahap 8c): beban modal tahunan = I · CRF(r, umur) sejak tahun pakai sampai
+         *     akhir horizon (aset berumur < horizon dianggap diganti dengan biaya sama; bagian setelah horizon = nilai sisa).
+         */
+        EconomicLife: {
+            /**
+             * Refs
+             * @description nama field -> sel Excel asal, mis. {'dwt_t': 'Data Kapal!M4'}
+             * @default {}
+             */
+            refs: {
+                [key: string]: string;
+            };
+            /** Note */
+            note?: string | null;
+            /**
+             * Berth
+             * @description dermaga MP & jetty
+             * @default 50
+             */
+            berth: number;
+            /**
+             * Waterside
+             * @description trestle & keruk kolam tambat
+             * @default 50
+             */
+            waterside: number;
+            /**
+             * Storage
+             * @description lapangan penumpukan, gudang, silo, tangki
+             * @default 30
+             */
+            storage: number;
+            /**
+             * Pipeline
+             * @description pipa curah cair dermaga–tangki
+             * @default 30
+             */
+            pipeline: number;
+            /**
+             * Handling
+             * @description alat bongkar muat dermaga
+             * @default 20
+             */
+            handling: number;
+            /**
+             * Yard Equipment
+             * @description alat lapangan (RTG, dozer, forklift)
+             * @default 15
+             */
+            yard_equipment: number;
+            /**
+             * Trucks
+             * @description truk dermaga–lapangan
+             * @default 10
+             */
+            trucks: number;
+        };
         /** Equipment */
         Equipment: {
             /**
@@ -952,6 +1012,20 @@ export interface components {
              * @default false
              */
             apply_escalation: boolean;
+            /** @description umur ekonomis per kategori aset untuk beban modal (A31) */
+            economic_life?: components["schemas"]["EconomicLife"];
+            /**
+             * Om Rate Infra
+             * @description O&M infrastruktur (dermaga, perairan, penyimpanan, pipa) per tahun sebagai porsi investasi terpasang; Excel K15 tanpa O&M
+             * @default 0
+             */
+            om_rate_infra: number;
+            /**
+             * Om Rate Equipment
+             * @description O&M alat (B/M, lapangan, truk) per tahun sebagai porsi investasi terpasang
+             * @default 0
+             */
+            om_rate_equipment: number;
             /**
              * Ballast Speed Ratio
              * @description V_ballast / Vs default (A5)
