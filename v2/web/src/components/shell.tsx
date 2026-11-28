@@ -6,6 +6,7 @@ import { computedText, isComputed } from '../lib/engine'
 import { useReview } from '../review'
 import { ReviewPanel, VarNotes } from './ReviewPanel'
 import { Badge, Button, InputMark, PH, StatusDot } from './ui'
+import { num } from '../lib/format'
 
 export const STEPS: { n: number; title: string; group: 'Input' | 'Hasil' | 'Telusur'; status?: 'lengkap' | 'asumsi' | 'placeholder' }[] = [
   { n: 0, title: 'Beranda', group: 'Input' },
@@ -72,8 +73,28 @@ export function Sidebar() {
   )
 }
 
+/** Status /optimize di bar atas (Tahap 9b): NPV optimum vs plan acuan; klik → layar 10 (penuh di 9c). */
+function OptimStatus() {
+  const { optim, setScreen } = usePlanner()
+  if (optim.status === 'idle') return null
+  if (optim.status === 'running') return <span className="text-[13px] text-abu">optimasi berjalan (MILP HiGHS)…</span>
+  if (optim.status !== 'ok' || !optim.result) {
+    return <span className="text-[13px] text-merah" title={optim.error}>{optim.status === 'offline' ? 'optimasi: API tidak aktif' : 'optimasi gagal · lihat keterangan'}</span>
+  }
+  const r = optim.result
+  const T = (v: number | null | undefined) => (v == null ? '–' : `Rp ${num(v / 1e12, 3)} T`)
+  const delta = r.npv != null && r.baseline_npv ? (r.npv / r.baseline_npv - 1) * 100 : null
+  const title = [`status ${r.status}${r.gap != null ? ` · gap ${num(r.gap * 100, 3)} %` : ''}`, `${num(r.seconds, 1)} s`, ...r.notes].join(' · ')
+  return (
+    <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-abu" title={title} onClick={() => setScreen(10)}>
+      <span className={r.proven ? 'text-hijau' : 'text-merah'}>{r.proven ? 'optimum terbukti' : r.exact ? 'belum terbukti' : 'didekati'}</span>
+      {' · '}NPV {T(r.npv)}{delta != null ? ` (${delta > 0 ? '+' : ''}${num(delta, 2)} % vs plan acuan)` : ''}
+    </button>
+  )
+}
+
 export function TopBar() {
-  const { caseData, year, setYear, dirty, recalc, setScreen, toggleTrace, traceOpen, calc } = usePlanner()
+  const { caseData, year, setYear, dirty, recalc, toggleTrace, traceOpen, calc, optim, runOptimize } = usePlanner()
   const n = Object.keys(dirty).length
   const plan = caseData.plans?.[0]
   return (
@@ -110,14 +131,17 @@ export function TopBar() {
           ) : calc.status === 'error' ? (
             <><span className="h-2 w-2 bg-merah" />engine menolak kasus · lihat laci</>
           ) : calc.result ? (
-            <><span className="h-2 w-2 bg-hijau" />{calc.status === 'loading' ? 'menghitung…' : 'demand, operasi, biaya pelayaran, terminal, perairan, investasi & agregasi (NPV, unit cost) dihitung engine'} · optimasi placeholder</>
+            <><span className="h-2 w-2 bg-hijau" />{calc.status === 'loading' ? 'menghitung…' : 'demand, operasi, biaya pelayaran, terminal, perairan, investasi & agregasi (NPV, unit cost) dihitung engine'}</>
           ) : (
             'menghubungi engine…'
           )}
         </span>
       )}
       <Button variant="utama" onClick={recalc} disabled={n === 0 && calc.status !== 'offline'}>Hitung ulang</Button>
-      <Button onClick={() => setScreen(10)}>Jalankan optimasi</Button>
+      <OptimStatus />
+      <Button onClick={() => void runOptimize()} disabled={optim.status === 'running'}>
+        {optim.status === 'running' ? 'Mengoptimasi…' : 'Jalankan optimasi'}
+      </Button>
       <Button variant="tipis" onClick={toggleTrace}>{traceOpen ? 'Tutup laci' : 'ƒx Jejak'}</Button>
     </header>
   )

@@ -18,12 +18,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
 from ..calc import agg, run, storage
 from ..calc.run import Value
-from ..domain.case import Case, Plan
+from ..domain.case import Case, Plan, Ship
 from .candidates import Candidate, CandidateSet, storage_facility
 
 Mode = Literal["trestle", "mixed", "dredge"]
@@ -38,6 +39,44 @@ class Selection:
     ship_by_flow: dict[str, str]
     equipment_by_terminal: dict[str, str]
     waterside_mode: Mode
+    ship_by_flow_phase: dict[str, list[str]] = field(default_factory=dict)  # opsi kapal per fase (Tahap 9b)
+
+
+#: pilihan satu flow: satu kandidat untuk seluruh horizon, atau kandidat per tahap horizon.phases
+Choice = Candidate | Sequence[Candidate]
+
+
+def _parts(cs: CandidateSet, choice: Choice) -> tuple[list[Candidate], list[int]]:
+    """Kandidat distinct dan indeksnya per tahun."""
+    n = cs.case.horizon.years
+    if isinstance(choice, Candidate):
+        return [choice], [0] * n
+    distinct = list({c.key: c for c in choice}.values())
+    keys = [c.key for c in distinct]
+    return distinct, [keys.index(choice[p].key) for p in run.phase_of_year(cs.case)]
+
+
+def flow_chain(cs: CandidateSet, choice: Choice) -> tuple[list[Ship], dict[str, Value], list[float]]:
+    """Kapal per tahun, rantai §5.1–5.4 tersambung per tahun (= calculate), dan D satuan kapal per tahun."""
+    distinct, idx = _parts(cs, choice)
+    if len(distinct) == 1:
+        c = distinct[0]
+        return [c.ship] * len(idx), c.chain, c.d_unit
+    chain = run.splice([c.chain for c in distinct], idx)
+    return [distinct[i].ship for i in idx], chain, [distinct[i].d_unit[y] for y, i in enumerate(idx)]
+
+
+def pv_ship_of(cs: CandidateSet, choice: Choice) -> float:
+    """`opt.pv_ship` pilihan flow: PV biaya pelayaran kandidat tiap tahun."""
+    distinct, idx = _parts(cs, choice)
+    if len(distinct) == 1:
+        return distinct[0].pv_ship
+    r = cs.case.params.discount_rate
+    return sum(distinct[i].series("shipcost.total")[y] / (1.0 + r) ** (y + 1) for y, i in enumerate(idx))
+
+
+def first(choice: Choice) -> Candidate:
+    return choice if isinstance(choice, Candidate) else choice[0]
 
 
 def pv_factor(rate: float, start: int, years: int) -> float:
@@ -110,16 +149,17 @@ def _plan(cs: CandidateSet, mode: str) -> Plan:
     return base.model_copy(update={"waterside_mode": mode})
 
 
-def evaluate_component(cs: CandidateSet, terminals: tuple[str, ...], chosen: dict[str, Candidate],
+def evaluate_component(cs: CandidateSet, terminals: tuple[str, ...], chosen: Mapping[str, Choice],
                        equipment_by_terminal: dict[str, str], mode: str) -> ComponentEval:
-    """Suku terkopel komponen dari kandidat terpilih (`chosen`: flow → kandidat; boleh sebagian flow komponen —
-    dipakai batas bawah enumerasi). Tidak layak bila mode perairan tidak layak di terminal komponen."""
+    """Suku terkopel komponen dari kandidat terpilih (`chosen`: flow → kandidat atau kandidat per fase; boleh sebagian
+    flow komponen — dipakai batas bawah enumerasi). Tidak layak bila mode perairan tidak layak di terminal komponen."""
     case = cs.case
     warns: list[str] = []
-    chains = {f: (c.ship, c.chain) for f, c in chosen.items()}
+    fc = {f: flow_chain(cs, c) for f, c in chosen.items()}
+    chains: run.Chains = {f: (ships, ch) for f, (ships, ch, _) in fc.items()}
     plan = _plan(cs, mode)
     values: dict[str, dict[str, Value]] = run.terminal_chain(case, chains)
-    values.update(run.storage_chain(case, {f: c.d_unit for f, c in chosen.items()}, chains, warns))
+    values.update(run.storage_chain(case, {f: d for f, (_, _, d) in fc.items()}, chains, warns))
     w_vals, opts, _, _ = run.waterside_chain(case, chains, values, plan, warns)
     values.update(w_vals)
     values["storage.trucks"] = run.truck_chain(case, chains, values, w_vals["waterside.trestle_len"],
@@ -161,21 +201,26 @@ class Evaluation:
         return sum(p.pv for p in self.parts)
 
 
-def chosen_candidates(cs: CandidateSet, sel: Selection) -> tuple[dict[str, Candidate], list[str]]:
-    """Kandidat per flow untuk satu pilihan; alasan bila ada flow tanpa kandidat (kapal/alat dibuang atau kosong)."""
-    out: dict[str, Candidate] = {}
+def chosen_candidates(cs: CandidateSet, sel: Selection) -> tuple[dict[str, Choice], list[str]]:
+    """Kandidat per flow (atau per fase) untuk satu pilihan; alasan bila ada flow tanpa kandidat (kapal/alat dibuang
+    atau kosong)."""
+    out: dict[str, Choice] = {}
     reasons: list[str] = []
     for f in cs.flows:
-        sid = sel.ship_by_flow.get(f)
         eid = sel.equipment_by_terminal.get(cs.terminal_of(f))
-        c = cs.get(f, sid, eid) if sid and eid else None
-        if c is None:
-            why = [x for e in cs.excluded if e.flow_id == f and e.ship_id == sid and e.equipment_id in (None, eid)
-                   for x in e.reasons]
-            reasons.append(f"{f}: kombinasi kapal {sid} × alat {eid} tidak ada di ruang keputusan"
-                           + (f" ({'; '.join(why)})" if why else ""))
-            continue
-        out[f] = c
+        sids = sel.ship_by_flow_phase.get(f) or [sel.ship_by_flow.get(f)]
+        got: list[Candidate] = []
+        for sid in sids:
+            c = cs.get(f, sid, eid) if sid and eid else None
+            if c is None:
+                why = [x for e in cs.excluded if e.flow_id == f and e.ship_id == sid and e.equipment_id in (None, eid)
+                       for x in e.reasons]
+                reasons.append(f"{f}: kombinasi kapal {sid} × alat {eid} tidak ada di ruang keputusan"
+                               + (f" ({'; '.join(why)})" if why else ""))
+                break
+            got.append(c)
+        else:
+            out[f] = got[0] if f not in sel.ship_by_flow_phase else got
     return out, reasons
 
 
@@ -187,7 +232,7 @@ def evaluate(cs: CandidateSet, sel: Selection) -> Evaluation:
     chosen, reasons = chosen_candidates(cs, sel)
     parts: list[ComponentEval] = []
     for comp in components(case):
-        sub = {f: c for f, c in chosen.items() if c.terminal_id in comp}
+        sub = {f: c for f, c in chosen.items() if first(c).terminal_id in comp}
         ce = evaluate_component(cs, comp, sub, sel.equipment_by_terminal, sel.waterside_mode)
         parts.append(ce)
         reasons += ce.reasons
@@ -207,10 +252,12 @@ def evaluate(cs: CandidateSet, sel: Selection) -> Evaluation:
                 add(by, cat, seq)
                 add(by, storage.TOTAL, seq)
     tc = list(zero)
-    for c in chosen.values():
-        tc = [a + b for a, b in zip(tc, c.series("shipcost.total"), strict=True)]
+    for ch in chosen.values():
+        ship_cost = flow_chain(cs, ch)[1]["shipcost.total"]
+        assert isinstance(ship_cost, list)
+        tc = [a + b for a, b in zip(tc, ship_cost, strict=True)]
     tc = [a + b + c for a, b, c in zip(tc, capital[storage.TOTAL], om[storage.TOTAL], strict=True)]
-    pv_ship = {f: c.pv_ship for f, c in chosen.items()}
+    pv_ship = {f: pv_ship_of(cs, c) for f, c in chosen.items()}
     npv = sum(pv_ship.values()) + sum(ce.pv for ce in parts)
     return Evaluation(sel, not reasons, reasons, npv, pv_ship, parts, tc, capital, om)
 
@@ -220,5 +267,6 @@ def baseline(cs: CandidateSet) -> Selection:
     plan = cs.plan
     if plan is None:
         raise ValueError("kasus tanpa plan acuan")
-    return Selection(dict(plan.ship_by_flow), dict(plan.equipment_by_terminal), plan.waterside_mode)
+    return Selection(dict(plan.ship_by_flow), dict(plan.equipment_by_terminal), plan.waterside_mode,
+                     {f: list(v) for f, v in plan.ship_by_flow_phase.items()})
 

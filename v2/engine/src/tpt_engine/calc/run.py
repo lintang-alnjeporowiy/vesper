@@ -70,6 +70,8 @@ STORAGE_CAPACITY_VAR = {"cy": "storage.cy", "gc": "storage.gc", "bulk": "storage
 
 Value = float | list[float]
 ShipUnit = Literal["ton", "TEU"]
+#: rantai per flow: kapal per tahun (indeks 0 = tahun ke-1; sama semua bila satu kapal) dan nilai rantai §5.1–5.4
+Chains = dict[str, tuple[list[Ship], dict[str, Value]]]
 #: kelompok unit cost (A7)
 UNIT_GROUPS: tuple[ShipUnit, ...] = ("ton", "TEU")
 
@@ -84,6 +86,9 @@ class CalcResult(BaseModel):
     modules: list[str]
     plan_id: str | None = Field(description="rencana (kapal per flow, alat per terminal) yang dipakai")
     ship_by_flow: dict[str, str] = Field(description="kapal terpilih per flow yang dipakai")
+    ship_by_flow_phase: dict[str, list[str]] = Field(
+        {}, description="flow dengan kapal berganti per fase: kapal per tahap horizon.phases (menggantikan ship_by_flow; "
+                        "nilai skalar per flow kapal seperti payload & nEq menjadi seri per tahun bila berbeda)")
     equipment_by_terminal: dict[str, str] = Field({}, description="alat terpilih per terminal KEK yang dipakai")
     computed: list[str] = Field(description="id variabel registry yang dihitung engine pada respons ini")
     values: dict[str, dict[str, Value]] = Field(
@@ -162,6 +167,41 @@ def resolve_plan(case: Case, plan_id: str | None, ship_override: dict[str, str] 
     equip = dict(plan.equipment_by_terminal) if plan else {}
     equip.update(equip_override or {})
     return (plan.id if plan else None), ships, equip
+
+
+def resolve_phases(case: Case, plan_id: str | None, ship_override: dict[str, str] | None,
+                   phase_override: dict[str, list[str]] | None) -> dict[str, list[str]]:
+    """Kapal per fase per flow: plan (dibuang untuk flow yang kapalnya di-override tunggal) + override per fase."""
+    pid, _, _ = resolve_plan(case, plan_id, None)
+    plan = next((p for p in case.plans if p.id == pid), None)
+    out = {f: list(v) for f, v in (plan.ship_by_flow_phase if plan else {}).items() if f not in (ship_override or {})}
+    for f, v in (phase_override or {}).items():
+        if len(v) != len(case.horizon.phases):
+            raise ValueError(f"{f}: kapal per fase harus {len(case.horizon.phases)} (satu per tahap)")
+        out[f] = list(v)
+    return out
+
+
+def phase_of_year(case: Case) -> list[int]:
+    """Indeks tahap (urut tahun mulai) untuk setiap tahun 1..T (indeks 0 = tahun ke-1)."""
+    ph = sorted(case.horizon.phases, key=lambda p: p.start_year)
+    return [next(i for i, p in enumerate(ph) if p.start_year <= y <= p.end_year) for y in range(1, case.horizon.years + 1)]
+
+
+def splice(parts: list[dict[str, Value]], year_part: list[int]) -> dict[str, Value]:
+    """Sambung nilai rantai beberapa kapal per tahun: seri = elemen tahun y dari bagian year_part[y]; skalar tetap
+    skalar bila sama di semua bagian, selain itu seri per tahun. Kunci yang tidak ada di semua bagian dibuang."""
+    keys = [k for k in parts[0] if all(k in p for p in parts)]
+    out: dict[str, Value] = {}
+    for k in keys:
+        vs = [p[k] for p in parts]
+        if isinstance(vs[0], list):
+            out[k] = [vs[i][y] for y, i in enumerate(year_part)]  # type: ignore[index]
+        elif all(v == vs[0] for v in vs):
+            out[k] = vs[0]
+        else:
+            out[k] = [float(vs[i]) for i in year_part]  # type: ignore[arg-type]
+    return out
 
 
 def resolve_ships(case: Case, plan_id: str | None, override: dict[str, str] | None) -> tuple[str | None, dict[str, str]]:
@@ -312,7 +352,7 @@ def cost_chain(case: Case, flow: CargoFlow, ship: Ship, ch: dict[str, Value], un
     return out, parts
 
 
-def terminal_chain(case: Case, chains: dict[str, tuple[Ship, dict[str, Value]]]) -> dict[str, dict[str, Value]]:
+def terminal_chain(case: Case, chains: Chains) -> dict[str, dict[str, Value]]:
     """§5.5 dari hasil `voyage_chain` per flow (`chains`: flow id → (kapal, rantai)). Nilai per flow (ship-days,
     berth-days) dan per terminal (tambatan, BOR, panjang, alat)."""
     p = case.params
@@ -323,20 +363,19 @@ def terminal_chain(case: Case, chains: dict[str, tuple[Ship, dict[str, Value]]])
     for term in case.kek_site.terminals:
         tot = [0.0] * n_years
         neq = [0.0] * n_years
-        for fid, (ship, ch) in chains.items():
+        for fid, (ships, ch) in chains.items():
             if voyage.terminal_of(case, flows[fid]).id != term.id:
                 continue
             freq, tk = ch["voyage.freq"], ch["voyage.t_port_kek"]
             assert isinstance(freq, list) and isinstance(tk, list)
             sd = [terminal.ship_days(f, t, it) for f, t in zip(freq, tk, strict=True)]
-            bd = [float(terminal.berth_days(x, ship.loa_m, term)) for x in sd]
+            bd = [float(terminal.berth_days(x, sh.loa_m, term)) for x, sh in zip(sd, ships, strict=True)]
             out["terminal.ship_days"][fid] = sd
             out["terminal.berth_days"][fid] = bd
-            n_eq = vessel.n_equipment(ship, case.equipment_rules, term.id)
             for y in range(n_years):
                 tot[y] += bd[y]
                 if freq[y]:
-                    neq[y] = max(neq[y], n_eq)
+                    neq[y] = max(neq[y], vessel.n_equipment(ships[y], case.equipment_rules, term.id))
         nb = terminal.n_berth(tot, p.bor_max, p.working_days_per_year)
         neq_c = terminal.never_decrease(neq)
         out["terminal.n_berth"][term.id] = nb
@@ -346,7 +385,7 @@ def terminal_chain(case: Case, chains: dict[str, tuple[Ship, dict[str, Value]]])
     return out
 
 
-def storage_chain(case: Case, d_unit: dict[str, list[float]], chains: dict[str, tuple[Ship, dict[str, Value]]],
+def storage_chain(case: Case, d_unit: dict[str, list[float]], chains: Chains,
                   warnings: list[str]) -> dict[str, dict[str, Value]]:
     """§5.6 dari D satuan flow (`d_unit`, TEU untuk PK) dan lama konsumsi per flow (`chains`). Nilai per flow + kunci
     `total` per fasilitas (Σ flow, tidak pernah turun); alat lapangan berkunci id alat."""
@@ -437,7 +476,7 @@ def _price(case: Case, key: str, warnings: list[str]) -> float:
     return up.price_rp
 
 
-def waterside_chain(case: Case, chains: dict[str, tuple[Ship, dict[str, Value]]],
+def waterside_chain(case: Case, chains: Chains,
                     term_vals: dict[str, dict[str, Value]], plan: Plan | None,
                     warnings: list[str]) -> tuple[dict[str, dict[str, Value]], list[WatersideOption],
                                                   dict[str, dict[str, str]], dict[str, list[float]]]:
@@ -450,13 +489,13 @@ def waterside_chain(case: Case, chains: dict[str, tuple[Ship, dict[str, Value]]]
     flows = {f.id: f for f in case.flows}
     out: dict[str, dict[str, Value]] = {k: {} for k in COMPUTES["waterside"] if k != "storage.trucks"}
     active: dict[str, list[list[Ship]]] = {t.id: [[] for _ in range(n)] for t in site.terminals}
-    for fid, (ship, ch) in chains.items():
+    for fid, (ships, ch) in chains.items():
         freq = ch["voyage.freq"]
         assert isinstance(freq, list)
         tid = voyage.terminal_of(case, flows[fid]).id
         for y, fq in enumerate(freq):
             if fq:
-                active[tid][y].append(ship)
+                active[tid][y].append(ships[y])
     active[waterside.SITE] = [[s for t in site.terminals for s in active[t.id][y]] for y in range(n)]
     gov_ships: dict[str, dict[str, str]] = {}
     for key, by_year in active.items():
@@ -551,7 +590,7 @@ def waterside_chain(case: Case, chains: dict[str, tuple[Ship, dict[str, Value]]]
     return out, list(options.values()), gov_ships, parts
 
 
-def truck_chain(case: Case, chains: dict[str, tuple[Ship, dict[str, Value]]], term_vals: dict[str, dict[str, Value]],
+def truck_chain(case: Case, chains: Chains, term_vals: dict[str, dict[str, Value]],
                 trestle_len: dict[str, Value], equip_by_term: dict[str, str],
                 warnings: list[str]) -> dict[str, Value]:
     """`storage.trucks` per alat transport: truk per alat B/M × alat B/M aktif untuk bentuk muatannya; jarak =
@@ -610,7 +649,7 @@ def truck_chain(case: Case, chains: dict[str, tuple[Ship, dict[str, Value]]], te
             neq = 0
             sd = 0.0
             for fid in act:
-                ship = chains[fid][0]
+                ship = chains[fid][0][y]
                 r = rate.unload if flows[fid].direction == "inbound" else rate.load
                 per = max(per, storage.trucks_per_crane(*storage.truck_cycle(eq.productivity, r, dist_km, speed, yard_min)))
                 neq = max(neq, vessel.n_equipment(ship, case.equipment_rules, term.id))
@@ -623,13 +662,13 @@ def truck_chain(case: Case, chains: dict[str, tuple[Ship, dict[str, Value]]], te
     return out
 
 
-def pipeline_chain(case: Case, chains: dict[str, tuple[Ship, dict[str, Value]]], term_vals: dict[str, dict[str, Value]],
+def pipeline_chain(case: Case, chains: Chains, term_vals: dict[str, dict[str, Value]],
                    trestle_len: dict[str, Value]) -> dict[str, Value]:
     """`storage.pipeline` per flow curah cair: trestle desain terminal + LOA kapal × jumlah jetty, sejak flow pertama
     aktif; tidak pernah turun."""
     flows = {f.id: f for f in case.flows}
     out: dict[str, Value] = {}
-    for fid, (ship, ch) in chains.items():
+    for fid, (ships, ch) in chains.items():
         if storage.FACILITY.get(flows[fid].cargo_form) != "liquid":
             continue
         tid = voyage.terminal_of(case, flows[fid]).id
@@ -638,8 +677,8 @@ def pipeline_chain(case: Case, chains: dict[str, tuple[Ship, dict[str, Value]]],
         nb, freq = term_vals["terminal.n_berth"][tid], ch["voyage.freq"]
         assert isinstance(nb, list) and isinstance(freq, list)
         used = [any(f > 0 for f in freq[: y + 1]) for y in range(len(freq))]
-        out[fid] = terminal.never_decrease([invest.pipe_length(tr, ship.loa_m, b) if u else 0.0
-                                            for u, b in zip(used, nb, strict=True)])
+        out[fid] = terminal.never_decrease([invest.pipe_length(tr, sh.loa_m, b) if u else 0.0
+                                            for u, b, sh in zip(used, nb, ships, strict=True)])
     return out
 
 
@@ -873,7 +912,8 @@ def _expand(mods: list[str]) -> list[str]:
 
 def calculate(case: Case, modules: list[str] | None = None, plan_id: str | None = None,
               ship_by_flow: dict[str, str] | None = None,
-              equipment_by_terminal: dict[str, str] | None = None) -> CalcResult:
+              equipment_by_terminal: dict[str, str] | None = None,
+              ship_by_flow_phase: dict[str, list[str]] | None = None) -> CalcResult:
     mods = _expand(list(modules or MODULES))
     pid, ships_by_flow, equip_by_term = resolve_plan(case, plan_id, ship_by_flow, equipment_by_terminal)
     values: dict[str, dict[str, Value]] = {}
@@ -882,48 +922,82 @@ def calculate(case: Case, modules: list[str] | None = None, plan_id: str | None 
     breakdown: dict[str, dict[str, list[float]]] = {}
     warnings: list[str] = []
     ships = {s.id: s for s in case.ships}
-    chains: dict[str, tuple[Ship, dict[str, Value]]] = {}
+    chains: Chains = {}
 
     series = demand.project_flows(case)
     values["demand.base"] = {f.id: series[f.id] for f in case.flows if f.volume.mode == "independent"}
     values["demand.ratio"] = {f.id: series[f.id] for f in case.flows if f.volume.mode == "ratio"}
     for key in ("vessel.teu_cap", "cargo.netmax", "cargo.box_per_teu", "cargo.ton_per_teu", "cargo.demand_unit"):
         values[key] = {}
+    phases = resolve_phases(case, pid, ship_by_flow, ship_by_flow_phase)
+    year_phase = phase_of_year(case)
     for f in case.flows:
         unit = _flow_unit(case, f)
         units[f.id] = unit
-        sid = ships_by_flow.get(f.id)
-        ship = ships.get(sid) if sid else None
-        if sid and ship is None:
-            warnings.append(f"{f.id}: kapal '{sid}' tidak ada di kasus")
-        tpt, d_unit = _demand_side(case, f, ship, series[f.id], unit, values, warnings)
-        if "voyage" not in mods or d_unit is None:
+        sids = phases.get(f.id) or ([ships_by_flow[f.id]] if ships_by_flow.get(f.id) else [])
+        distinct = list(dict.fromkeys(sids))
+        missing = [s for s in distinct if s not in ships]
+        for s in missing:
+            warnings.append(f"{f.id}: kapal '{s}' tidak ada di kasus")
+        if not distinct or missing:
+            _, d_unit = _demand_side(case, f, None, series[f.id], unit, values, warnings)
+            if "voyage" in mods and d_unit is not None:
+                warnings.append(f"{f.id}: belum ada kapal terpilih; rantai pelayaran tidak dihitung")
             continue
-        if ship is None:
-            warnings.append(f"{f.id}: belum ada kapal terpilih; rantai pelayaran tidak dihitung")
+        # satu bagian rantai per kapal distinct (kapal per fase: disambung per tahun)
+        idx = [distinct.index(sids[p]) for p in year_phase] if len(distinct) > 1 else [0] * len(year_phase)
+        parts_: list[tuple[dict[str, dict[str, Value]], dict[str, Value] | None, dict[str, list[float]] | None]] = []
+        d_ok, failed = True, False
+        for sid in distinct:
+            ship = ships[sid]
+            loc: dict[str, dict[str, Value]] = {}
+            tpt, d_unit = _demand_side(case, f, ship, series[f.id], unit, loc, warnings)
+            chain: dict[str, Value] | None = None
+            parts: dict[str, list[float]] | None = None
+            if d_unit is None:
+                d_ok = False
+            elif "voyage" in mods and not failed:
+                try:
+                    term = voyage.terminal_of(case, f)
+                    chain = voyage_chain(case, f, ship, equip_by_term.get(term.id), d_unit, unit, tpt)
+                except voyage.VoyageError as e:
+                    warnings.append(str(e))
+                    failed = True
+                if chain is not None and "shipcost" in mods:
+                    try:
+                        costs, parts = cost_chain(case, f, ship, chain, unit, series[f.id])
+                    except shipcost.CostError as e:
+                        warnings.append(f"{f.id}: {e}")
+                    else:
+                        chain = {**chain, **costs}
+            parts_.append((loc, chain, parts))
+        for loc, _, _ in parts_:  # nilai berkunci kapal (vessel.teu_cap)
+            for k, v in loc.items():
+                for key, val in v.items():
+                    if key != f.id:
+                        values.setdefault(k, {})[key] = val
+        merged = splice([{k: v[f.id] for k, v in loc.items() if f.id in v} for loc, _, _ in parts_], idx)
+        for k, v in merged.items():
+            values.setdefault(k, {})[f.id] = v
+        if "voyage" not in mods or not d_ok or failed:
             continue
-        try:
-            term = voyage.terminal_of(case, f)
-            chain = voyage_chain(case, f, ship, equip_by_term.get(term.id), d_unit, unit, tpt)
-        except voyage.VoyageError as e:
-            warnings.append(str(e))
-            continue
-        if "shipcost" in mods:
-            try:
-                costs, parts = cost_chain(case, f, ship, chain, unit, series[f.id])
-            except shipcost.CostError as e:
-                warnings.append(f"{f.id}: {e}")
-            else:
-                chain = {**chain, **costs}
-                breakdown[f.id] = parts
-        chains[f.id] = (ship, chain)
+        chain = splice([c for _, c, _ in parts_ if c is not None], idx)
+        if all(p is not None for _, _, p in parts_):
+            breakdown[f.id] = splice([p for _, _, p in parts_ if p is not None], idx)  # type: ignore[assignment]
+        chains[f.id] = ([ships[distinct[i]] for i in idx], chain)
         for k, v in chain.items():
-            key = ship.id if k in SHIP_KEYED else f.id
-            values.setdefault(k, {})[key] = v
-        feas = vessel.feasibility(case, f, ship)
-        if not feas.ok:
-            reasons[f.id] = feas.reasons
-            warnings.append(f"{f.id}: kapal {ship.name} gugur — {'; '.join(feas.reasons)}")
+            if k in SHIP_KEYED:
+                for sid, (_, c, _) in zip(distinct, parts_, strict=True):
+                    assert c is not None
+                    values.setdefault(k, {})[sid] = c[k]
+            else:
+                values.setdefault(k, {})[f.id] = v
+        for sid in distinct:
+            ship = ships[sid]
+            feas = vessel.feasibility(case, f, ship)
+            if not feas.ok:
+                reasons.setdefault(f.id, []).extend(feas.reasons)
+                warnings.append(f"{f.id}: kapal {ship.name} gugur — {'; '.join(feas.reasons)}")
 
     if "terminal" in mods:
         values.update(terminal_chain(case, chains))
@@ -958,7 +1032,8 @@ def calculate(case: Case, modules: list[str] | None = None, plan_id: str | None 
                     matrix[f.id][sh.id] = FeasCell(ok=fe.ok, reasons=fe.reasons, notes=fe.notes)
 
     computed = [v for m in mods for v in COMPUTES[m]]
-    return CalcResult(modules=mods, plan_id=pid, ship_by_flow=ships_by_flow, equipment_by_terminal=equip_by_term,
+    return CalcResult(modules=mods, plan_id=pid, ship_by_flow=ships_by_flow, ship_by_flow_phase=phases,
+                      equipment_by_terminal=equip_by_term,
                       computed=computed, values=values, units=units, reasons=reasons, feasibility=matrix,
                       port_breakdown=breakdown, waterside_options=w_opts, governing_ships=gov, channel_parts=ch_parts,
                       invest_start_year=inv_start, warnings=warnings)

@@ -159,6 +159,7 @@
       "desc": "Pembagian periode menjadi tahap pendek, menengah, dan panjang; dipakai bila fasilitas dibangun per tahap.",
       "deps": [],
       "dependents": [
+        "dv.ship_phase",
         "invest.berth",
         "invest.handling",
         "invest.waterside",
@@ -2860,6 +2861,32 @@
       "group": "price"
     },
     {
+      "id": "dv.ship_phase",
+      "label": "Kapal per fase (opsional)",
+      "unit": "x[f,p,k] ∈ {0,1}",
+      "scope": "flow×phase×ship",
+      "kind": "decision",
+      "formula": "kapal boleh berganti per tahap horizon.phases (bebas, tanpa biaya ganti); default satu kapal 20 th",
+      "deps": [
+        "vessel.feasible",
+        "in.horizon.phases"
+      ],
+      "section": "6.1",
+      "screens": [
+        6,
+        10
+      ],
+      "note": "Tahap 9b: plans[].ship_by_flow_phase; seri per flow disambung per tahun",
+      "symbol": "x[f,p,k]",
+      "desc": "Opsi: kapal yang melayani flow boleh berganti di tiap tahap perencanaan (mis. kapal kecil di tahap awal, lebih besar saat demand tumbuh).",
+      "dependents": [
+        "dv.ship"
+      ],
+      "lane": 1,
+      "depth": 3,
+      "topo": 134
+    },
+    {
       "id": "dv.ship",
       "label": "Kapal terpilih per flow",
       "unit": "y[f,k] ∈ {0,1}",
@@ -2867,7 +2894,8 @@
       "kind": "decision",
       "formula": "Σ_k y[f,k] = 1, hanya kapal feasible",
       "deps": [
-        "vessel.feasible"
+        "vessel.feasible",
+        "dv.ship_phase"
       ],
       "excel_ref": "Model!CG8:CG17",
       "section": "6.1",
@@ -2889,8 +2917,8 @@
         "waterside.gov_draft"
       ],
       "lane": 1,
-      "depth": 3,
-      "topo": 134
+      "depth": 4,
+      "topo": 136
     },
     {
       "id": "dv.equip",
@@ -2914,7 +2942,8 @@
         "voyage.t_port_kek",
         "terminal.n_equip",
         "storage.trucks",
-        "invest.handling"
+        "invest.handling",
+        "opt.milp"
       ],
       "lane": 1,
       "depth": 2,
@@ -2938,7 +2967,8 @@
       "deps": [],
       "dependents": [
         "waterside.trestle_len",
-        "invest.waterside"
+        "invest.waterside",
+        "opt.milp"
       ],
       "lane": 1,
       "depth": 1,
@@ -3189,7 +3219,7 @@
       ],
       "lane": 2,
       "depth": 5,
-      "topo": 137
+      "topo": 138
     },
     {
       "id": "vessel.teu_cap",
@@ -3252,7 +3282,7 @@
       ],
       "lane": 3,
       "depth": 5,
-      "topo": 138
+      "topo": 137
     },
     {
       "id": "vessel.compatible",
@@ -3311,6 +3341,7 @@
       "desc": "Apakah kapal lolos semua syarat: tipe cocok, sarat ≤ kedalaman pelabuhan, dan LOA muat di dermaga. Kapal gugur tidak bisa dipilih.",
       "impl": "vessel:feasibility",
       "dependents": [
+        "dv.ship_phase",
         "dv.ship",
         "opt.candidate"
       ],
@@ -3584,7 +3615,7 @@
       ],
       "lane": 4,
       "depth": 8,
-      "topo": 146
+      "topo": 147
     },
     {
       "id": "voyage.t_port_ext",
@@ -3615,7 +3646,7 @@
       ],
       "lane": 4,
       "depth": 8,
-      "topo": 147
+      "topo": 148
     },
     {
       "id": "voyage.t_port",
@@ -3642,7 +3673,7 @@
       ],
       "lane": 4,
       "depth": 9,
-      "topo": 157
+      "topo": 158
     },
     {
       "id": "voyage.t_fix",
@@ -3705,8 +3736,8 @@
         "shipcost.fuel_ae_l"
       ],
       "lane": 4,
-      "depth": 4,
-      "topo": 136
+      "depth": 5,
+      "topo": 139
     },
     {
       "id": "voyage.rtd",
@@ -3733,7 +3764,7 @@
       ],
       "lane": 4,
       "depth": 10,
-      "topo": 165
+      "topo": 166
     },
     {
       "id": "voyage.f_max",
@@ -3763,7 +3794,7 @@
       ],
       "lane": 4,
       "depth": 11,
-      "topo": 176
+      "topo": 177
     },
     {
       "id": "voyage.n_ship",
@@ -3791,7 +3822,7 @@
       ],
       "lane": 4,
       "depth": 12,
-      "topo": 185
+      "topo": 186
     },
     {
       "id": "voyage.utilization",
@@ -3814,7 +3845,7 @@
       "dependents": [],
       "lane": 4,
       "depth": 13,
-      "topo": 193
+      "topo": 194
     },
     {
       "id": "voyage.consumption",
@@ -3843,7 +3874,7 @@
       ],
       "lane": 4,
       "depth": 8,
-      "topo": 148
+      "topo": 149
     },
     {
       "id": "shipcost.fuel_me_l",
@@ -3879,7 +3910,7 @@
       ],
       "lane": 5,
       "depth": 10,
-      "topo": 166
+      "topo": 167
     },
     {
       "id": "shipcost.fuel_ae_l",
@@ -3916,7 +3947,7 @@
       ],
       "lane": 5,
       "depth": 10,
-      "topo": 167
+      "topo": 168
     },
     {
       "id": "shipcost.fuel_me",
@@ -3945,7 +3976,7 @@
       ],
       "lane": 5,
       "depth": 11,
-      "topo": 177
+      "topo": 178
     },
     {
       "id": "shipcost.fuel_ae",
@@ -3974,7 +4005,7 @@
       ],
       "lane": 5,
       "depth": 11,
-      "topo": 178
+      "topo": 179
     },
     {
       "id": "shipcost.voyage",
@@ -3999,7 +4030,7 @@
       ],
       "lane": 5,
       "depth": 12,
-      "topo": 186
+      "topo": 187
     },
     {
       "id": "shipcost.tch_rate",
@@ -4054,7 +4085,7 @@
       ],
       "lane": 5,
       "depth": 13,
-      "topo": 194
+      "topo": 195
     },
     {
       "id": "shipcost.port_call",
@@ -4096,7 +4127,7 @@
       ],
       "lane": 5,
       "depth": 9,
-      "topo": 158
+      "topo": 159
     },
     {
       "id": "shipcost.port",
@@ -4124,7 +4155,7 @@
       ],
       "lane": 5,
       "depth": 10,
-      "topo": 168
+      "topo": 169
     },
     {
       "id": "shipcost.total",
@@ -4156,7 +4187,7 @@
       ],
       "lane": 5,
       "depth": 14,
-      "topo": 198
+      "topo": 199
     },
     {
       "id": "shipcost.unit",
@@ -4182,7 +4213,7 @@
       "dependents": [],
       "lane": 5,
       "depth": 15,
-      "topo": 200
+      "topo": 201
     },
     {
       "id": "terminal.ship_days",
@@ -4210,11 +4241,12 @@
       "impl": "terminal:ship_days",
       "dependents": [
         "terminal.berth_days",
-        "storage.trucks"
+        "storage.trucks",
+        "opt.milp"
       ],
       "lane": 6,
       "depth": 9,
-      "topo": 156
+      "topo": 157
     },
     {
       "id": "terminal.berth_days",
@@ -4246,11 +4278,12 @@
         "terminal.n_berth",
         "terminal.bor",
         "agg.shared",
-        "opt.candidate"
+        "opt.candidate",
+        "opt.milp"
       ],
       "lane": 6,
       "depth": 10,
-      "topo": 164
+      "topo": 165
     },
     {
       "id": "terminal.n_berth",
@@ -4286,7 +4319,7 @@
       ],
       "lane": 6,
       "depth": 11,
-      "topo": 175
+      "topo": 176
     },
     {
       "id": "terminal.bor",
@@ -4311,7 +4344,7 @@
       "dependents": [],
       "lane": 6,
       "depth": 12,
-      "topo": 181
+      "topo": 182
     },
     {
       "id": "terminal.berth_length",
@@ -4337,7 +4370,7 @@
       ],
       "lane": 6,
       "depth": 12,
-      "topo": 182
+      "topo": 183
     },
     {
       "id": "terminal.n_equip",
@@ -4370,7 +4403,7 @@
       ],
       "lane": 6,
       "depth": 12,
-      "topo": 183
+      "topo": 184
     },
     {
       "id": "storage.dwell",
@@ -4405,7 +4438,7 @@
       ],
       "lane": 6,
       "depth": 9,
-      "topo": 159
+      "topo": 160
     },
     {
       "id": "storage.throughput",
@@ -4435,11 +4468,12 @@
         "storage.liquid",
         "storage.yard_equipment",
         "agg.shared",
-        "opt.candidate"
+        "opt.candidate",
+        "opt.milp"
       ],
       "lane": 6,
       "depth": 6,
-      "topo": 139
+      "topo": 141
     },
     {
       "id": "storage.cy",
@@ -4470,7 +4504,7 @@
       ],
       "lane": 6,
       "depth": 10,
-      "topo": 169
+      "topo": 170
     },
     {
       "id": "storage.cy_slots",
@@ -4497,7 +4531,7 @@
       "dependents": [],
       "lane": 6,
       "depth": 10,
-      "topo": 170
+      "topo": 171
     },
     {
       "id": "storage.gc",
@@ -4529,7 +4563,7 @@
       ],
       "lane": 6,
       "depth": 10,
-      "topo": 171
+      "topo": 172
     },
     {
       "id": "storage.bulk",
@@ -4560,7 +4594,7 @@
       ],
       "lane": 6,
       "depth": 10,
-      "topo": 172
+      "topo": 173
     },
     {
       "id": "storage.bulk_area",
@@ -4588,7 +4622,7 @@
       "dependents": [],
       "lane": 6,
       "depth": 10,
-      "topo": 173
+      "topo": 174
     },
     {
       "id": "storage.silos",
@@ -4615,7 +4649,7 @@
       ],
       "lane": 6,
       "depth": 11,
-      "topo": 179
+      "topo": 180
     },
     {
       "id": "storage.liquid",
@@ -4647,7 +4681,7 @@
       ],
       "lane": 6,
       "depth": 10,
-      "topo": 174
+      "topo": 175
     },
     {
       "id": "storage.tanks",
@@ -4674,7 +4708,7 @@
       ],
       "lane": 6,
       "depth": 11,
-      "topo": 180
+      "topo": 181
     },
     {
       "id": "storage.yard_equipment",
@@ -4707,7 +4741,7 @@
       ],
       "lane": 6,
       "depth": 7,
-      "topo": 141
+      "topo": 146
     },
     {
       "id": "storage.trucks",
@@ -4743,7 +4777,7 @@
       ],
       "lane": 6,
       "depth": 13,
-      "topo": 190
+      "topo": 191
     },
     {
       "id": "storage.pipeline",
@@ -4776,7 +4810,7 @@
       ],
       "lane": 6,
       "depth": 13,
-      "topo": 191
+      "topo": 192
     },
     {
       "id": "waterside.gov_loa",
@@ -4910,7 +4944,7 @@
       ],
       "lane": 7,
       "depth": 8,
-      "topo": 155
+      "topo": 156
     },
     {
       "id": "waterside.channel_width",
@@ -4938,7 +4972,7 @@
       "dependents": [],
       "lane": 7,
       "depth": 9,
-      "topo": 161
+      "topo": 162
     },
     {
       "id": "waterside.channel_length",
@@ -4961,7 +4995,7 @@
       "dependents": [],
       "lane": 7,
       "depth": 8,
-      "topo": 149
+      "topo": 150
     },
     {
       "id": "waterside.entrance_width",
@@ -4983,7 +5017,7 @@
       "dependents": [],
       "lane": 7,
       "depth": 8,
-      "topo": 150
+      "topo": 151
     },
     {
       "id": "waterside.stopping_distance",
@@ -5005,7 +5039,7 @@
       "dependents": [],
       "lane": 7,
       "depth": 8,
-      "topo": 151
+      "topo": 152
     },
     {
       "id": "waterside.turning_basin",
@@ -5030,7 +5064,7 @@
       ],
       "lane": 7,
       "depth": 8,
-      "topo": 152
+      "topo": 153
     },
     {
       "id": "waterside.turning_area",
@@ -5055,7 +5089,7 @@
       "dependents": [],
       "lane": 7,
       "depth": 9,
-      "topo": 160
+      "topo": 161
     },
     {
       "id": "waterside.anchorage_radius",
@@ -5078,7 +5112,7 @@
       "dependents": [],
       "lane": 7,
       "depth": 9,
-      "topo": 162
+      "topo": 163
     },
     {
       "id": "waterside.x_star",
@@ -5108,7 +5142,7 @@
       ],
       "lane": 7,
       "depth": 9,
-      "topo": 163
+      "topo": 164
     },
     {
       "id": "waterside.trestle_len",
@@ -5143,7 +5177,7 @@
       ],
       "lane": 7,
       "depth": 12,
-      "topo": 184
+      "topo": 185
     },
     {
       "id": "waterside.tip_depth",
@@ -5168,7 +5202,7 @@
       ],
       "lane": 7,
       "depth": 13,
-      "topo": 192
+      "topo": 193
     },
     {
       "id": "waterside.pocket_length",
@@ -5197,7 +5231,7 @@
       ],
       "lane": 7,
       "depth": 8,
-      "topo": 153
+      "topo": 154
     },
     {
       "id": "waterside.pocket_width",
@@ -5224,7 +5258,7 @@
       ],
       "lane": 7,
       "depth": 8,
-      "topo": 154
+      "topo": 155
     },
     {
       "id": "waterside.dredge_vol",
@@ -5256,7 +5290,7 @@
       ],
       "lane": 7,
       "depth": 14,
-      "topo": 197
+      "topo": 198
     },
     {
       "id": "waterside.cost",
@@ -5287,7 +5321,7 @@
       ],
       "lane": 7,
       "depth": 15,
-      "topo": 199
+      "topo": 200
     },
     {
       "id": "invest.berth",
@@ -5331,7 +5365,7 @@
       ],
       "lane": 8,
       "depth": 13,
-      "topo": 188
+      "topo": 189
     },
     {
       "id": "invest.handling",
@@ -5372,7 +5406,7 @@
       ],
       "lane": 8,
       "depth": 13,
-      "topo": 189
+      "topo": 190
     },
     {
       "id": "invest.waterside",
@@ -5418,7 +5452,7 @@
       ],
       "lane": 8,
       "depth": 16,
-      "topo": 202
+      "topo": 203
     },
     {
       "id": "invest.storage",
@@ -5462,7 +5496,7 @@
       ],
       "lane": 8,
       "depth": 12,
-      "topo": 187
+      "topo": 188
     },
     {
       "id": "invest.pipeline",
@@ -5502,7 +5536,7 @@
       ],
       "lane": 8,
       "depth": 14,
-      "topo": 196
+      "topo": 197
     },
     {
       "id": "invest.yard_equipment",
@@ -5543,7 +5577,7 @@
       ],
       "lane": 8,
       "depth": 14,
-      "topo": 195
+      "topo": 196
     },
     {
       "id": "invest.total",
@@ -5571,7 +5605,7 @@
       "dependents": [],
       "lane": 8,
       "depth": 17,
-      "topo": 205
+      "topo": 206
     },
     {
       "id": "agg.capital",
@@ -5611,7 +5645,7 @@
       ],
       "lane": 8,
       "depth": 17,
-      "topo": 206
+      "topo": 207
     },
     {
       "id": "agg.om",
@@ -5648,7 +5682,7 @@
       ],
       "lane": 8,
       "depth": 17,
-      "topo": 207
+      "topo": 208
     },
     {
       "id": "agg.shared",
@@ -5688,7 +5722,7 @@
       ],
       "lane": 8,
       "depth": 18,
-      "topo": 209
+      "topo": 211
     },
     {
       "id": "agg.idle",
@@ -5714,7 +5748,7 @@
       "dependents": [],
       "lane": 8,
       "depth": 19,
-      "topo": 212
+      "topo": 216
     },
     {
       "id": "agg.flow_cost",
@@ -5742,7 +5776,7 @@
       ],
       "lane": 8,
       "depth": 19,
-      "topo": 213
+      "topo": 217
     },
     {
       "id": "agg.tc",
@@ -5774,7 +5808,7 @@
       ],
       "lane": 8,
       "depth": 18,
-      "topo": 210
+      "topo": 212
     },
     {
       "id": "agg.uc",
@@ -5807,7 +5841,7 @@
       ],
       "lane": 8,
       "depth": 20,
-      "topo": 215
+      "topo": 219
     },
     {
       "id": "agg.pv_uc",
@@ -5837,7 +5871,7 @@
       ],
       "lane": 8,
       "depth": 21,
-      "topo": 217
+      "topo": 221
     },
     {
       "id": "agg.annuity",
@@ -5867,7 +5901,7 @@
       "dependents": [],
       "lane": 8,
       "depth": 22,
-      "topo": 218
+      "topo": 222
     },
     {
       "id": "agg.lcu",
@@ -5896,7 +5930,7 @@
       "dependents": [],
       "lane": 8,
       "depth": 20,
-      "topo": 216
+      "topo": 220
     },
     {
       "id": "obj.npv",
@@ -5927,7 +5961,7 @@
       "dependents": [],
       "lane": 8,
       "depth": 19,
-      "topo": 214
+      "topo": 218
     },
     {
       "id": "opt.candidate",
@@ -5955,7 +5989,7 @@
       ],
       "lane": 8,
       "depth": 15,
-      "topo": 201
+      "topo": 202
     },
     {
       "id": "opt.pv_ship",
@@ -5977,11 +6011,12 @@
       "desc": "Nilai sekarang biaya pelayaran satu kandidat selama periode tinjauan — bagian objektif yang terpisah per flow.",
       "impl": "optimizer.candidates:build_candidates",
       "dependents": [
-        "opt.npv"
+        "opt.npv",
+        "opt.milp"
       ],
       "lane": 8,
       "depth": 16,
-      "topo": 203
+      "topo": 204
     },
     {
       "id": "opt.depth_level",
@@ -6005,11 +6040,12 @@
       "desc": "Pilihan kedalaman kolam/alur yang mungkin di tiap terminal: kedalaman perlu untuk setiap draft kapal kandidat.",
       "impl": "optimizer.candidates:depth_levels",
       "dependents": [
+        "opt.milp",
         "opt.enum"
       ],
       "lane": 8,
       "depth": 16,
-      "topo": 204
+      "topo": 205
     },
     {
       "id": "opt.capital_coef",
@@ -6032,7 +6068,8 @@
       "desc": "Nilai sekarang beban modal untuk setiap rupiah investasi menurut tahun bangun dan umur ekonomis.",
       "impl": "optimizer.evaluate:capital_coef",
       "dependents": [
-        "opt.npv"
+        "opt.npv",
+        "opt.milp"
       ],
       "lane": 8,
       "depth": 1,
@@ -6060,7 +6097,8 @@
       "desc": "Nilai sekarang biaya O&M untuk setiap rupiah investasi menurut tahun bangun.",
       "impl": "optimizer.evaluate:om_coef",
       "dependents": [
-        "opt.npv"
+        "opt.npv",
+        "opt.milp"
       ],
       "lane": 8,
       "depth": 1,
@@ -6096,7 +6134,83 @@
       ],
       "lane": 8,
       "depth": 17,
-      "topo": 208
+      "topo": 209
+    },
+    {
+      "id": "opt.milp",
+      "label": "Objektif MILP",
+      "unit": "Rp",
+      "scope": "global",
+      "kind": "derived",
+      "formula": "min Σ c·x + Σ_item Σ_p ΔC_p · harga · κ (tambatan, alat, trestle/keruk per level, penyimpanan, alat lapangan, truk, pipa) — big-M eksak untuk staging per tahap",
+      "deps": [
+        "opt.pv_ship",
+        "opt.capital_coef",
+        "opt.om_coef",
+        "opt.depth_level",
+        "terminal.berth_days",
+        "terminal.ship_days",
+        "storage.throughput",
+        "dv.waterside",
+        "dv.equip"
+      ],
+      "section": "6.4",
+      "screens": [
+        10
+      ],
+      "note": "HiGHS (highspy); solusi dievaluasi ulang dengan calculate()",
+      "symbol": "z*",
+      "desc": "Nilai objektif model MILP (HiGHS) atas kapal, alat, mode perairan dan kedalaman; sama dengan NPV hasil hitung ulang untuk solusi apa pun.",
+      "impl": "optimizer.milp:solve",
+      "dependents": [
+        "opt.trace",
+        "opt.by_mode"
+      ],
+      "lane": 8,
+      "depth": 17,
+      "topo": 210
+    },
+    {
+      "id": "opt.trace",
+      "label": "Jejak konvergensi MILP",
+      "unit": "Rp",
+      "scope": "time",
+      "kind": "metric",
+      "formula": "(waktu, incumbent, batas bawah dual, gap) dari callback HiGHS",
+      "deps": [
+        "opt.milp"
+      ],
+      "section": "6.4",
+      "screens": [
+        10
+      ],
+      "desc": "Riwayat pencarian MILP: solusi terbaik (turun) dan batas bawah (naik) terhadap waktu sampai gap tertutup — bukti optimum.",
+      "impl": "optimizer.milp:solve",
+      "dependents": [],
+      "lane": 8,
+      "depth": 18,
+      "topo": 214
+    },
+    {
+      "id": "opt.by_mode",
+      "label": "Optimum per mode perairan",
+      "unit": "Rp",
+      "scope": "mode",
+      "kind": "metric",
+      "formula": "w tetap → Σ_komponen MILP komponen (MP, CC terpisah)",
+      "deps": [
+        "opt.milp"
+      ],
+      "section": "6.4",
+      "screens": [
+        10
+      ],
+      "desc": "NPV terbaik untuk setiap mode perairan (trestle penuh, trestle + keruk, keruk) bila mode itu dipaksakan.",
+      "impl": "optimizer.milp:solve_by_mode",
+      "dependents": [],
+      "lane": 8,
+      "depth": 18,
+      "topo": 215
     },
     {
       "id": "opt.enum",
@@ -6119,7 +6233,7 @@
       "dependents": [],
       "lane": 8,
       "depth": 18,
-      "topo": 211
+      "topo": 213
     }
   ]
 }

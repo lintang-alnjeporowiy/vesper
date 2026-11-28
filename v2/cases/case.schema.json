@@ -2135,6 +2135,18 @@
           "title": "Ship By Flow",
           "type": "object"
         },
+        "ship_by_flow_phase": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "default": {},
+          "description": "opsi ganti kapal per fase (Tahap 9b): flow_id -> ship_id per tahap horizon.phases (urut tahun mulai); menggantikan ship_by_flow untuk flow itu; kosong = satu kapal untuk seluruh horizon",
+          "title": "Ship By Flow Phase",
+          "type": "object"
+        },
         "equipment_by_terminal": {
           "additionalProperties": {
             "type": "string"

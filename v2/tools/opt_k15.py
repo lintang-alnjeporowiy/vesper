@@ -1,7 +1,7 @@
-"""Laporan optimizer Tahap 9a untuk K15: ruang keputusan, waktu prakalkulasi, NPV Evolver (plan k15-excel) vs
-optimum enumerasi (branch & bound eksak) per mode perairan, dan perbedaan pilihan.
+"""Laporan optimizer K15: ruang keputusan, waktu prakalkulasi, NPV Evolver (plan k15-excel) vs optimum enumerasi
+(branch & bound eksak, Tahap 9a) dan MILP HiGHS (Tahap 9b: satu kapal, per mode, kapal per fase), perbedaan pilihan.
 
-Jalankan dari folder v2:  uv run --project engine python tools/opt_k15.py [--method full|bnb] [--time-limit DETIK]
+Jalankan dari folder v2:  uv run --project engine python tools/opt_k15.py [--method full|bnb|none] [--time-limit DETIK]
 """
 
 from __future__ import annotations
@@ -16,6 +16,8 @@ from tpt_engine.domain import load_case
 from tpt_engine.optimizer.candidates import build_candidates, depth_levels
 from tpt_engine.optimizer.enumerate import optimize
 from tpt_engine.optimizer.evaluate import baseline, components, evaluate
+from tpt_engine.optimizer.milp import MilpOptions, solve, solve_by_mode
+from tpt_engine.optimizer.service import calculate_npv
 
 V2 = Path(__file__).resolve().parents[1]
 
@@ -31,7 +33,7 @@ def n(x: int) -> str:
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     ap = argparse.ArgumentParser()
-    ap.add_argument("--method", choices=("full", "bnb"), default="bnb")
+    ap.add_argument("--method", choices=("full", "bnb", "none"), default="bnb", help="enumerasi 9a (none = lewati)")
     ap.add_argument("--time-limit", type=float, default=None)
     a = ap.parse_args()
     case = load_case(V2 / "cases" / "k15-batam.json")
@@ -48,6 +50,9 @@ def main() -> None:
     print(f"Enumerasi penuh seluruh kasus: {n(full)} kombinasi (10^{math.log10(full):.1f})")
     base = evaluate(cs, baseline(cs))
     print(f"\nEvolver (k15-excel, mode {base.selection.waterside_mode}): NPV {t(base.npv)}")
+    milp_report(case, cs, base.npv)
+    if a.method == "none":
+        return
     r = optimize(cs, method=a.method, time_limit=a.time_limit)
     s = r.stats
     print(f"Enumerasi {a.method}: {'terbukti optimum' if r.proven else 'BELUM terbukti (batas habis)'}, "
@@ -70,6 +75,29 @@ def main() -> None:
         print(f"  {f:12s}: {b.ship_by_flow[f]} → {sid}{mark}")
     for cb in r.parts[r.selection.waterside_mode]:
         print(f"  komponen {cb.terminals}: {t(cb.value)}, kedalaman desain {cb.depth}")
+
+
+def milp_report(case, cs, base_npv: float) -> None:
+    exact = MilpOptions(mip_gap=0.0, time_limit=120.0)
+    print("\nMILP HiGHS (gap 0):")
+    r = solve(cs, exact)
+    assert r.selection is not None and r.objective is not None and r.evaluation is not None
+    print(f"  satu kapal: {r.status}, objektif {t(r.objective)}, evaluator {t(r.evaluation.npv)}, calculate "
+          f"{t(calculate_npv(case, 'k15-excel', r.selection))}, {r.seconds:.1f} s, {n(r.size['cols'])} kolom, "
+          f"{n(r.size['rows'])} baris, {n(r.size['integers'])} bulat; mode {r.selection.waterside_mode}; "
+          f"selisih vs Evolver {(r.evaluation.npv / base_npv - 1) * 100:+.2f} %")
+    for p in r.trace:
+        print(f"    {p.time:5.2f} s  incumbent {t(p.incumbent) if p.incumbent else '–':>16}  "
+              f"batas {t(p.bound) if p.bound else '–':>16}  gap {p.gap if p.gap is not None else float('nan'):.4%}"
+              f"  ({p.source})")
+    for m, mr in solve_by_mode(cs, exact).items():
+        print(f"  mode {m:8s}: {t(mr.npv) if mr.npv else 'tidak layak'} ({mr.status}, {mr.seconds:.1f} s)")
+    rp = solve(cs, MilpOptions(mip_gap=0.0, time_limit=120.0, phased=True))
+    assert rp.selection is not None and rp.evaluation is not None
+    print(f"  kapal per fase: {rp.status}, NPV {t(rp.evaluation.npv)} ({(rp.evaluation.npv / r.evaluation.npv - 1) * 100:+.3f} % "
+          f"vs satu kapal), {rp.seconds:.1f} s")
+    for f, ss in rp.selection.ship_by_flow_phase.items():
+        print(f"    {f}: {' → '.join(ss)}")
 
 
 if __name__ == "__main__":

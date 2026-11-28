@@ -92,6 +92,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/optimize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Optimize
+         * @description Optimasi kapal per flow (atau per fase), alat per terminal, mode perairan: MILP HiGHS (bawaan) atau B&B 9a.
+         *     Plan terpilih dievaluasi ulang dengan calculate(); respons membawa jejak konvergensi dan data penjelasan.
+         */
+        post: operations["post_optimize_api_optimize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -178,6 +199,13 @@ export interface components {
             equipment_by_terminal?: {
                 [key: string]: string;
             } | null;
+            /**
+             * Ship By Flow Phase
+             * @description override kapal per tahap horizon.phases per flow (opsi ganti kapal per fase)
+             */
+            ship_by_flow_phase?: {
+                [key: string]: string[];
+            } | null;
         };
         /** CalcResult */
         CalcResult: {
@@ -194,6 +222,14 @@ export interface components {
              */
             ship_by_flow: {
                 [key: string]: string;
+            };
+            /**
+             * Ship By Flow Phase
+             * @description flow dengan kapal berganti per fase: kapal per tahap horizon.phases (menggantikan ship_by_flow; nilai skalar per flow kapal seperti payload & nEq menjadi seri per tahun bila berbeda)
+             * @default {}
+             */
+            ship_by_flow_phase: {
+                [key: string]: string[];
             };
             /**
              * Equipment By Terminal
@@ -288,6 +324,34 @@ export interface components {
              * @default []
              */
             warnings: string[];
+        };
+        /** CandidateOut */
+        CandidateOut: {
+            /** Flow Id */
+            flow_id: string;
+            /** Ship Id */
+            ship_id: string;
+            /** Equipment Id */
+            equipment_id: string;
+            /** Terminal Id */
+            terminal_id: string;
+            /**
+             * Pv Ship
+             * @description opt.pv_ship, Rp
+             */
+            pv_ship: number;
+            /**
+             * Depth
+             * @description kedalaman perlu kapal ini, m
+             */
+            depth: number;
+            /**
+             * Neq
+             * @description alat per tambatan (vessel.neq)
+             */
+            neq: number;
+            /** Selected */
+            selected: boolean;
         };
         /** CandidateRow */
         CandidateRow: {
@@ -797,6 +861,51 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /** ExcludedOut */
+        ExcludedOut: {
+            /** Flow Id */
+            flow_id: string;
+            /** Ship Id */
+            ship_id: string;
+            /** Equipment Id */
+            equipment_id: string | null;
+            /** Reasons */
+            reasons: string[];
+        };
+        /** ExplainData */
+        ExplainData: {
+            /** Candidates */
+            candidates: components["schemas"]["CandidateOut"][];
+            /** Excluded */
+            excluded: components["schemas"]["ExcludedOut"][];
+            /** Depth Levels */
+            depth_levels: {
+                [key: string]: number[];
+            };
+            /** Components */
+            components: string[][];
+            /**
+             * Pv Ship
+             * @description PV biaya pelayaran flow terpilih, Rp
+             */
+            pv_ship: {
+                [key: string]: number;
+            };
+            /**
+             * Pv Coupled
+             * @description komponen (MP, CC, …) → PV investasi bersama, Rp
+             */
+            pv_coupled: {
+                [key: string]: number;
+            };
+            /**
+             * Pv By Category
+             * @description kategori investasi → PV beban modal + O&M, Rp
+             */
+            pv_by_category: {
+                [key: string]: number;
+            };
+        };
         /** ExternalPort */
         ExternalPort: {
             /**
@@ -1299,6 +1408,189 @@ export interface components {
             /** Per Berth */
             per_berth: number;
         };
+        /** ModeOut */
+        ModeOut: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "trestle" | "mixed" | "dredge";
+            /**
+             * Npv
+             * @description NPV evaluator optimum mode ini, Rp (None = tidak layak)
+             */
+            npv: number | null;
+            /** Status */
+            status: string;
+            /** Gap */
+            gap: number | null;
+            plan: components["schemas"]["PlanOut"] | null;
+        };
+        /** OptimizeOptions */
+        OptimizeOptions: {
+            /**
+             * Method
+             * @description milp = HiGHS (bawaan); bnb = branch & bound 9a (pembanding, satu kapal per flow)
+             * @default milp
+             * @enum {string}
+             */
+            method: "milp" | "bnb";
+            /**
+             * Objective
+             * @description objektif: NPV total cost (unit cost = metrik, §13 no. 2)
+             * @default npv
+             * @constant
+             */
+            objective: "npv";
+            /**
+             * Plan Id
+             * @description plan acuan (staging, θ, baseline & tie-break); default plan pertama
+             */
+            plan_id?: string | null;
+            /**
+             * Phased
+             * @description variabel aktif: kapal boleh berganti per tahap horizon.phases
+             * @default false
+             */
+            phased: boolean;
+            /**
+             * Modes
+             * @description batasan: mode perairan yang boleh dipilih
+             * @default [
+             *       "trestle",
+             *       "mixed",
+             *       "dredge"
+             *     ]
+             */
+            modes: ("trestle" | "mixed" | "dredge")[];
+            /**
+             * Fix Ships
+             * @description batasan: kapal dikunci per flow
+             * @default {}
+             */
+            fix_ships: {
+                [key: string]: string;
+            };
+            /**
+             * Exclude Ships
+             * @description batasan: kapal yang tidak boleh dipakai
+             * @default []
+             */
+            exclude_ships: string[];
+            /**
+             * Fix Equipment
+             * @description batasan: alat dikunci per terminal
+             * @default {}
+             */
+            fix_equipment: {
+                [key: string]: string;
+            };
+            /**
+             * Time Limit
+             * @description batas waktu per pemecahan MILP, s
+             * @default 60
+             */
+            time_limit: number;
+            /**
+             * Mip Gap
+             * @description gap relatif MILP (0,1 % bawaan)
+             * @default 0.001
+             */
+            mip_gap: number;
+            /**
+             * Per Mode
+             * @description hitung juga optimum tiap mode perairan
+             * @default true
+             */
+            per_mode: boolean;
+            /**
+             * Tie Break
+             * @description seri → kembali ke pilihan plan acuan (ε = 1 Rp)
+             * @default true
+             */
+            tie_break: boolean;
+        };
+        /** OptimizeRequest */
+        OptimizeRequest: {
+            case: components["schemas"]["Case"];
+            /** @description kosong = opsi bawaan (MILP, 60 s, gap 0,1 %) */
+            options?: components["schemas"]["OptimizeOptions"] | null;
+        };
+        /** OptimizeResult */
+        OptimizeResult: {
+            /** Method */
+            method: string;
+            /**
+             * Status
+             * @description status pemecah (Optimal, Time limit reached, …)
+             */
+            status: string;
+            /**
+             * Exact
+             * @description model eksak (staging per tahap, eskalasi ≤ diskonto); False = didekati
+             */
+            exact: boolean;
+            /**
+             * Proven
+             * @description optimum terbukti dalam gap: status Optimal dan model eksak
+             */
+            proven: boolean;
+            plan: components["schemas"]["PlanOut"] | null;
+            /**
+             * Objective
+             * @description objektif MILP / B&B, Rp
+             */
+            objective: number | null;
+            /**
+             * Bound
+             * @description batas bawah dual, Rp
+             */
+            bound: number | null;
+            /** Gap */
+            gap: number | null;
+            /**
+             * Npv
+             * @description NPV evaluator atas plan terpilih (= calculate), Rp
+             */
+            npv: number | null;
+            /**
+             * Npv Calculate
+             * @description obj.npv dari calculate() atas plan terpilih, Rp
+             */
+            npv_calculate: number | null;
+            /**
+             * Baseline Npv
+             * @description NPV plan acuan (Evolver K15 = k15-excel), Rp
+             */
+            baseline_npv: number | null;
+            /** Seconds */
+            seconds: number;
+            /** Precalc Seconds */
+            precalc_seconds: number;
+            /**
+             * Size
+             * @default {}
+             */
+            size: {
+                [key: string]: number;
+            };
+            /**
+             * Trace
+             * @default []
+             */
+            trace: components["schemas"]["TraceOut"][];
+            /**
+             * By Mode
+             * @default []
+             */
+            by_mode: components["schemas"]["ModeOut"][];
+            explain?: components["schemas"]["ExplainData"] | null;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+        };
         /** Packaging */
         Packaging: {
             /**
@@ -1375,6 +1667,14 @@ export interface components {
                 [key: string]: string;
             };
             /**
+             * Ship By Flow Phase
+             * @description opsi ganti kapal per fase (Tahap 9b): flow_id -> ship_id per tahap horizon.phases (urut tahun mulai); menggantikan ship_by_flow untuk flow itu; kosong = satu kapal untuk seluruh horizon
+             * @default {}
+             */
+            ship_by_flow_phase: {
+                [key: string]: string[];
+            };
+            /**
              * Equipment By Terminal
              * @description terminal_id -> equipment_id
              */
@@ -1399,6 +1699,29 @@ export interface components {
              * @enum {string}
              */
             staging: "phase" | "incremental";
+        };
+        /** PlanOut */
+        PlanOut: {
+            /** Ship By Flow */
+            ship_by_flow: {
+                [key: string]: string;
+            };
+            /**
+             * Ship By Flow Phase
+             * @default {}
+             */
+            ship_by_flow_phase: {
+                [key: string]: string[];
+            };
+            /** Equipment By Terminal */
+            equipment_by_terminal: {
+                [key: string]: string;
+            };
+            /**
+             * Waterside Mode
+             * @enum {string}
+             */
+            waterside_mode: "trestle" | "mixed" | "dredge";
         };
         /** PortProductivity */
         PortProductivity: {
@@ -1753,6 +2076,28 @@ export interface components {
             name: string;
             /** Sector */
             sector?: string | null;
+        };
+        /** TraceOut */
+        TraceOut: {
+            /**
+             * Time
+             * @description detik sejak mulai
+             */
+            time: number;
+            /**
+             * Incumbent
+             * @description solusi terbaik saat itu, Rp
+             */
+            incumbent: number | null;
+            /**
+             * Bound
+             * @description batas bawah dual, Rp
+             */
+            bound: number | null;
+            /** Gap */
+            gap: number | null;
+            /** Source */
+            source: string;
         };
         /** TrestleDredgeSpec */
         TrestleDredgeSpec: {
@@ -2311,6 +2656,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompareResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_optimize_api_optimize_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptimizeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptimizeResult"];
                 };
             };
             /** @description Validation Error */

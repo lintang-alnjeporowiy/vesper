@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import type { CalcResult, Case } from './api/case'
+import type { CalcResult, Case, OptimizeResult } from './api/case'
+import { ApiError, postOptimize } from './api/client'
 import { K15 } from './mock/case'
 import type { TraceCtx, TraceRef } from './lib/registry'
 
@@ -15,6 +16,13 @@ export interface CalcState {
   result?: CalcResult
   error?: string
   at?: number
+}
+
+/** Status /optimize terakhir (Tahap 9b; layar 10 penuh di 9c). */
+export interface OptimState {
+  status: 'idle' | 'running' | 'ok' | 'offline' | 'error'
+  result?: OptimizeResult
+  error?: string
 }
 
 /** Pengaturan tampilan per pengguna (disimpan di localStorage browser ini). */
@@ -81,6 +89,9 @@ interface PlannerState {
   /** Dinaikkan untuk memaksa /calculate ulang (Hitung ulang, coba lagi saat API mati). */
   calcNonce: number
   retryCalc: () => void
+  optim: OptimState
+  /** Jalankan /optimize atas kasus aktif (opsi bawaan: MILP, batas 60 s, gap 0,1 %). */
+  runOptimize: () => Promise<void>
   setScreen: (n: number) => void
   setYear: (y: number) => void
   setFlow: (id: string) => void
@@ -123,6 +134,18 @@ export const usePlanner = create<PlannerState>((set, get) => ({
   calc: { status: 'idle' },
   calcNonce: 0,
   retryCalc: () => set({ calcNonce: get().calcNonce + 1 }),
+  optim: { status: 'idle' },
+  runOptimize: async () => {
+    if (get().optim.status === 'running') return
+    set({ optim: { status: 'running' } })
+    try {
+      const result = await postOptimize({ case: get().caseData })
+      set({ optim: { status: 'ok', result } })
+    } catch (e) {
+      const offline = !(e instanceof ApiError) || e.status >= 500
+      set({ optim: { status: offline ? 'offline' : 'error', error: e instanceof Error ? e.message : String(e) } })
+    }
+  },
   setCalc: (patch) => set({ calc: { ...get().calc, ...patch } }),
   setScreen: (n) => {
     window.location.hash = `#/${n}`

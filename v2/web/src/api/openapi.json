@@ -3,7 +3,7 @@
   "info": {
     "title": "Vesper API",
     "description": "Engine perencanaan transportasi laut (TPT). Hasil /calculate berkunci id variabel registry.",
-    "version": "0.5.0"
+    "version": "0.6.0"
   },
   "paths": {
     "/api/health": {
@@ -160,6 +160,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CompareResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/optimize": {
+      "post": {
+        "tags": [
+          "optim"
+        ],
+        "summary": "Post Optimize",
+        "description": "Optimasi kapal per flow (atau per fase), alat per terminal, mode perairan: MILP HiGHS (bawaan) atau B&B 9a.\nPlan terpilih dievaluasi ulang dengan calculate(); respons membawa jejak konvergensi dan data penjelasan.",
+        "operationId": "post_optimize_api_optimize_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptimizeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptimizeResult"
                 }
               }
             }
@@ -354,6 +396,24 @@
             ],
             "title": "Equipment By Terminal",
             "description": "override alat per terminal KEK di atas plan"
+          },
+          "ship_by_flow_phase": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ship By Flow Phase",
+            "description": "override kapal per tahap horizon.phases per flow (opsi ganti kapal per fase)"
           }
         },
         "type": "object",
@@ -390,6 +450,18 @@
             "type": "object",
             "title": "Ship By Flow",
             "description": "kapal terpilih per flow yang dipakai"
+          },
+          "ship_by_flow_phase": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Ship By Flow Phase",
+            "description": "flow dengan kapal berganti per fase: kapal per tahap horizon.phases (menggantikan ship_by_flow; nilai skalar per flow kapal seperti payload & nEq menjadi seri per tahun bila berbeda)",
+            "default": {}
           },
           "equipment_by_terminal": {
             "additionalProperties": {
@@ -538,6 +610,57 @@
           "values"
         ],
         "title": "CalcResult"
+      },
+      "CandidateOut": {
+        "properties": {
+          "flow_id": {
+            "type": "string",
+            "title": "Flow Id"
+          },
+          "ship_id": {
+            "type": "string",
+            "title": "Ship Id"
+          },
+          "equipment_id": {
+            "type": "string",
+            "title": "Equipment Id"
+          },
+          "terminal_id": {
+            "type": "string",
+            "title": "Terminal Id"
+          },
+          "pv_ship": {
+            "type": "number",
+            "title": "Pv Ship",
+            "description": "opt.pv_ship, Rp"
+          },
+          "depth": {
+            "type": "number",
+            "title": "Depth",
+            "description": "kedalaman perlu kapal ini, m"
+          },
+          "neq": {
+            "type": "number",
+            "title": "Neq",
+            "description": "alat per tambatan (vessel.neq)"
+          },
+          "selected": {
+            "type": "boolean",
+            "title": "Selected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "flow_id",
+          "ship_id",
+          "equipment_id",
+          "terminal_id",
+          "pv_ship",
+          "depth",
+          "neq",
+          "selected"
+        ],
+        "title": "CandidateOut"
       },
       "CandidateRow": {
         "properties": {
@@ -1727,6 +1850,117 @@
         ],
         "title": "EquipmentRules"
       },
+      "ExcludedOut": {
+        "properties": {
+          "flow_id": {
+            "type": "string",
+            "title": "Flow Id"
+          },
+          "ship_id": {
+            "type": "string",
+            "title": "Ship Id"
+          },
+          "equipment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equipment Id"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "flow_id",
+          "ship_id",
+          "equipment_id",
+          "reasons"
+        ],
+        "title": "ExcludedOut"
+      },
+      "ExplainData": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateOut"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/ExcludedOut"
+            },
+            "type": "array",
+            "title": "Excluded"
+          },
+          "depth_levels": {
+            "additionalProperties": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Depth Levels"
+          },
+          "components": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Components"
+          },
+          "pv_ship": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Pv Ship",
+            "description": "PV biaya pelayaran flow terpilih, Rp"
+          },
+          "pv_coupled": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Pv Coupled",
+            "description": "komponen (MP, CC, …) → PV investasi bersama, Rp"
+          },
+          "pv_by_category": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Pv By Category",
+            "description": "kategori investasi → PV beban modal + O&M, Rp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "candidates",
+          "excluded",
+          "depth_levels",
+          "components",
+          "pv_ship",
+          "pv_coupled",
+          "pv_by_category"
+        ],
+        "title": "ExplainData"
+      },
       "ExternalPort": {
         "properties": {
           "refs": {
@@ -2820,6 +3054,373 @@
         ],
         "title": "LoaBand"
       },
+      "ModeOut": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "trestle",
+              "mixed",
+              "dredge"
+            ],
+            "title": "Mode"
+          },
+          "npv": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Npv",
+            "description": "NPV evaluator optimum mode ini, Rp (None = tidak layak)"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "npv",
+          "status",
+          "gap",
+          "plan"
+        ],
+        "title": "ModeOut"
+      },
+      "OptimizeOptions": {
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "milp",
+              "bnb"
+            ],
+            "title": "Method",
+            "description": "milp = HiGHS (bawaan); bnb = branch & bound 9a (pembanding, satu kapal per flow)",
+            "default": "milp"
+          },
+          "objective": {
+            "type": "string",
+            "const": "npv",
+            "title": "Objective",
+            "description": "objektif: NPV total cost (unit cost = metrik, §13 no. 2)",
+            "default": "npv"
+          },
+          "plan_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Id",
+            "description": "plan acuan (staging, θ, baseline & tie-break); default plan pertama"
+          },
+          "phased": {
+            "type": "boolean",
+            "title": "Phased",
+            "description": "variabel aktif: kapal boleh berganti per tahap horizon.phases",
+            "default": false
+          },
+          "modes": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "trestle",
+                "mixed",
+                "dredge"
+              ]
+            },
+            "type": "array",
+            "title": "Modes",
+            "description": "batasan: mode perairan yang boleh dipilih",
+            "default": [
+              "trestle",
+              "mixed",
+              "dredge"
+            ]
+          },
+          "fix_ships": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Fix Ships",
+            "description": "batasan: kapal dikunci per flow",
+            "default": {}
+          },
+          "exclude_ships": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Exclude Ships",
+            "description": "batasan: kapal yang tidak boleh dipakai",
+            "default": []
+          },
+          "fix_equipment": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Fix Equipment",
+            "description": "batasan: alat dikunci per terminal",
+            "default": {}
+          },
+          "time_limit": {
+            "type": "number",
+            "maximum": 600.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Time Limit",
+            "description": "batas waktu per pemecahan MILP, s",
+            "default": 60.0
+          },
+          "mip_gap": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Mip Gap",
+            "description": "gap relatif MILP (0,1 % bawaan)",
+            "default": 0.001
+          },
+          "per_mode": {
+            "type": "boolean",
+            "title": "Per Mode",
+            "description": "hitung juga optimum tiap mode perairan",
+            "default": true
+          },
+          "tie_break": {
+            "type": "boolean",
+            "title": "Tie Break",
+            "description": "seri → kembali ke pilihan plan acuan (ε = 1 Rp)",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "OptimizeOptions"
+      },
+      "OptimizeRequest": {
+        "properties": {
+          "case": {
+            "$ref": "#/components/schemas/Case"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OptimizeOptions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "kosong = opsi bawaan (MILP, 60 s, gap 0,1 %)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case"
+        ],
+        "title": "OptimizeRequest"
+      },
+      "OptimizeResult": {
+        "properties": {
+          "method": {
+            "type": "string",
+            "title": "Method"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "status pemecah (Optimal, Time limit reached, …)"
+          },
+          "exact": {
+            "type": "boolean",
+            "title": "Exact",
+            "description": "model eksak (staging per tahap, eskalasi ≤ diskonto); False = didekati"
+          },
+          "proven": {
+            "type": "boolean",
+            "title": "Proven",
+            "description": "optimum terbukti dalam gap: status Optimal dan model eksak"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "objective": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objective",
+            "description": "objektif MILP / B&B, Rp"
+          },
+          "bound": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bound",
+            "description": "batas bawah dual, Rp"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap"
+          },
+          "npv": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Npv",
+            "description": "NPV evaluator atas plan terpilih (= calculate), Rp"
+          },
+          "npv_calculate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Npv Calculate",
+            "description": "obj.npv dari calculate() atas plan terpilih, Rp"
+          },
+          "baseline_npv": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Npv",
+            "description": "NPV plan acuan (Evolver K15 = k15-excel), Rp"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          },
+          "precalc_seconds": {
+            "type": "number",
+            "title": "Precalc Seconds"
+          },
+          "size": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Size",
+            "default": {}
+          },
+          "trace": {
+            "items": {
+              "$ref": "#/components/schemas/TraceOut"
+            },
+            "type": "array",
+            "title": "Trace",
+            "default": []
+          },
+          "by_mode": {
+            "items": {
+              "$ref": "#/components/schemas/ModeOut"
+            },
+            "type": "array",
+            "title": "By Mode",
+            "default": []
+          },
+          "explain": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExplainData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "method",
+          "status",
+          "exact",
+          "proven",
+          "plan",
+          "objective",
+          "bound",
+          "gap",
+          "npv",
+          "npv_calculate",
+          "baseline_npv",
+          "seconds",
+          "precalc_seconds"
+        ],
+        "title": "OptimizeResult"
+      },
       "Packaging": {
         "properties": {
           "refs": {
@@ -2991,6 +3592,18 @@
             "title": "Ship By Flow",
             "description": "flow_id -> ship_id"
           },
+          "ship_by_flow_phase": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Ship By Flow Phase",
+            "description": "opsi ganti kapal per fase (Tahap 9b): flow_id -> ship_id per tahap horizon.phases (urut tahun mulai); menggantikan ship_by_flow untuk flow itu; kosong = satu kapal untuk seluruh horizon",
+            "default": {}
+          },
           "equipment_by_terminal": {
             "additionalProperties": {
               "type": "string"
@@ -3044,6 +3657,51 @@
           "waterside_mode"
         ],
         "title": "Plan"
+      },
+      "PlanOut": {
+        "properties": {
+          "ship_by_flow": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Ship By Flow"
+          },
+          "ship_by_flow_phase": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Ship By Flow Phase",
+            "default": {}
+          },
+          "equipment_by_terminal": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Equipment By Terminal"
+          },
+          "waterside_mode": {
+            "type": "string",
+            "enum": [
+              "trestle",
+              "mixed",
+              "dredge"
+            ],
+            "title": "Waterside Mode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ship_by_flow",
+          "equipment_by_terminal",
+          "waterside_mode"
+        ],
+        "title": "PlanOut"
       },
       "PortProductivity": {
         "properties": {
@@ -3955,6 +4613,63 @@
           "name"
         ],
         "title": "Tenant"
+      },
+      "TraceOut": {
+        "properties": {
+          "time": {
+            "type": "number",
+            "title": "Time",
+            "description": "detik sejak mulai"
+          },
+          "incumbent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incumbent",
+            "description": "solusi terbaik saat itu, Rp"
+          },
+          "bound": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bound",
+            "description": "batas bawah dual, Rp"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "time",
+          "incumbent",
+          "bound",
+          "gap",
+          "source"
+        ],
+        "title": "TraceOut"
       },
       "TrestleDredgeSpec": {
         "properties": {

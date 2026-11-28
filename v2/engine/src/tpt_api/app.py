@@ -15,12 +15,13 @@ from pydantic import BaseModel, Field, ValidationError
 
 from tpt_engine.calc.run import MODULES, CalcResult, CompareResult, Module, calculate, compare
 from tpt_engine.domain import Case, load_case
+from tpt_engine.optimizer.service import OptimizeOptions, OptimizeRequest, OptimizeResult, optimize_case
 
 CASES_DIR = Path(os.environ.get("TPT_CASES_DIR") or Path(__file__).resolve().parents[3] / "cases")
 
 app = FastAPI(
     title="Vesper API",
-    version="0.5.0",
+    version="0.6.0",
     description="Engine perencanaan transportasi laut (TPT). Hasil /calculate berkunci id variabel registry.",
     separate_input_output_schemas=False,
 )
@@ -40,6 +41,8 @@ class CalcRequest(BaseModel):
     plan_id: str | None = Field(None, description="rencana kapal & alat; default plan pertama kasus")
     ship_by_flow: dict[str, str] | None = Field(None, description="override kapal per flow di atas plan")
     equipment_by_terminal: dict[str, str] | None = Field(None, description="override alat per terminal KEK di atas plan")
+    ship_by_flow_phase: dict[str, list[str]] | None = Field(
+        None, description="override kapal per tahap horizon.phases per flow (opsi ganti kapal per fase)")
 
 
 class CompareRequest(BaseModel):
@@ -89,7 +92,7 @@ def get_case(case_id: str) -> Case:
 def post_calculate(req: CalcRequest) -> CalcResult:
     try:
         return calculate(req.case, list(req.modules), plan_id=req.plan_id, ship_by_flow=req.ship_by_flow,
-                         equipment_by_terminal=req.equipment_by_terminal)
+                         equipment_by_terminal=req.equipment_by_terminal, ship_by_flow_phase=req.ship_by_flow_phase)
     except (ValueError, KeyError) as e:
         raise HTTPException(422, str(e)) from e
 
@@ -100,5 +103,15 @@ def post_compare(req: CompareRequest) -> CompareResult:
     try:
         return compare(req.case, req.flow_id, plan_id=req.plan_id, ship_by_flow=req.ship_by_flow,
                        equipment_by_terminal=req.equipment_by_terminal)
+    except (ValueError, KeyError) as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@app.post("/api/optimize", response_model=OptimizeResult, tags=["optim"])
+def post_optimize(req: OptimizeRequest) -> OptimizeResult:
+    """Optimasi kapal per flow (atau per fase), alat per terminal, mode perairan: MILP HiGHS (bawaan) atau B&B 9a.
+    Plan terpilih dievaluasi ulang dengan calculate(); respons membawa jejak konvergensi dan data penjelasan."""
+    try:
+        return optimize_case(req.case, req.options or OptimizeOptions())
     except (ValueError, KeyError) as e:
         raise HTTPException(422, str(e)) from e

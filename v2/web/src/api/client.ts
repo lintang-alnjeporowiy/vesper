@@ -1,5 +1,5 @@
 // Klien API FastAPI (Tahap 4). Dev: Vite mem-proxy /api → http://127.0.0.1:8000 (vite.config.ts).
-import type { CalcRequest, CalcResult, CaseSummary, CompareRequest, CompareResult } from './case'
+import type { CalcRequest, CalcResult, CaseSummary, CompareRequest, CompareResult, OptimizeRequest, OptimizeResult } from './case'
 
 export const API_BASE = '/api'
 
@@ -33,3 +33,7 @@ export const postCalculate = (req: CalcRequest, signal?: AbortSignal) =>
 
 export const postCompare = (req: CompareRequest, signal?: AbortSignal) =>
   call<CompareResult>('/compare', { method: 'POST', body: JSON.stringify(req), signal })
+
+/** Tahap 9b: MILP HiGHS (bawaan) atau B&B; plan terpilih dievaluasi ulang dengan calculate(). */
+export const postOptimize = (req: OptimizeRequest, signal?: AbortSignal) =>
+  call<OptimizeResult>('/optimize', { method: 'POST', body: JSON.stringify(req), signal })

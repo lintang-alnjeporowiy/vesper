@@ -521,6 +521,9 @@ class Plan(Rec):
     name: str
     description: str | None = None
     ship_by_flow: dict[str, str] = F(desc="flow_id -> ship_id")
+    ship_by_flow_phase: dict[str, list[str]] = F(
+        {}, desc="opsi ganti kapal per fase (Tahap 9b): flow_id -> ship_id per tahap horizon.phases (urut tahun "
+                 "mulai); menggantikan ship_by_flow untuk flow itu; kosong = satu kapal untuk seluruh horizon")
     equipment_by_terminal: dict[str, str] = F(desc="terminal_id -> equipment_id")
     waterside_mode: Literal["trestle", "dredge", "mixed"] = F(
         desc="trestle = trestle penuh sampai x*; mixed = trestle + keruk; dredge = tambatan di garis pantai + keruk")
@@ -727,6 +730,14 @@ class Case(Rec):
                     err(f"plan {pl.id}: flow '{fid}' tidak dikenal")
                 if sid not in ships:
                     err(f"plan {pl.id}: kapal '{sid}' tidak dikenal")
+            for fid, sids in pl.ship_by_flow_phase.items():
+                if fid not in flows:
+                    err(f"plan {pl.id}: flow '{fid}' tidak dikenal")
+                if len(sids) != len(self.horizon.phases):
+                    err(f"plan {pl.id}: kapal per fase flow '{fid}' harus {len(self.horizon.phases)} (satu per tahap)")
+                for sid in sids:
+                    if sid not in ships:
+                        err(f"plan {pl.id}: kapal '{sid}' tidak dikenal")
             for tid, eid in pl.equipment_by_terminal.items():
                 if tid not in terms:
                     err(f"plan {pl.id}: terminal '{tid}' tidak dikenal")

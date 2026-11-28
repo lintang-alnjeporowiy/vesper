@@ -211,8 +211,13 @@ INPUTS: tuple[VarDef, ...] = (
 
 # ─── Variabel keputusan (SPEC §6.1) ─────────────────────────────────────────────────────────────
 DECISIONS: tuple[VarDef, ...] = (
+    _d("dv.ship_phase", "Kapal per fase (opsional)", "x[f,p,k] ∈ {0,1}", "flow×phase×ship",
+       "kapal boleh berganti per tahap horizon.phases (bebas, tanpa biaya ganti); default satu kapal 20 th",
+       ("vessel.feasible", "in.horizon.phases"), sec="6.1", screens=(6, 10), kind="decision", symbol="x[f,p,k]",
+       note="Tahap 9b: plans[].ship_by_flow_phase; seri per flow disambung per tahun"),
     _d("dv.ship", "Kapal terpilih per flow", "y[f,k] ∈ {0,1}", "flow×ship", "Σ_k y[f,k] = 1, hanya kapal feasible",
-       ("vessel.feasible",), sec="6.1", excel="Model!CG8:CG17", screens=(6, 10), kind="decision", symbol="y[f,k]"),
+       ("vessel.feasible", "dv.ship_phase"), sec="6.1", excel="Model!CG8:CG17", screens=(6, 10), kind="decision",
+       symbol="y[f,k]"),
     _d("dv.equip", "Alat B/M per terminal", "z[τ,e] ∈ {0,1}", "terminal×equip", "Σ_e z[τ,e] = 1, alat dengan jangkauan cukup",
        ("vessel.reach_ok",), sec="6.1", excel="Model!DB8:DB9", screens=(8, 10), kind="decision", symbol="z[τ,e]"),
     _d("dv.waterside", "Mode perairan: trestle / keruk / campuran", "w[m] | θ ∈ [0,1]", "global", "pilih biaya perairan termurah",
@@ -565,6 +570,17 @@ DERIVED: tuple[VarDef, ...] = (
        ("opt.pv_ship", "opt.capital_coef", "opt.om_coef", "invest.berth", "invest.handling", "invest.waterside",
         "invest.storage", "invest.pipeline", "invest.yard_equipment"), sec="6.2", screens=(10,),
        note="Suku terkopel per komponen terminal (K15: MP, CC); antar komponen hanya lewat mode perairan"),
+    _d("opt.milp", "Objektif MILP", "Rp", "global",
+       "min Σ c·x + Σ_item Σ_p ΔC_p · harga · κ (tambatan, alat, trestle/keruk per level, penyimpanan, alat lapangan, "
+       "truk, pipa) — big-M eksak untuk staging per tahap",
+       ("opt.pv_ship", "opt.capital_coef", "opt.om_coef", "opt.depth_level", "terminal.berth_days", "terminal.ship_days",
+        "storage.throughput", "dv.waterside", "dv.equip"), sec="6.4", screens=(10,), symbol="z*",
+       note="HiGHS (highspy); solusi dievaluasi ulang dengan calculate()"),
+    _d("opt.trace", "Jejak konvergensi MILP", "Rp", "time",
+       "(waktu, incumbent, batas bawah dual, gap) dari callback HiGHS", ("opt.milp",), sec="6.4", screens=(10,),
+       kind="metric"),
+    _d("opt.by_mode", "Optimum per mode perairan", "Rp", "mode",
+       "w tetap → Σ_komponen MILP komponen (MP, CC terpisah)", ("opt.milp",), sec="6.4", screens=(10,), kind="metric"),
     _d("opt.enum", "Optimum enumerasi pembanding", "Rp", "global",
        "min_mode Σ_komponen min_(alat, level, kapal) opt.npv komponen — penuh atau branch & bound",
        ("opt.npv", "opt.depth_level"), sec="6.2", screens=(10,), kind="metric",
@@ -680,6 +696,10 @@ IMPL: dict[str, str] = {
     "opt.om_coef": "optimizer.evaluate:om_coef",
     "opt.npv": "optimizer.evaluate:evaluate",
     "opt.enum": "optimizer.enumerate:optimize",
+    # Tahap 9b (§6.4)
+    "opt.milp": "optimizer.milp:solve",
+    "opt.trace": "optimizer.milp:solve",
+    "opt.by_mode": "optimizer.milp:solve_by_mode",
 }
 
 REGISTRY: tuple[VarDef, ...] = tuple(replace(v, desc=DESC.get(v.id, ""), impl=IMPL.get(v.id))

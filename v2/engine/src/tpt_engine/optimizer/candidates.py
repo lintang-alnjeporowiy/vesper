@@ -187,7 +187,7 @@ def build_candidates(case: Case, plan_id: str | None = None, *, ships: dict[str,
                 chain = {**ch, **costs}
                 w2 = list(warn)
                 per = {k: v[f.id] for k, v in vals.items() if f.id in v}
-                pair = {f.id: (ship, chain)}
+                pair: run.Chains = {f.id: ([ship] * case.horizon.years, chain)}
                 for k, v in run.terminal_chain(case, pair).items():
                     if f.id in v:
                         per[k] = v[f.id]
