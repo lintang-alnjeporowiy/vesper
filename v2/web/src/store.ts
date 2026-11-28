@@ -1,6 +1,6 @@
 import { create } from 'zustand'
-import type { CalcResult, Case, OptimizeOptions, OptimizeResult } from './api/case'
-import { ApiError, postOptimize } from './api/client'
+import type { CalcResult, Case, OptimizeOptions, OptimizeResult, Scenario, ScenarioResponse, ScenarioResult, SensParam, SensResponse } from './api/case'
+import { ApiError, postOptimize, postScenarios, postSensitivity } from './api/client'
 import { K15 } from './mock/case'
 import type { TraceCtx, TraceRef } from './lib/registry'
 
@@ -28,6 +28,21 @@ export interface OptimState {
   /** Pilihan manual sebelum "Pakai solusi" (untuk "Kembalikan manual"). */
   previous?: ManualPlan
   applied?: boolean
+}
+
+/** Status permintaan API skenario / sensitivitas (Tahap 10). */
+export interface ReqState<T> {
+  status: 'idle' | 'running' | 'ok' | 'offline' | 'error'
+  response?: T
+  error?: string
+}
+
+/** Kasus kerja sebelum "Muat ke kasus aktif" (untuk kembali ke kasus). */
+interface WorkSnapshot {
+  caseData: Case
+  dirty: PlannerState['dirty']
+  shipByFlow: Record<string, string>
+  shipByFlowPhase: Record<string, string[]>
 }
 
 /** Rencana manual: kapal per flow (store), kapal per fase, alat & mode perairan (plans[0]). */
@@ -111,6 +126,20 @@ interface PlannerState {
   applySolution: () => void
   /** Pulihkan pilihan manual sebelum "Pakai solusi". */
   restoreManual: () => void
+  /** Tahap 10: hasil /scenarios & /sensitivity terakhir. */
+  scen: ReqState<ScenarioResponse>
+  sens: ReqState<SensResponse>
+  runScenarios: () => Promise<void>
+  runSensitivity: (scenarioId: string | null, params: SensParam[] | null) => Promise<void>
+  /** Ubah daftar skenario kasus (input berubah). */
+  setScenarios: (list: Scenario[], label: string) => void
+  /** Skenario yang dimuat ke kasus aktif (null = kasus). */
+  activeScenario: { id: string; name: string } | null
+  scenarioPrev?: WorkSnapshot
+  /** "Muat ke kasus aktif": perubahan parameter & rencana skenario ditulis ke kasus kerja (input berubah). */
+  loadScenario: (r: ScenarioResult) => void
+  /** Kembali ke kasus kerja sebelum skenario dimuat. */
+  restoreCase: () => void
   setScreen: (n: number) => void
   setYear: (y: number) => void
   setFlow: (id: string) => void
@@ -127,6 +156,18 @@ interface PlannerState {
   setDrawerTab: (t: DrawerTab) => void
   setSetting: <K extends keyof Settings>(key: K, value: Settings[K]) => void
   resetSettings: () => void
+}
+
+/** Kasus yang dikirim ke API: plans[0] memuat pilihan manual UI (kapal store & per fase). */
+function withManualPlan(st: PlannerState): Case {
+  const m = currentManual(st)
+  const plans = (st.caseData.plans ?? []).map((p, i) => (i === 0 ? { ...p, ship_by_flow: m.shipByFlow, ship_by_flow_phase: m.shipByFlowPhase } : p))
+  return { ...st.caseData, plans }
+}
+
+function failure(e: unknown): { status: 'offline' | 'error'; error: string } {
+  const offline = !(e instanceof ApiError) || e.status >= 500
+  return { status: offline ? 'offline' : 'error', error: e instanceof Error ? e.message : String(e) }
 }
 
 function currentManual(st: PlannerState): ManualPlan {
@@ -192,6 +233,44 @@ export const usePlanner = create<PlannerState>((set, get) => ({
     const previous = currentManual(get())
     writePlan(get, set, setInput, { shipByFlow: sol.ship_by_flow, shipByFlowPhase: sol.ship_by_flow_phase ?? {}, equipment: sol.equipment_by_terminal, mode: sol.waterside_mode }, 'solusi optimasi')
     set({ optim: { ...get().optim, previous, applied: true } })
+  },
+  scen: { status: 'idle' },
+  sens: { status: 'idle' },
+  activeScenario: null,
+  runScenarios: async () => {
+    if (get().scen.status === 'running') return
+    set({ scen: { ...get().scen, status: 'running', error: undefined } })
+    try {
+      const response = await postScenarios({ case: withManualPlan(get()), scenario_ids: null, include_active: true, time_limit: 60 })
+      set({ scen: { status: 'ok', response } })
+    } catch (e) {
+      set({ scen: { ...get().scen, ...failure(e) } })
+    }
+  },
+  runSensitivity: async (scenarioId, params) => {
+    if (get().sens.status === 'running') return
+    set({ sens: { ...get().sens, status: 'running', error: undefined } })
+    try {
+      const response = await postSensitivity({ case: withManualPlan(get()), scenario_id: scenarioId, params, kpis: ['npv', 'annuity_ton', 'annuity_teu'], time_limit: 60 })
+      set({ sens: { status: 'ok', response } })
+    } catch (e) {
+      set({ sens: { ...get().sens, ...failure(e) } })
+    }
+  },
+  setScenarios: (list, label) => get().setInput(['scenarios'], list, label),
+  loadScenario: (r) => {
+    const st = get()
+    const prev: WorkSnapshot = st.scenarioPrev ?? { caseData: st.caseData, dirty: st.dirty, shipByFlow: st.shipByFlow, shipByFlowPhase: st.shipByFlowPhase }
+    if (st.scenarioPrev) set({ caseData: prev.caseData, dirty: prev.dirty, shipByFlow: prev.shipByFlow, shipByFlowPhase: prev.shipByFlowPhase })
+    for (const ch of r.changes ?? []) get().setInput(ch.path, ch.new, `${r.name}: ${ch.label ?? ch.path.join('.')}`)
+    const p = r.plan
+    if (p) writePlan(get, set, get().setInput, { shipByFlow: p.ship_by_flow, shipByFlowPhase: p.ship_by_flow_phase ?? {}, equipment: p.equipment_by_terminal, mode: p.waterside_mode }, `skenario ${r.name}`)
+    set({ activeScenario: r.id === '__active__' ? null : { id: r.id, name: r.name }, scenarioPrev: prev })
+  },
+  restoreCase: () => {
+    const prev = get().scenarioPrev
+    if (!prev) return
+    set({ caseData: prev.caseData, dirty: prev.dirty, shipByFlow: prev.shipByFlow, shipByFlowPhase: prev.shipByFlowPhase, activeScenario: null, scenarioPrev: undefined })
   },
   restoreManual: () => {
     const { optim, setInput } = get()

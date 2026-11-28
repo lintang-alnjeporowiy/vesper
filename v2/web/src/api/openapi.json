@@ -3,7 +3,7 @@
   "info": {
     "title": "Vesper API",
     "description": "Engine perencanaan transportasi laut (TPT). Hasil /calculate berkunci id variabel registry.",
-    "version": "0.6.0"
+    "version": "0.7.0"
   },
   "paths": {
     "/api/health": {
@@ -202,6 +202,90 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OptimizeResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scenarios": {
+      "post": {
+        "tags": [
+          "scenario"
+        ],
+        "summary": "Post Scenarios",
+        "description": "KPI berdampingan untuk kasus aktif dan skenario kasus (override + rencana, optimasi ulang bila diminta).",
+        "operationId": "post_scenarios_api_scenarios_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScenarioRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sensitivity": {
+      "post": {
+        "tags": [
+          "scenario"
+        ],
+        "summary": "Post Sensitivity",
+        "description": "Tornado: KPI di titik bawah & atas tiap parameter, rencana skenario basis dikunci.",
+        "operationId": "post_sensitivity_api_sensitivity_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SensRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SensResponse"
                 }
               }
             }
@@ -1103,6 +1187,15 @@
             "title": "Plans",
             "default": []
           },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/Scenario"
+            },
+            "type": "array",
+            "title": "Scenarios",
+            "description": "skenario pembanding (Tahap 10): override parameter + rencana",
+            "default": []
+          },
           "assumptions": {
             "items": {
               "$ref": "#/components/schemas/Assumption"
@@ -1277,6 +1370,41 @@
           "status"
         ],
         "title": "CaseSummary"
+      },
+      "ChangeOut": {
+        "properties": {
+          "path": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Path",
+            "description": "jalur konkret di Case (field, indeks list)"
+          },
+          "old": {
+            "title": "Old"
+          },
+          "new": {
+            "title": "New"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "ChangeOut"
       },
       "Commodity": {
         "properties": {
@@ -3068,6 +3196,89 @@
         ],
         "title": "KekTerminal"
       },
+      "Kpi": {
+        "properties": {
+          "npv": {
+            "type": "number",
+            "title": "Npv",
+            "description": "obj.npv, Rp"
+          },
+          "tc_total": {
+            "type": "number",
+            "title": "Tc Total",
+            "description": "Σ TC nominal 20 th, Rp"
+          },
+          "annuity": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Annuity",
+            "description": "agg.annuity per kelompok (ton, TEU), Rp/satuan"
+          },
+          "lcu": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Lcu",
+            "description": "agg.lcu per kelompok (ton, TEU), Rp/satuan"
+          },
+          "invest_total": {
+            "type": "number",
+            "title": "Invest Total",
+            "description": "Σ invest.total nominal, Rp"
+          },
+          "invest_initial": {
+            "type": "number",
+            "title": "Invest Initial",
+            "description": "investasi yang dibangun sebelum tahun operasi 1, Rp"
+          },
+          "capital_total": {
+            "type": "number",
+            "title": "Capital Total",
+            "description": "Σ beban modal agg.capital, Rp"
+          },
+          "idle_total": {
+            "type": "number",
+            "title": "Idle Total",
+            "description": "Σ kapasitas menganggur agg.idle, Rp"
+          },
+          "ships_end": {
+            "type": "number",
+            "title": "Ships End",
+            "description": "Σ kapal (voyage.n_ship) tahun terakhir"
+          },
+          "berths_end": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Berths End",
+            "description": "tambatan per terminal tahun terakhir"
+          },
+          "waterside_mode": {
+            "type": "string",
+            "title": "Waterside Mode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "npv",
+          "tc_total",
+          "annuity",
+          "lcu",
+          "invest_total",
+          "invest_initial",
+          "capital_total",
+          "idle_total",
+          "ships_end",
+          "berths_end",
+          "waterside_mode"
+        ],
+        "title": "Kpi",
+        "description": "`scn.kpi` — indikator pembanding skenario."
+      },
       "Leg": {
         "properties": {
           "refs": {
@@ -3615,6 +3826,87 @@
         ],
         "title": "OptimizeResult"
       },
+      "Override": {
+        "properties": {
+          "refs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Refs",
+            "description": "nama field -> sel Excel asal, mis. {'dwt_t': 'Data Kapal!M4'}",
+            "default": {}
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "jalur di Case, titik antar field; elemen list dipilih [id] / [code] / [key] / [tariff_class] / [indeks] / [*] (semua), mis. params.fuels[HSD].price_rp_per_l, flows[*].volume.growth_rate"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "set",
+              "scale",
+              "add"
+            ],
+            "title": "Mode",
+            "description": "set = ganti nilai; scale = × nilai; add = + nilai",
+            "default": "set"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "nilai baru / faktor / tambahan"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label",
+            "description": "nama ringkas untuk tampilan, mis. 'HSD +20 %'"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "path",
+          "value"
+        ],
+        "title": "Override",
+        "description": "Satu perubahan parameter skenario atas kasus (Tahap 10)."
+      },
       "Packaging": {
         "properties": {
           "refs": {
@@ -4126,6 +4418,537 @@
           "legs"
         ],
         "title": "Route"
+      },
+      "Scenario": {
+        "properties": {
+          "refs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Refs",
+            "description": "nama field -> sel Excel asal, mis. {'dwt_t': 'Data Kapal!M4'}",
+            "default": {}
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base",
+            "description": "id skenario basis: override & rencana basis diwarisi (kosong = kasus)"
+          },
+          "overrides": {
+            "items": {
+              "$ref": "#/components/schemas/Override"
+            },
+            "type": "array",
+            "title": "Overrides",
+            "default": []
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Plan"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "rencana skenario (kapal, alat, mode, staging); kosong = rencana basis / kasus"
+          },
+          "optimize": {
+            "type": "boolean",
+            "title": "Optimize",
+            "description": "optimasi ulang (MILP) atas kasus skenario; rencana hasil menggantikan rencana basis (diabaikan bila plan diisi)",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Scenario",
+        "description": "Skenario = override parameter atas kasus (dan opsional rencana) — Tahap 10, SPEC §9."
+      },
+      "ScenarioRequest": {
+        "properties": {
+          "case": {
+            "$ref": "#/components/schemas/Case",
+            "description": "kasus aktif; plans[0] = rencana manual UI (kolom kasus aktif & rencana skenario tanpa basis)"
+          },
+          "scenario_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Ids",
+            "description": "skenario yang dievaluasi (kosong = semua)"
+          },
+          "include_active": {
+            "type": "boolean",
+            "title": "Include Active",
+            "description": "tambahkan kolom kasus aktif (rencana manual)",
+            "default": true
+          },
+          "time_limit": {
+            "type": "number",
+            "maximum": 600.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Time Limit",
+            "description": "batas waktu optimasi ulang per skenario, s",
+            "default": 60.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "case"
+        ],
+        "title": "ScenarioRequest"
+      },
+      "ScenarioResponse": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioResult"
+            },
+            "type": "array",
+            "title": "Results"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "results",
+          "seconds"
+        ],
+        "title": "ScenarioResponse"
+      },
+      "ScenarioResult": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Plan"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "rencana yang dipakai skenario (terselesaikan)"
+          },
+          "optimized": {
+            "type": "boolean",
+            "title": "Optimized",
+            "description": "rencana hasil optimasi ulang",
+            "default": false
+          },
+          "optimize_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Optimize Status"
+          },
+          "kpi": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Kpi"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeOut"
+            },
+            "type": "array",
+            "title": "Changes",
+            "description": "perubahan parameter relatif ke kasus (untuk 'Muat ke kasus aktif')",
+            "default": []
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "ok"
+        ],
+        "title": "ScenarioResult"
+      },
+      "SensParam": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paths",
+            "description": "jalur override (mode & nilai yang sama untuk semua)"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "scale",
+              "add",
+              "set"
+            ],
+            "title": "Mode"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "high": {
+            "type": "number",
+            "title": "High"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "description": "satuan tampilan nilai (×, pp, %, …)",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "paths",
+          "mode",
+          "low",
+          "high"
+        ],
+        "title": "SensParam"
+      },
+      "SensRequest": {
+        "properties": {
+          "case": {
+            "$ref": "#/components/schemas/Case"
+          },
+          "scenario_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Id",
+            "description": "skenario basis (kosong = kasus aktif, rencana plans[0])"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SensParam"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Params",
+            "description": "kosong = parameter bawaan"
+          },
+          "kpis": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "npv",
+                "annuity_ton",
+                "annuity_teu",
+                "lcu_ton",
+                "lcu_teu"
+              ]
+            },
+            "type": "array",
+            "title": "Kpis",
+            "description": "KPI yang dilaporkan",
+            "default": [
+              "npv",
+              "annuity_ton",
+              "annuity_teu"
+            ]
+          },
+          "time_limit": {
+            "type": "number",
+            "maximum": 600.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Time Limit",
+            "default": 60.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "case"
+        ],
+        "title": "SensRequest"
+      },
+      "SensResponse": {
+        "properties": {
+          "base_kpi": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Base Kpi"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Plan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SensRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "defaults": {
+            "items": {
+              "$ref": "#/components/schemas/SensParam"
+            },
+            "type": "array",
+            "title": "Defaults",
+            "description": "parameter bawaan (untuk UI)"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "base_kpi",
+          "plan",
+          "rows",
+          "defaults",
+          "seconds"
+        ],
+        "title": "SensResponse"
+      },
+      "SensRow": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "high": {
+            "type": "number",
+            "title": "High"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": ""
+          },
+          "kpi_low": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Kpi Low",
+            "default": {}
+          },
+          "kpi_high": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Kpi High",
+            "default": {}
+          },
+          "delta_low_pct": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Delta Low Pct",
+            "description": "(KPI bawah − basis) / basis × 100",
+            "default": {}
+          },
+          "delta_high_pct": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Delta High Pct",
+            "default": {}
+          },
+          "swing": {
+            "type": "number",
+            "title": "Swing",
+            "description": "max |Δ NPV %| (urutan tornado)",
+            "default": 0.0
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "low",
+          "high"
+        ],
+        "title": "SensRow"
       },
       "Ship": {
         "properties": {

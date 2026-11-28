@@ -1,5 +1,5 @@
 // Klien API FastAPI (Tahap 4). Dev: Vite mem-proxy /api → http://127.0.0.1:8000 (vite.config.ts).
-import type { CalcRequest, CalcResult, CaseSummary, CompareRequest, CompareResult, OptimizeRequest, OptimizeResult } from './case'
+import type { CalcRequest, CalcResult, CaseSummary, CompareRequest, CompareResult, OptimizeRequest, OptimizeResult, ScenarioRequest, ScenarioResponse, SensRequest, SensResponse } from './case'
 
 export const API_BASE = '/api'
 
@@ -37,3 +37,11 @@ export const postCompare = (req: CompareRequest, signal?: AbortSignal) =>
 /** Tahap 9b: MILP HiGHS (bawaan) atau B&B; plan terpilih dievaluasi ulang dengan calculate(). */
 export const postOptimize = (req: OptimizeRequest, signal?: AbortSignal) =>
   call<OptimizeResult>('/optimize', { method: 'POST', body: JSON.stringify(req), signal })
+
+/** Tahap 10: KPI kasus aktif + skenario kasus (override, rencana, optimasi ulang bila diminta). */
+export const postScenarios = (req: ScenarioRequest, signal?: AbortSignal) =>
+  call<ScenarioResponse>('/scenarios', { method: 'POST', body: JSON.stringify(req), signal })
+
+/** Tahap 10: tornado, rencana skenario basis dikunci. */
+export const postSensitivity = (req: SensRequest, signal?: AbortSignal) =>
+  call<SensResponse>('/sensitivity', { method: 'POST', body: JSON.stringify(req), signal })

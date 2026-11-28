@@ -117,31 +117,6 @@ export const OPTIM_RESULT = {
   ],
 }
 
-// ── Layar 11: skenario ──────────────────────────────────────────────────────
-export const SCENARIOS = {
-  columns: [
-    { name: 'Hasil Evolver K15', sub: 'baseline' },
-    { name: 'Optimum v2', sub: 'MILP, terkoreksi' },
-    { name: 'HSD +20 %', sub: 'dari optimum v2' },
-  ],
-  rows: [
-    { label: 'NPV biaya total', values: ['Rp 48,2 T', 'Rp 45,2 T', 'Rp 48,9 T'], deltas: [null, { v: '−6,2 %', good: true }, { v: '+8,2 %', good: false }] },
-    { label: 'Anuitas', values: ['551 rb/t', '517 rb/t', '559 rb/t'] },
-    { label: 'Investasi awal', values: ['Rp 2,12 T', 'Rp 2,05 T', 'Rp 2,05 T'] },
-    { label: 'Total kapal tahun 20', values: ['41', '38', '38'] },
-    { label: 'Tambatan MP / CC tahun 20', values: ['3 / 1', '3 / 1', '3 / 1'] },
-    { label: 'Mode perairan', values: ['trestle penuh', 'trestle penuh', 'trestle penuh'] },
-  ],
-}
-export const TORNADO = [
-  { label: 'Harga HSD ±20 %', down: 8.2, up: 8.2 },
-  { label: 'Growth muatan ±1 pp', down: 5.8, up: 7.1 },
-  { label: 'Kurs ±10 %', down: 4.8, up: 4.8 },
-  { label: 'Discount rate 8–12 %', down: 3.1, up: 3.9 },
-  { label: 'Produktivitas alat ±20 %', down: 1.9, up: 2.5 },
-  { label: 'BOR maks 0,6–0,8', down: 0.9, up: 1.4 },
-]
-
 // ── Layar 5: what-if alat ───────────────────────────────────────────────────
 export const EQUIP_WHATIF = [
   { label: 'Port time KEK in.damai', value: '0,9 → 0,6 hr', delta: '−33 %', good: true },

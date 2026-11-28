@@ -93,6 +93,31 @@ function OptimStatus() {
   )
 }
 
+/** Pemilih skenario (Tahap 10): memilih skenario memuat parameter & rencananya ke kasus aktif; "kasus" = kembali. */
+function ScenarioPicker({ fallback }: { fallback: string }) {
+  const { caseData, activeScenario, scen, runScenarios, loadScenario, restoreCase } = usePlanner()
+  const list = caseData.scenarios ?? []
+  const pick = async (id: string) => {
+    if (!id) return restoreCase()
+    let r = usePlanner.getState().scen.response?.results.find((x) => x.id === id)
+    if (!r) {
+      await runScenarios()
+      r = usePlanner.getState().scen.response?.results.find((x) => x.id === id)
+    }
+    if (r?.ok) loadScenario(r)
+  }
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className="text-[13px] text-abu">Skenario</span>
+      <select aria-label="Skenario aktif" value={activeScenario?.id ?? ''} disabled={scen.status === 'running'} onChange={(e) => void pick(e.target.value)} className="h-8 max-w-[220px] rounded-kontrol border border-garis bg-white px-2 text-sm font-medium">
+        <option value="">{`Kasus · ${fallback}`}</option>
+        {list.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+      </select>
+      {scen.status === 'running' && <span className="text-[13px] text-abu">menghitung…</span>}
+    </span>
+  )
+}
+
 export function TopBar() {
   const { caseData, year, setYear, dirty, recalc, toggleTrace, traceOpen, calc, optim, runOptimize, setScreen } = usePlanner()
   const n = Object.keys(dirty).length
@@ -104,10 +129,7 @@ export function TopBar() {
         <span className="text-sm font-medium">{caseData.meta.name.replace('—', '·')}</span>
       </span>
       <span className="h-6 w-px bg-garis" />
-      <span className="flex items-center gap-1.5">
-        <span className="text-[13px] text-abu">Skenario</span>
-        <span className="text-sm font-medium">{plan?.name ?? 'Manual'}</span>
-      </span>
+      <ScenarioPicker fallback={plan?.name ?? 'Manual'} />
       <span className="h-6 w-px bg-garis" />
       <span className="flex items-center gap-2">
         <span className="text-[13px] text-abu">Tahun</span>

@@ -1958,6 +1958,89 @@
       "title": "LoaBand",
       "type": "object"
     },
+    "Override": {
+      "additionalProperties": false,
+      "description": "Satu perubahan parameter skenario atas kasus (Tahap 10).",
+      "properties": {
+        "refs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "nama field -> sel Excel asal, mis. {'dwt_t': 'Data Kapal!M4'}",
+          "title": "Refs",
+          "type": "object"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "path": {
+          "description": "jalur di Case, titik antar field; elemen list dipilih [id] / [code] / [key] / [tariff_class] / [indeks] / [*] (semua), mis. params.fuels[HSD].price_rp_per_l, flows[*].volume.growth_rate",
+          "title": "Path",
+          "type": "string"
+        },
+        "mode": {
+          "default": "set",
+          "description": "set = ganti nilai; scale = × nilai; add = + nilai",
+          "enum": [
+            "set",
+            "scale",
+            "add"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "nilai baru / faktor / tambahan",
+          "title": "Value"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "nama ringkas untuk tampilan, mis. 'HSD +20 %'",
+          "title": "Label"
+        }
+      },
+      "required": [
+        "path",
+        "value"
+      ],
+      "title": "Override",
+      "type": "object"
+    },
     "Packaging": {
       "additionalProperties": false,
       "properties": {
@@ -2435,6 +2518,86 @@
         "legs"
       ],
       "title": "Route",
+      "type": "object"
+    },
+    "Scenario": {
+      "additionalProperties": false,
+      "description": "Skenario = override parameter atas kasus (dan opsional rencana) — Tahap 10, SPEC §9.",
+      "properties": {
+        "refs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "nama field -> sel Excel asal, mis. {'dwt_t': 'Data Kapal!M4'}",
+          "title": "Refs",
+          "type": "object"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "base": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "id skenario basis: override & rencana basis diwarisi (kosong = kasus)",
+          "title": "Base"
+        },
+        "overrides": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Override"
+          },
+          "title": "Overrides",
+          "type": "array"
+        },
+        "plan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Plan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "rencana skenario (kapal, alat, mode, staging); kosong = rencana basis / kasus"
+        },
+        "optimize": {
+          "default": false,
+          "description": "optimasi ulang (MILP) atas kasus skenario; rencana hasil menggantikan rencana basis (diabaikan bila plan diisi)",
+          "title": "Optimize",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "Scenario",
       "type": "object"
     },
     "Ship": {
@@ -3904,6 +4067,15 @@
         "$ref": "#/$defs/Plan"
       },
       "title": "Plans",
+      "type": "array"
+    },
+    "scenarios": {
+      "default": [],
+      "description": "skenario pembanding (Tahap 10): override parameter + rencana",
+      "items": {
+        "$ref": "#/$defs/Scenario"
+      },
+      "title": "Scenarios",
       "type": "array"
     },
     "assumptions": {

@@ -205,6 +205,8 @@ INPUTS: tuple[VarDef, ...] = (
         excel="Investasi!H26 · H27 · H39 · H70", sec="5.8", screens=(8, 9)),
     _in("in.storage.price_keys", "Kunci harga per fasilitas penyimpanan", "kunci", "storage.container_yard.unit_price_key",
         sec="4.9", screens=(9,), note="CY, GC, silo, tangki, pipa (storage.*.unit_price_key, liquid.pipe_price_key)"),
+    _in("in.scenario", "Skenario (override parameter & rencana)", "–", "scenarios", sec="4.10", screens=(11,),
+        note="Tahap 10: Case.scenarios — basis, override path/mode/nilai, rencana, optimasi ulang"),
     _in("in.price.yard_equipment", "Harga alat lapangan & truk", "Rp/unit", "unit_prices", excel="Investasi!H64 · H65 · H67 · H69",
         sec="5.8", screens=(9,)),
 )
@@ -590,6 +592,16 @@ DERIVED: tuple[VarDef, ...] = (
        "maks, alat per tambatan terpotong batas, batas kedalaman tiap mode",
        ("opt.milp", "vessel.feasible", "terminal.berth_days", "waterside.depth_req", "vessel.neq"), sec="6.5", screens=(10,),
        kind="metric"),
+    _d("scn.kpi", "KPI skenario", "Rp | Rp/satuan | unit", "scenario",
+       "calculate(kasus + override skenario, rencana skenario): NPV, TC, anuitas & levelized, investasi awal & total, "
+       "beban modal, menganggur, kapal & tambatan tahun T, mode perairan",
+       ("in.scenario", "agg.tc", "agg.uc", "invest.berth", "invest.storage", "voyage.n_ship",
+        "terminal.n_berth", "opt.milp"), sec="9.4", screens=(11,), kind="metric"),
+    _d("sens.tornado", "Sensitivitas (tornado)", "%", "parameter",
+       "Δ KPI (%) di titik bawah & atas tiap parameter, rencana skenario basis dikunci; urut menurut rentang dampak NPV",
+       ("in.scenario", "agg.tc", "agg.uc", "in.param.fuel_price", "in.param.usd_rate", "in.flow.growth",
+        "in.param.discount_rate", "in.equip.productivity", "in.param.bor_max", "in.price.storage", "in.tariff.labuh"),
+       sec="9.4", screens=(11,), kind="metric"),
     _d("opt.enum", "Optimum enumerasi pembanding", "Rp", "global",
        "min_mode Σ_komponen min_(alat, level, kapal) opt.npv komponen — penuh atau branch & bound",
        ("opt.npv", "opt.depth_level"), sec="6.2", screens=(10,), kind="metric",
@@ -712,6 +724,9 @@ IMPL: dict[str, str] = {
     # Tahap 9c (§6.5)
     "opt.explain": "optimizer.explain:explain",
     "opt.active_constraints": "optimizer.explain:explain",
+    # Tahap 10 (§9.4)
+    "scn.kpi": "scenario.compare:evaluate_scenarios",
+    "sens.tornado": "scenario.sensitivity:sensitivity",
 }
 
 REGISTRY: tuple[VarDef, ...] = tuple(replace(v, desc=DESC.get(v.id, ""), impl=IMPL.get(v.id))
@@ -741,7 +756,7 @@ GRAPH_LANES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Biaya pelayaran", ("shipcost",)),
     ("Terminal & penyimpanan", ("terminal", "storage")),
     ("Perairan", ("waterside",)),
-    ("Investasi & objektif", ("invest", "agg", "obj", "opt")),
+    ("Investasi & objektif", ("invest", "agg", "obj", "opt", "scn", "sens")),
 )
 
 # Kelompok input (prefiks entitas) → label, untuk tampilan ringkas di graf.
@@ -763,6 +778,7 @@ INPUT_GROUPS: dict[str, str] = {
     "tariff": "Tarif pelabuhan",
     "storage": "Penyimpanan",
     "price": "Harga satuan",
+    "scenario": "Skenario",
 }
 
 # Ringkasan temuan audit Excel K15 → perilaku v2 (SPEC §11), untuk catatan "≠ Excel" di laci jejak.

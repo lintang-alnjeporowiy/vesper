@@ -16,12 +16,14 @@ from pydantic import BaseModel, Field, ValidationError
 from tpt_engine.calc.run import MODULES, CalcResult, CompareResult, Module, calculate, compare
 from tpt_engine.domain import Case, load_case
 from tpt_engine.optimizer.service import OptimizeOptions, OptimizeRequest, OptimizeResult, optimize_case
+from tpt_engine.scenario.compare import ScenarioRequest, ScenarioResponse, evaluate_scenarios
+from tpt_engine.scenario.sensitivity import SensRequest, SensResponse, sensitivity
 
 CASES_DIR = Path(os.environ.get("TPT_CASES_DIR") or Path(__file__).resolve().parents[3] / "cases")
 
 app = FastAPI(
     title="Vesper API",
-    version="0.6.0",
+    version="0.7.0",
     description="Engine perencanaan transportasi laut (TPT). Hasil /calculate berkunci id variabel registry.",
     separate_input_output_schemas=False,
 )
@@ -113,5 +115,24 @@ def post_optimize(req: OptimizeRequest) -> OptimizeResult:
     Plan terpilih dievaluasi ulang dengan calculate(); respons membawa jejak konvergensi dan data penjelasan."""
     try:
         return optimize_case(req.case, req.options or OptimizeOptions())
+    except (ValueError, KeyError) as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@app.post("/api/scenarios", response_model=ScenarioResponse, tags=["scenario"])
+def post_scenarios(req: ScenarioRequest) -> ScenarioResponse:
+    """KPI berdampingan untuk kasus aktif dan skenario kasus (override + rencana, optimasi ulang bila diminta)."""
+    try:
+        return evaluate_scenarios(req.case, req.scenario_ids, include_active=req.include_active,
+                                  time_limit=req.time_limit)
+    except (ValueError, KeyError) as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@app.post("/api/sensitivity", response_model=SensResponse, tags=["scenario"])
+def post_sensitivity(req: SensRequest) -> SensResponse:
+    """Tornado: KPI di titik bawah & atas tiap parameter, rencana skenario basis dikunci."""
+    try:
+        return sensitivity(req.case, req.scenario_id, req.params, list(req.kpis), time_limit=req.time_limit)
     except (ValueError, KeyError) as e:
         raise HTTPException(422, str(e)) from e

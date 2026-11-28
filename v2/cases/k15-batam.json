@@ -5620,12 +5620,50 @@
         "out.baru": "ship.integra",
         "out.adi": "ship.thea"
       },
+      "ship_by_flow_phase": {},
       "equipment_by_terminal": {
         "MP": "eq.liebherr_lhm_280",
         "CC": "eq.emco_wheaton_b0300_10"
       },
       "waterside_mode": "trestle",
       "staging": "phase"
+    }
+  ],
+  "scenarios": [
+    {
+      "refs": {},
+      "note": "Rencana workbook K15 (plan k15-excel) dihitung ulang dengan engine v2 terkoreksi.",
+      "id": "evolver",
+      "name": "Hasil Evolver K15",
+      "overrides": [],
+      "optimize": false
+    },
+    {
+      "refs": {},
+      "note": "Optimasi ulang MILP HiGHS atas kasus (kapal, alat, mode perairan; SPEC §6.4).",
+      "id": "optimum",
+      "name": "Optimum v2",
+      "overrides": [],
+      "optimize": true
+    },
+    {
+      "refs": {},
+      "note": "Rencana Optimum v2 dikunci; harga HSD naik 20 %.",
+      "id": "hsd20",
+      "name": "HSD +20 %",
+      "base": "optimum",
+      "overrides": [
+        {
+          "refs": {
+            "value": "contoh skenario Tahap 10 (keputusan 2026-11-28), bukan dari Excel"
+          },
+          "path": "params.fuels[HSD].price_rp_per_l",
+          "mode": "scale",
+          "value": 1.2,
+          "label": "HSD +20 %"
+        }
+      ],
+      "optimize": false
     }
   ],
   "assumptions": [

@@ -126,23 +126,33 @@ export function DotPlot(props: { points: { x: number; y: number; color: string; 
   )
 }
 
-export function Tornado(props: { rows: { label: string; down: number; up: number }[]; halfWidth?: number }) {
+/**
+ * Tornado bertanda (Tahap 10): Δ KPI (%) di titik bawah & atas tiap parameter. Batang digambar dari sumbu nol ke Δ
+ * (kiri = turun, hijau; kanan = naik, merah); label = nilai parameter di ujung itu.
+ */
+export function TornadoSigned(props: { rows: { label: string; low: number | null; high: number | null; lowLabel: string; highLabel: string; error?: string | null }[]; halfWidth?: number }) {
   const hw = props.halfWidth ?? 240
-  const max = Math.max(...props.rows.map((r) => Math.max(r.down, r.up)))
+  const max = Math.max(1e-9, ...props.rows.flatMap((r) => [Math.abs(r.low ?? 0), Math.abs(r.high ?? 0)]))
+  const fmt = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toLocaleString('id-ID', { maximumFractionDigits: 2 })} %`
+  const bar = (v: number | null, tag: string) => {
+    if (v === null) return null
+    const w = (Math.abs(v) / max) * hw
+    return (
+      <span key={tag} title={`${tag}: ${fmt(v)}`} className={`absolute top-1 h-4 ${v < 0 ? 'bg-hijau' : 'bg-merah'}`} style={v < 0 ? { right: hw, width: w } : { left: hw + 1, width: w }} />
+    )
+  }
   return (
     <div className="flex w-full flex-col gap-2">
       {props.rows.map((r) => (
         <div key={r.label} className="flex items-center">
           <span className="w-[220px] shrink-0 text-[13px]">{r.label}</span>
-          <span className="flex justify-end" style={{ width: hw }}>
-            <span className="h-4 bg-hijau" style={{ width: (r.down / max) * hw }} />
-          </span>
-          <span className="h-6 w-px bg-hitam" />
-          <span className="flex" style={{ width: hw }}>
-            <span className="h-4 bg-merah" style={{ width: (r.up / max) * hw }} />
+          <span className="relative h-6 shrink-0" style={{ width: hw * 2 + 1 }}>
+            <span className="absolute top-0 h-6 w-px bg-hitam" style={{ left: hw }} />
+            {bar(r.low, r.lowLabel)}
+            {bar(r.high, r.highLabel)}
           </span>
           <span className="pl-3 font-mono text-[13px] text-abu">
-            {r.down === r.up ? `±${r.down.toLocaleString('id-ID')} %` : `−${r.down.toLocaleString('id-ID')} / +${r.up.toLocaleString('id-ID')} %`}
+            {r.error ? <span className="text-merah">{r.error}</span> : `${r.lowLabel}: ${r.low === null ? '–' : fmt(r.low)} · ${r.highLabel}: ${r.high === null ? '–' : fmt(r.high)}`}
           </span>
         </div>
       ))}

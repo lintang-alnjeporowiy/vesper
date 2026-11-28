@@ -535,6 +535,28 @@ class Plan(Rec):
                       "N tahun ke depan (lookahead), dibangun tahun itu − masa konstruksi")
 
 
+class Override(Rec):
+    """Satu perubahan parameter skenario atas kasus (Tahap 10)."""
+
+    path: str = F(desc="jalur di Case, titik antar field; elemen list dipilih [id] / [code] / [key] / [tariff_class] / "
+                       "[indeks] / [*] (semua), mis. params.fuels[HSD].price_rp_per_l, flows[*].volume.growth_rate")
+    mode: Literal["set", "scale", "add"] = F("set", desc="set = ganti nilai; scale = × nilai; add = + nilai")
+    value: float | int | str | bool | None = F(desc="nilai baru / faktor / tambahan")
+    label: str | None = F(None, desc="nama ringkas untuk tampilan, mis. 'HSD +20 %'")
+
+
+class Scenario(Rec):
+    """Skenario = override parameter atas kasus (dan opsional rencana) — Tahap 10, SPEC §9."""
+
+    id: str
+    name: str
+    base: str | None = F(None, desc="id skenario basis: override & rencana basis diwarisi (kosong = kasus)")
+    overrides: list[Override] = []
+    plan: Plan | None = F(None, desc="rencana skenario (kapal, alat, mode, staging); kosong = rencana basis / kasus")
+    optimize: bool = F(False, desc="optimasi ulang (MILP) atas kasus skenario; rencana hasil menggantikan rencana "
+                                   "basis (diabaikan bila plan diisi)")
+
+
 class Assumption(Rec):
     id: str
     topic: str
@@ -568,6 +590,7 @@ class Case(Rec):
     storage: StorageParams
     unit_prices: list[UnitPrice]
     plans: list[Plan] = []
+    scenarios: list[Scenario] = F([], desc="skenario pembanding (Tahap 10): override parameter + rencana")
     assumptions: list[Assumption] = []
 
     # ---- lookup helpers ----
@@ -603,6 +626,7 @@ class Case(Rec):
         equips = unique("equipment", self.equipment)
         terms = unique("kek_site.terminals", self.kek_site.terminals)
         unique("plans", self.plans)
+        scen = unique("scenarios", self.scenarios)
         unique("assumptions", self.assumptions)
         unique("unit_prices", self.unit_prices, "key")
         classes = {c.tariff_class for c in self.tariffs.classes}
@@ -743,6 +767,27 @@ class Case(Rec):
                     err(f"plan {pl.id}: terminal '{tid}' tidak dikenal")
                 if eid not in equips:
                     err(f"plan {pl.id}: alat '{eid}' tidak dikenal")
+
+        # scenarios
+        by_scn = {sc.id: sc for sc in self.scenarios}
+        for sc in self.scenarios:
+            if sc.base is not None and sc.base not in scen:
+                err(f"skenario {sc.id}: basis '{sc.base}' tidak dikenal")
+            seen_chain = {sc.id}
+            b = sc.base
+            while b is not None and b in by_scn:
+                if b in seen_chain:
+                    err(f"skenario {sc.id}: rantai basis melingkar")
+                    break
+                seen_chain.add(b)
+                b = by_scn[b].base
+            if sc.plan is not None:
+                for fid, sid in sc.plan.ship_by_flow.items():
+                    if fid not in flows or sid not in ships:
+                        err(f"skenario {sc.id}: rencana memakai flow/kapal tidak dikenal ({fid} → {sid})")
+                for tid, eid in sc.plan.equipment_by_terminal.items():
+                    if tid not in terms or eid not in equips:
+                        err(f"skenario {sc.id}: rencana memakai terminal/alat tidak dikenal ({tid} → {eid})")
 
         if errors:
             raise ValueError("Case tidak valid:\n- " + "\n- ".join(errors))

@@ -113,6 +113,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Scenarios
+         * @description KPI berdampingan untuk kasus aktif dan skenario kasus (override + rencana, optimasi ulang bila diminta).
+         */
+        post: operations["post_scenarios_api_scenarios_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sensitivity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Sensitivity
+         * @description Tornado: KPI di titik bawah & atas tiap parameter, rencana skenario basis dikunci.
+         */
+        post: operations["post_sensitivity_api_sensitivity_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -563,6 +603,12 @@ export interface components {
              */
             plans: components["schemas"]["Plan"][];
             /**
+             * Scenarios
+             * @description skenario pembanding (Tahap 10): override parameter + rencana
+             * @default []
+             */
+            scenarios: components["schemas"]["Scenario"][];
+            /**
              * Assumptions
              * @default []
              */
@@ -624,6 +670,23 @@ export interface components {
             status: "siap" | "tidak_valid";
             /** Error */
             error?: string | null;
+        };
+        /** ChangeOut */
+        ChangeOut: {
+            /**
+             * Path
+             * @description jalur konkret di Case (field, indeks list)
+             */
+            path: (string | number)[];
+            /** Old */
+            old?: unknown;
+            /** New */
+            new?: unknown;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
         };
         /** Commodity */
         Commodity: {
@@ -1446,6 +1509,70 @@ export interface components {
              */
             berth_price_key?: string | null;
         };
+        /**
+         * Kpi
+         * @description `scn.kpi` — indikator pembanding skenario.
+         */
+        Kpi: {
+            /**
+             * Npv
+             * @description obj.npv, Rp
+             */
+            npv: number;
+            /**
+             * Tc Total
+             * @description Σ TC nominal 20 th, Rp
+             */
+            tc_total: number;
+            /**
+             * Annuity
+             * @description agg.annuity per kelompok (ton, TEU), Rp/satuan
+             */
+            annuity: {
+                [key: string]: number;
+            };
+            /**
+             * Lcu
+             * @description agg.lcu per kelompok (ton, TEU), Rp/satuan
+             */
+            lcu: {
+                [key: string]: number;
+            };
+            /**
+             * Invest Total
+             * @description Σ invest.total nominal, Rp
+             */
+            invest_total: number;
+            /**
+             * Invest Initial
+             * @description investasi yang dibangun sebelum tahun operasi 1, Rp
+             */
+            invest_initial: number;
+            /**
+             * Capital Total
+             * @description Σ beban modal agg.capital, Rp
+             */
+            capital_total: number;
+            /**
+             * Idle Total
+             * @description Σ kapasitas menganggur agg.idle, Rp
+             */
+            idle_total: number;
+            /**
+             * Ships End
+             * @description Σ kapal (voyage.n_ship) tahun terakhir
+             */
+            ships_end: number;
+            /**
+             * Berths End
+             * @description tambatan per terminal tahun terakhir
+             */
+            berths_end: {
+                [key: string]: number;
+            };
+            /** Waterside Mode */
+            waterside_mode: string;
+        };
         /** Leg */
         Leg: {
             /**
@@ -1708,6 +1835,44 @@ export interface components {
              */
             notes: string[];
         };
+        /**
+         * Override
+         * @description Satu perubahan parameter skenario atas kasus (Tahap 10).
+         */
+        Override: {
+            /**
+             * Refs
+             * @description nama field -> sel Excel asal, mis. {'dwt_t': 'Data Kapal!M4'}
+             * @default {}
+             */
+            refs: {
+                [key: string]: string;
+            };
+            /** Note */
+            note?: string | null;
+            /**
+             * Path
+             * @description jalur di Case, titik antar field; elemen list dipilih [id] / [code] / [key] / [tariff_class] / [indeks] / [*] (semua), mis. params.fuels[HSD].price_rp_per_l, flows[*].volume.growth_rate
+             */
+            path: string;
+            /**
+             * Mode
+             * @description set = ganti nilai; scale = × nilai; add = + nilai
+             * @default set
+             * @enum {string}
+             */
+            mode: "set" | "scale" | "add";
+            /**
+             * Value
+             * @description nilai baru / faktor / tambahan
+             */
+            value: number | string | boolean | null;
+            /**
+             * Label
+             * @description nama ringkas untuk tampilan, mis. 'HSD +20 %'
+             */
+            label?: string | null;
+        };
         /** Packaging */
         Packaging: {
             /**
@@ -1939,6 +2104,239 @@ export interface components {
             pattern: "round_trip" | "triangle";
             /** Legs */
             legs: components["schemas"]["Leg"][];
+        };
+        /**
+         * Scenario
+         * @description Skenario = override parameter atas kasus (dan opsional rencana) — Tahap 10, SPEC §9.
+         */
+        Scenario: {
+            /**
+             * Refs
+             * @description nama field -> sel Excel asal, mis. {'dwt_t': 'Data Kapal!M4'}
+             * @default {}
+             */
+            refs: {
+                [key: string]: string;
+            };
+            /** Note */
+            note?: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Base
+             * @description id skenario basis: override & rencana basis diwarisi (kosong = kasus)
+             */
+            base?: string | null;
+            /**
+             * Overrides
+             * @default []
+             */
+            overrides: components["schemas"]["Override"][];
+            /** @description rencana skenario (kapal, alat, mode, staging); kosong = rencana basis / kasus */
+            plan?: components["schemas"]["Plan"] | null;
+            /**
+             * Optimize
+             * @description optimasi ulang (MILP) atas kasus skenario; rencana hasil menggantikan rencana basis (diabaikan bila plan diisi)
+             * @default false
+             */
+            optimize: boolean;
+        };
+        /** ScenarioRequest */
+        ScenarioRequest: {
+            /** @description kasus aktif; plans[0] = rencana manual UI (kolom kasus aktif & rencana skenario tanpa basis) */
+            case: components["schemas"]["Case"];
+            /**
+             * Scenario Ids
+             * @description skenario yang dievaluasi (kosong = semua)
+             */
+            scenario_ids?: string[] | null;
+            /**
+             * Include Active
+             * @description tambahkan kolom kasus aktif (rencana manual)
+             * @default true
+             */
+            include_active: boolean;
+            /**
+             * Time Limit
+             * @description batas waktu optimasi ulang per skenario, s
+             * @default 60
+             */
+            time_limit: number;
+        };
+        /** ScenarioResponse */
+        ScenarioResponse: {
+            /** Results */
+            results: components["schemas"]["ScenarioResult"][];
+            /** Seconds */
+            seconds: number;
+        };
+        /** ScenarioResult */
+        ScenarioResult: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Base */
+            base?: string | null;
+            /** Ok */
+            ok: boolean;
+            /** Error */
+            error?: string | null;
+            /** @description rencana yang dipakai skenario (terselesaikan) */
+            plan?: components["schemas"]["Plan"] | null;
+            /**
+             * Optimized
+             * @description rencana hasil optimasi ulang
+             * @default false
+             */
+            optimized: boolean;
+            /** Optimize Status */
+            optimize_status?: string | null;
+            kpi?: components["schemas"]["Kpi"] | null;
+            /**
+             * Changes
+             * @description perubahan parameter relatif ke kasus (untuk 'Muat ke kasus aktif')
+             * @default []
+             */
+            changes: components["schemas"]["ChangeOut"][];
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+            /**
+             * Seconds
+             * @default 0
+             */
+            seconds: number;
+        };
+        /** SensParam */
+        SensParam: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Paths
+             * @description jalur override (mode & nilai yang sama untuk semua)
+             */
+            paths: string[];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "scale" | "add" | "set";
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
+            /**
+             * Unit
+             * @description satuan tampilan nilai (×, pp, %, …)
+             * @default
+             */
+            unit: string;
+        };
+        /** SensRequest */
+        SensRequest: {
+            case: components["schemas"]["Case"];
+            /**
+             * Scenario Id
+             * @description skenario basis (kosong = kasus aktif, rencana plans[0])
+             */
+            scenario_id?: string | null;
+            /**
+             * Params
+             * @description kosong = parameter bawaan
+             */
+            params?: components["schemas"]["SensParam"][] | null;
+            /**
+             * Kpis
+             * @description KPI yang dilaporkan
+             * @default [
+             *       "npv",
+             *       "annuity_ton",
+             *       "annuity_teu"
+             *     ]
+             */
+            kpis: ("npv" | "annuity_ton" | "annuity_teu" | "lcu_ton" | "lcu_teu")[];
+            /**
+             * Time Limit
+             * @default 60
+             */
+            time_limit: number;
+        };
+        /** SensResponse */
+        SensResponse: {
+            /** Base Kpi */
+            base_kpi: {
+                [key: string]: number | null;
+            };
+            plan: components["schemas"]["Plan"] | null;
+            /** Rows */
+            rows: components["schemas"]["SensRow"][];
+            /**
+             * Defaults
+             * @description parameter bawaan (untuk UI)
+             */
+            defaults: components["schemas"]["SensParam"][];
+            /** Seconds */
+            seconds: number;
+        };
+        /** SensRow */
+        SensRow: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /**
+             * Kpi Low
+             * @default {}
+             */
+            kpi_low: {
+                [key: string]: number | null;
+            };
+            /**
+             * Kpi High
+             * @default {}
+             */
+            kpi_high: {
+                [key: string]: number | null;
+            };
+            /**
+             * Delta Low Pct
+             * @description (KPI bawah − basis) / basis × 100
+             * @default {}
+             */
+            delta_low_pct: {
+                [key: string]: number | null;
+            };
+            /**
+             * Delta High Pct
+             * @default {}
+             */
+            delta_high_pct: {
+                [key: string]: number | null;
+            };
+            /**
+             * Swing
+             * @description max |Δ NPV %| (urutan tornado)
+             * @default 0
+             */
+            swing: number;
+            /** Error */
+            error?: string | null;
         };
         /** Ship */
         Ship: {
@@ -2861,6 +3259,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OptimizeResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_scenarios_api_scenarios_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScenarioRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_sensitivity_api_sensitivity_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SensRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SensResponse"];
                 };
             };
             /** @description Validation Error */

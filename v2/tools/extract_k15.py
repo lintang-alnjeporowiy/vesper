@@ -792,6 +792,18 @@ def build_case(b: Book, xlsx: Path) -> dict:
               "staging": "Investasi!L9:W90 (pengadaan per fase di kolom th 0/5/10; A26)"},
     )]
 
+    # Tahap 10 (keputusan 2026-11-28): skenario bawaan pembanding layar 11
+    scenarios = [
+        dict(id="evolver", name="Hasil Evolver K15",
+             note="Rencana workbook K15 (plan k15-excel) dihitung ulang dengan engine v2 terkoreksi."),
+        dict(id="optimum", name="Optimum v2", optimize=True,
+             note="Optimasi ulang MILP HiGHS atas kasus (kapal, alat, mode perairan; SPEC §6.4)."),
+        dict(id="hsd20", name="HSD +20 %", base="optimum",
+             overrides=[dict(path="params.fuels[HSD].price_rp_per_l", mode="scale", value=1.2, label="HSD +20 %",
+                             refs={"value": "contoh skenario Tahap 10 (keputusan 2026-11-28), bukan dari Excel"})],
+             note="Rencana Optimum v2 dikunci; harga HSD naik 20 %."),
+    ]
+
     assumptions = [
         dict(id="bathymetry", topic="Batimetri tapak KEK", status="dikonfirmasi",
              text="K15 tidak punya profil batimetri; dipakai profil DUMMY 17 titik (kek_site.bathymetry_source = "
@@ -841,7 +853,7 @@ def build_case(b: Book, xlsx: Path) -> dict:
         ship_types=ship_types, compatibility=compatibility, commodities=commodities, tenants=tenants,
         flows=flows, ports=ports, routes=routes, kek_site=kek_site, ships=ships, equipment=equipment,
         equipment_rules=equipment_rules, tariffs=tariffs, storage=storage, unit_prices=unit_prices,
-        plans=plans, assumptions=assumptions,
+        plans=plans, scenarios=scenarios, assumptions=assumptions,
     )
     return case
 
