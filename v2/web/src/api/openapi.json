@@ -222,6 +222,93 @@
   },
   "components": {
     "schemas": {
+      "AltOut": {
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "title": "Rank",
+            "description": "1 = solusi"
+          },
+          "ships": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ships",
+            "description": "kapal flow (satu, atau per tahap bila berganti)"
+          },
+          "npv": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Npv",
+            "description": "NPV evaluator dengan kapal ini (flow lain komponen dioptimasi ulang), Rp"
+          },
+          "delta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta",
+            "description": "NPV − NPV solusi, Rp"
+          },
+          "delta_ship": {
+            "type": "number",
+            "title": "Delta Ship",
+            "description": "Δ PV pelayaran flow ini, Rp",
+            "default": 0.0
+          },
+          "delta_others": {
+            "type": "number",
+            "title": "Delta Others",
+            "description": "Δ PV pelayaran flow lain yang menyesuaikan, Rp",
+            "default": 0.0
+          },
+          "delta_by_category": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Delta By Category",
+            "description": "Δ PV investasi bersama per kategori, Rp",
+            "default": {}
+          },
+          "adjusted": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Adjusted",
+            "description": "flow lain yang kapalnya ikut berubah → kapal baru",
+            "default": {}
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "rank",
+          "ships",
+          "npv",
+          "delta"
+        ],
+        "title": "AltOut"
+      },
       "Assumption": {
         "properties": {
           "refs": {
@@ -1947,6 +2034,30 @@
             "type": "object",
             "title": "Pv By Category",
             "description": "kategori investasi → PV beban modal + O&M, Rp"
+          },
+          "flows": {
+            "items": {
+              "$ref": "#/components/schemas/FlowExplain"
+            },
+            "type": "array",
+            "title": "Flows",
+            "description": "opt.explain: per flow 3 kandidat terbaik + Δ NPV + alasan, kapal lebih murah tetapi gugur",
+            "default": []
+          },
+          "terminals": {
+            "items": {
+              "$ref": "#/components/schemas/TerminalExplain"
+            },
+            "type": "array",
+            "title": "Terminals",
+            "description": "opt.active_constraints: batasan aktif per terminal",
+            "default": []
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds",
+            "description": "waktu penjelasan, s",
+            "default": 0.0
           }
         },
         "type": "object",
@@ -2123,6 +2234,56 @@
           "ok"
         ],
         "title": "FeasCell"
+      },
+      "FlowExplain": {
+        "properties": {
+          "flow_id": {
+            "type": "string",
+            "title": "Flow Id"
+          },
+          "terminal_id": {
+            "type": "string",
+            "title": "Terminal Id"
+          },
+          "ships": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ships",
+            "description": "pilihan solusi (per tahap bila berganti)"
+          },
+          "pv_ship": {
+            "type": "number",
+            "title": "Pv Ship"
+          },
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/AltOut"
+            },
+            "type": "array",
+            "title": "Alternatives",
+            "description": "peringkat 1–3"
+          },
+          "cheaper_infeasible": {
+            "items": {
+              "$ref": "#/components/schemas/InfeasibleOut"
+            },
+            "type": "array",
+            "title": "Cheaper Infeasible",
+            "description": "kapal lebih murah pelayarannya tetapi gugur",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "flow_id",
+          "terminal_id",
+          "ships",
+          "pv_ship",
+          "alternatives"
+        ],
+        "title": "FlowExplain"
       },
       "Fuel": {
         "properties": {
@@ -2681,6 +2842,33 @@
         ],
         "title": "Horizon"
       },
+      "InfeasibleOut": {
+        "properties": {
+          "ship_id": {
+            "type": "string",
+            "title": "Ship Id"
+          },
+          "pv_ship": {
+            "type": "number",
+            "title": "Pv Ship",
+            "description": "PV pelayaran seandainya dipakai, Rp"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ship_id",
+          "pv_ship",
+          "reasons"
+        ],
+        "title": "InfeasibleOut"
+      },
       "KekSite": {
         "properties": {
           "refs": {
@@ -3221,6 +3409,12 @@
             "type": "boolean",
             "title": "Tie Break",
             "description": "seri → kembali ke pilihan plan acuan (ε = 1 Rp)",
+            "default": true
+          },
+          "explain": {
+            "type": "boolean",
+            "title": "Explain",
+            "description": "hitung 3 kandidat terbaik per flow (optimasi ulang terkunci) & batasan aktif (K15 ±6 s)",
             "default": true
           }
         },
@@ -4613,6 +4807,115 @@
           "name"
         ],
         "title": "Tenant"
+      },
+      "TerminalExplain": {
+        "properties": {
+          "terminal_id": {
+            "type": "string",
+            "title": "Terminal Id"
+          },
+          "equipment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equipment Id"
+          },
+          "governing_ship": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Governing Ship",
+            "description": "kapal terdalam terpilih (kapal penentu kedalaman)"
+          },
+          "draft": {
+            "type": "number",
+            "title": "Draft"
+          },
+          "depth": {
+            "type": "number",
+            "title": "Depth",
+            "description": "kedalaman desain, m"
+          },
+          "level": {
+            "type": "integer",
+            "title": "Level",
+            "description": "indeks level kedalaman (1 = terdangkal)"
+          },
+          "n_levels": {
+            "type": "integer",
+            "title": "N Levels"
+          },
+          "bor_peak": {
+            "type": "number",
+            "title": "Bor Peak"
+          },
+          "bor_year": {
+            "type": "integer",
+            "title": "Bor Year"
+          },
+          "bor_limit": {
+            "type": "number",
+            "title": "Bor Limit"
+          },
+          "bor_near_limit": {
+            "type": "boolean",
+            "title": "Bor Near Limit"
+          },
+          "n_berth": {
+            "type": "number",
+            "title": "N Berth",
+            "description": "tambatan akhir horizon"
+          },
+          "neq_capped": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Neq Capped",
+            "description": "alat per tambatan terpotong batas terminal",
+            "default": []
+          },
+          "mode_limits": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Mode Limits",
+            "description": "mode → batas kedalaman (kosong = tanpa batas)",
+            "default": {}
+          },
+          "n_excluded": {
+            "type": "integer",
+            "title": "N Excluded"
+          }
+        },
+        "type": "object",
+        "required": [
+          "terminal_id",
+          "equipment_id",
+          "governing_ship",
+          "draft",
+          "depth",
+          "level",
+          "n_levels",
+          "bor_peak",
+          "bor_year",
+          "bor_limit",
+          "bor_near_limit",
+          "n_berth",
+          "n_excluded"
+        ],
+        "title": "TerminalExplain"
       },
       "TraceOut": {
         "properties": {

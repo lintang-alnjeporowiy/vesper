@@ -69,6 +69,7 @@ class Excluded:
     ship_id: str
     equipment_id: str | None
     reasons: list[str]
+    pv_ship: float | None = None  # kapal gugur kelayakan: PV pelayaran seandainya dipakai (min atas alat), penjelasan
 
 
 @dataclass
@@ -169,7 +170,8 @@ def build_candidates(case: Case, plan_id: str | None = None, *, ships: dict[str,
                 continue
             feas = vessel.feasibility(case, f, ship)
             if not feas.ok:
-                excluded.append(Excluded(f.id, ship.id, None, feas.reasons))
+                excluded.append(Excluded(f.id, ship.id, None, feas.reasons,
+                                         _pv_if_used(case, f, ship, unit, series[f.id], equip[term.id], r)))
                 continue
             vals: dict[str, dict[str, Value]] = {}
             warn: list[str] = []
@@ -199,6 +201,26 @@ def build_candidates(case: Case, plan_id: str | None = None, *, ships: dict[str,
                 cands[(f.id, ship.id, eid)] = Candidate(f.id, ship, eid, term.id, unit, chain, d_unit, per,
                                                         agg.npv(total, r), w2)
     return CandidateSet(case, plan, term_flows, equip, cands, excluded, time.perf_counter() - t0)
+
+
+def _pv_if_used(case: Case, f, ship: Ship, unit: run.ShipUnit, series: list[float], equipment: list[str],
+                rate: float) -> float | None:
+    """PV biaya pelayaran kapal yang gugur kelayakan seandainya dipakai (min atas alat; None bila tak terhitung)."""
+    tpt, d_unit = run._demand_side(case, f, ship, series, unit, {}, [])
+    if d_unit is None:
+        return None
+    best: float | None = None
+    for eid in equipment:
+        try:
+            ch = run.voyage_chain(case, f, ship, eid, d_unit, unit, tpt)
+            costs, _ = run.cost_chain(case, f, ship, ch, unit, series)
+        except (voyage.VoyageError, shipcost.CostError):
+            continue
+        tot = costs["shipcost.total"]
+        assert isinstance(tot, list)
+        v = agg.npv(tot, rate)
+        best = v if best is None else min(best, v)
+    return best
 
 
 def storage_facility(case: Case, cargo_form: str) -> str | None:

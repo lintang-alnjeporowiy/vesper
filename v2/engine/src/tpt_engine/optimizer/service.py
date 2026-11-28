@@ -14,6 +14,7 @@ from ..domain.case import Case
 from .candidates import MODES, build_candidates, depth_levels
 from .enumerate import optimize
 from .evaluate import Selection, baseline, components, evaluate
+from .explain import FlowExplain, TerminalExplain, explain
 from .milp import MilpOptions, solve, solve_by_mode
 
 Mode = Literal["trestle", "mixed", "dredge"]
@@ -33,6 +34,8 @@ class OptimizeOptions(BaseModel):
     mip_gap: float = Field(0.001, ge=0, le=1, description="gap relatif MILP (0,1 % bawaan)")
     per_mode: bool = Field(True, description="hitung juga optimum tiap mode perairan")
     tie_break: bool = Field(True, description="seri → kembali ke pilihan plan acuan (ε = 1 Rp)")
+    explain: bool = Field(True, description="hitung 3 kandidat terbaik per flow (optimasi ulang terkunci) & batasan "
+                                            "aktif (K15 ±6 s)")
 
 
 class OptimizeRequest(BaseModel):
@@ -89,6 +92,10 @@ class ExplainData(BaseModel):
     pv_ship: dict[str, float] = Field(description="PV biaya pelayaran flow terpilih, Rp")
     pv_coupled: dict[str, float] = Field(description="komponen (MP, CC, …) → PV investasi bersama, Rp")
     pv_by_category: dict[str, float] = Field(description="kategori investasi → PV beban modal + O&M, Rp")
+    flows: list[FlowExplain] = Field([], description="opt.explain: per flow 3 kandidat terbaik + Δ NPV + alasan, "
+                                                     "kapal lebih murah tetapi gugur")
+    terminals: list[TerminalExplain] = Field([], description="opt.active_constraints: batasan aktif per terminal")
+    seconds: float = Field(0.0, description="waktu penjelasan, s")
 
 
 class OptimizeResult(BaseModel):
@@ -173,12 +180,12 @@ def optimize_case(case: Case, o: OptimizeOptions) -> OptimizeResult:
                            plan=None) for m, v in er.by_mode.items()]
         size = {"nodes": er.stats.nodes, "leaves": er.stats.leaves, "pruned": er.stats.pruned}
     npv_calc = calculate_npv(case, o.plan_id, sel) if sel is not None else None
-    explain = None
+    explain_data = None
     if sel is not None and ev is not None:
         w = case.kek_site.waterside
         chosen = {(f, s) for f, s in sel.ship_by_flow.items()} | \
             {(f, s) for f, ss in sel.ship_by_flow_phase.items() for s in ss}
-        explain = ExplainData(
+        explain_data = ExplainData(
             candidates=[CandidateOut(flow_id=c.flow_id, ship_id=c.ship_id, equipment_id=c.equipment_id,
                                      terminal_id=c.terminal_id, pv_ship=c.pv_ship,
                                      depth=waterside.depth_required(c.ship.draft_m, w),
@@ -194,7 +201,10 @@ def optimize_case(case: Case, o: OptimizeOptions) -> OptimizeResult:
             pv_coupled={"+".join(p.terminals): p.pv for p in ev.parts},
             pv_by_category={k: sum(p.pv_by_category.get(k, 0.0) for p in ev.parts)
                             for k in {k for p in ev.parts for k in p.pv_by_category}})
+        if o.explain and ev.feasible:
+            ex = explain(cs, sel, ev, time_limit=o.time_limit)
+            explain_data.flows, explain_data.terminals, explain_data.seconds = ex.flows, ex.terminals, ex.seconds
     return OptimizeResult(method=o.method, status=status, exact=exact, proven=proven, plan=_plan(sel), objective=obj,
                           bound=bound, gap=gap, npv=ev.npv if ev is not None else None, npv_calculate=npv_calc,
                           baseline_npv=base_npv, seconds=time.perf_counter() - t0, precalc_seconds=cs.seconds,
-                          size=size, trace=trace, by_mode=by_mode, explain=explain, notes=notes)
+                          size=size, trace=trace, by_mode=by_mode, explain=explain_data, notes=notes)

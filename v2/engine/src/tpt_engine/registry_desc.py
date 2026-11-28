@@ -240,6 +240,8 @@ DESC: dict[str, str] = {
     "opt.milp": "Nilai objektif model MILP (HiGHS) atas kapal, alat, mode perairan dan kedalaman; sama dengan NPV hasil hitung ulang untuk solusi apa pun.",
     "opt.trace": "Riwayat pencarian MILP: solusi terbaik (turun) dan batas bawah (naik) terhadap waktu sampai gap tertutup — bukti optimum.",
     "opt.by_mode": "NPV terbaik untuk setiap mode perairan (trestle penuh, trestle + keruk, keruk) bila mode itu dipaksakan.",
+    "opt.explain": "Untuk tiap flow: kapal terpilih dan dua alternatif terbaik bila kapal itu tidak boleh dipakai, dengan selisih NPV dan penyebabnya.",
+    "opt.active_constraints": "Batasan yang menentukan solusi: kapal murah yang gugur di pelabuhan, kapal penentu kedalaman, BOR, batas alat per tambatan, batas mode perairan.",
     "opt.candidate": "Satu kombinasi flow × kapal layak × alat B/M terminal yang masuk ruang keputusan optimizer; kombinasi gagal dibuang dengan alasannya.",
     "opt.pv_ship": "Nilai sekarang biaya pelayaran satu kandidat selama periode tinjauan — bagian objektif yang terpisah per flow.",
     "opt.depth_level": "Pilihan kedalaman kolam/alur yang mungkin di tiap terminal: kedalaman perlu untuk setiap draft kapal kandidat.",

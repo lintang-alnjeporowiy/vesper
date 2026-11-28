@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { CalcResult, Case, OptimizeResult } from './api/case'
+import type { CalcResult, Case, OptimizeOptions, OptimizeResult } from './api/case'
 import { ApiError, postOptimize } from './api/client'
 import { K15 } from './mock/case'
 import type { TraceCtx, TraceRef } from './lib/registry'
@@ -23,6 +23,19 @@ export interface OptimState {
   status: 'idle' | 'running' | 'ok' | 'offline' | 'error'
   result?: OptimizeResult
   error?: string
+  /** Pilihan manual saat optimasi dijalankan (pembanding "hasil vs manual"). */
+  manual?: ManualPlan
+  /** Pilihan manual sebelum "Pakai solusi" (untuk "Kembalikan manual"). */
+  previous?: ManualPlan
+  applied?: boolean
+}
+
+/** Rencana manual: kapal per flow (store), kapal per fase, alat & mode perairan (plans[0]). */
+export interface ManualPlan {
+  shipByFlow: Record<string, string>
+  shipByFlowPhase: Record<string, string[]>
+  equipment: Record<string, string>
+  mode: string
 }
 
 /** Pengaturan tampilan per pengguna (disimpan di localStorage browser ini). */
@@ -76,6 +89,8 @@ interface PlannerState {
   year: number
   flowId: string
   shipByFlow: Record<string, string>
+  /** Opsi ganti kapal per fase (Tahap 9b): flow → kapal per tahap; dikirim sebagai ship_by_flow_phase. */
+  shipByFlowPhase: Record<string, string[]>
   traceOpen: boolean
   trace: TraceRef
   /** Riwayat jejak untuk tombol kembali di laci. */
@@ -90,8 +105,12 @@ interface PlannerState {
   calcNonce: number
   retryCalc: () => void
   optim: OptimState
-  /** Jalankan /optimize atas kasus aktif (opsi bawaan: MILP, batas 60 s, gap 0,1 %). */
-  runOptimize: () => Promise<void>
+  /** Jalankan /optimize atas kasus aktif; pilihan manual (kapal store, alat & mode plans[0]) jadi plan acuan. */
+  runOptimize: (options?: Partial<OptimizeOptions>) => Promise<void>
+  /** "Pakai solusi": kapal (store + plans[0]), kapal per fase, alat & mode ditulis ke rencana aktif. */
+  applySolution: () => void
+  /** Pulihkan pilihan manual sebelum "Pakai solusi". */
+  restoreManual: () => void
   setScreen: (n: number) => void
   setYear: (y: number) => void
   setFlow: (id: string) => void
@@ -110,6 +129,22 @@ interface PlannerState {
   resetSettings: () => void
 }
 
+function currentManual(st: PlannerState): ManualPlan {
+  const p = st.caseData.plans?.[0]
+  return { shipByFlow: { ...st.shipByFlow }, shipByFlowPhase: { ...st.shipByFlowPhase }, equipment: { ...(p?.equipment_by_terminal ?? {}) }, mode: p?.waterside_mode ?? 'trestle' }
+}
+
+type SetFn = (patch: Partial<PlannerState>) => void
+
+/** Tulis rencana ke plans[0] (input berubah) dan pilihan kapal di store; /calculate ikut terhitung ulang. */
+function writePlan(get: () => PlannerState, set: SetFn, setInput: PlannerState['setInput'], m: ManualPlan, why: string) {
+  setInput(['plans', 0, 'ship_by_flow'], { ...m.shipByFlow }, `Kapal per flow (${why})`)
+  setInput(['plans', 0, 'ship_by_flow_phase'], { ...m.shipByFlowPhase }, `Kapal per fase (${why})`)
+  setInput(['plans', 0, 'equipment_by_terminal'], { ...m.equipment }, `Alat per terminal (${why})`)
+  setInput(['plans', 0, 'waterside_mode'], m.mode, `Mode perairan (${why})`)
+  set({ shipByFlow: { ...get().shipByFlow, ...m.shipByFlow }, shipByFlowPhase: { ...m.shipByFlowPhase } })
+}
+
 function screenFromHash(): number {
   const n = Number(window.location.hash.replace('#/', ''))
   return Number.isInteger(n) && n >= 0 && n < SCREEN_COUNT ? n : 6
@@ -125,6 +160,7 @@ export const usePlanner = create<PlannerState>((set, get) => ({
   year: 10,
   flowId: 'in.damai',
   shipByFlow: { ...(plan?.ship_by_flow ?? {}) },
+  shipByFlowPhase: { ...(plan?.ship_by_flow_phase ?? {}) },
   traceOpen: true,
   mapWide: false,
   trace: { id: 'voyage.rtd', ctx: { flow: 'in.damai', ship: 'ship.aetos', year: 10 } },
@@ -135,16 +171,33 @@ export const usePlanner = create<PlannerState>((set, get) => ({
   calcNonce: 0,
   retryCalc: () => set({ calcNonce: get().calcNonce + 1 }),
   optim: { status: 'idle' },
-  runOptimize: async () => {
-    if (get().optim.status === 'running') return
-    set({ optim: { status: 'running' } })
+  runOptimize: async (options) => {
+    const { optim, caseData } = get()
+    if (optim.status === 'running') return
+    const manual = currentManual(get())
+    const plans = (caseData.plans ?? []).map((p, i) => (i === 0 ? { ...p, ship_by_flow: manual.shipByFlow, ship_by_flow_phase: manual.shipByFlowPhase } : p))
+    set({ optim: { ...optim, status: 'running', error: undefined } })
     try {
-      const result = await postOptimize({ case: get().caseData })
-      set({ optim: { status: 'ok', result } })
+      const result = await postOptimize({ case: { ...caseData, plans }, options: options ? (options as OptimizeOptions) : null })
+      set({ optim: { status: 'ok', result, manual, previous: get().optim.previous, applied: false } })
     } catch (e) {
       const offline = !(e instanceof ApiError) || e.status >= 500
-      set({ optim: { status: offline ? 'offline' : 'error', error: e instanceof Error ? e.message : String(e) } })
+      set({ optim: { ...get().optim, status: offline ? 'offline' : 'error', error: e instanceof Error ? e.message : String(e) } })
     }
+  },
+  applySolution: () => {
+    const { optim, setInput } = get()
+    const sol = optim.result?.plan
+    if (!sol) return
+    const previous = currentManual(get())
+    writePlan(get, set, setInput, { shipByFlow: sol.ship_by_flow, shipByFlowPhase: sol.ship_by_flow_phase ?? {}, equipment: sol.equipment_by_terminal, mode: sol.waterside_mode }, 'solusi optimasi')
+    set({ optim: { ...get().optim, previous, applied: true } })
+  },
+  restoreManual: () => {
+    const { optim, setInput } = get()
+    if (!optim.previous) return
+    writePlan(get, set, setInput, optim.previous, 'kembali ke manual')
+    set({ optim: { ...get().optim, previous: undefined, applied: false } })
   },
   setCalc: (patch) => set({ calc: { ...get().calc, ...patch } }),
   setScreen: (n) => {
@@ -153,7 +206,11 @@ export const usePlanner = create<PlannerState>((set, get) => ({
   },
   setYear: (y) => set({ year: y }),
   setFlow: (id) => set({ flowId: id }),
-  setShip: (flowId, shipId) => set({ shipByFlow: { ...get().shipByFlow, [flowId]: shipId } }),
+  // kapal tunggal untuk flow berfase membuang fasenya (sama dengan override tunggal di engine)
+  setShip: (flowId, shipId) => {
+    const { [flowId]: _dropped, ...phases } = get().shipByFlowPhase
+    set({ shipByFlow: { ...get().shipByFlow, [flowId]: shipId }, shipByFlowPhase: phases })
+  },
   setInput: (path, value, label) => {
     const key = path.join('.')
     const { caseData, baseline, dirty } = get()

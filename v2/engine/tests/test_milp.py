@@ -215,3 +215,15 @@ def test_optimize_service_and_api(case):
     assert o.npv >= j["npv"]
     bad = client.post("/api/optimize", json={**body, "options": {"method": "bnb", "phased": True}})
     assert bad.status_code == 422
+
+
+def test_tie_break_respects_allowed_modes(case):
+    """Regresi (ditemukan saat verifikasi layar 10): plan acuan bermode trestle (termurah), trestle dilarang → solusi tetap di mode yang
+    diizinkan walau trestle lebih murah (tie-break tidak boleh melanggar batasan)."""
+    sub = subcase(case, ["in.adi", "out.adi"])
+    d = sub.model_dump()
+    d["plans"][0]["waterside_mode"] = "trestle"  # termurah untuk CC
+    c2 = Case.model_validate(d)
+    o = optimize_case(c2, OptimizeOptions(mip_gap=0.0, modes=["mixed", "dredge"], per_mode=False, explain=False))
+    assert o.plan.waterside_mode in ("mixed", "dredge")
+    assert o.npv == pytest.approx(o.objective, rel=REL)

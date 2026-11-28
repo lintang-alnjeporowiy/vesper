@@ -88,13 +88,13 @@ function OptimStatus() {
   return (
     <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-abu" title={title} onClick={() => setScreen(10)}>
       <span className={r.proven ? 'text-hijau' : 'text-merah'}>{r.proven ? 'optimum terbukti' : r.exact ? 'belum terbukti' : 'didekati'}</span>
-      {' · '}NPV {T(r.npv)}{delta != null ? ` (${delta > 0 ? '+' : ''}${num(delta, 2)} % vs plan acuan)` : ''}
+      {' · '}NPV {T(r.npv)}{delta != null ? ` (${delta > 0 ? '+' : ''}${num(delta, 2)} % vs manual)` : ''}
     </button>
   )
 }
 
 export function TopBar() {
-  const { caseData, year, setYear, dirty, recalc, toggleTrace, traceOpen, calc, optim, runOptimize } = usePlanner()
+  const { caseData, year, setYear, dirty, recalc, toggleTrace, traceOpen, calc, optim, runOptimize, setScreen } = usePlanner()
   const n = Object.keys(dirty).length
   const plan = caseData.plans?.[0]
   return (
@@ -139,7 +139,7 @@ export function TopBar() {
       )}
       <Button variant="utama" onClick={recalc} disabled={n === 0 && calc.status !== 'offline'}>Hitung ulang</Button>
       <OptimStatus />
-      <Button onClick={() => void runOptimize()} disabled={optim.status === 'running'}>
+      <Button onClick={() => { setScreen(10); void runOptimize() }} disabled={optim.status === 'running'}>
         {optim.status === 'running' ? 'Mengoptimasi…' : 'Jalankan optimasi'}
       </Button>
       <Button variant="tipis" onClick={toggleTrace}>{traceOpen ? 'Tutup laci' : 'ƒx Jejak'}</Button>

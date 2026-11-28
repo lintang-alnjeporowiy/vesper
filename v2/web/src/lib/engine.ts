@@ -20,6 +20,7 @@ export const SITE = 'site'
 export function useEngineSync() {
   const caseData = usePlanner((s) => s.caseData)
   const shipByFlow = usePlanner((s) => s.shipByFlow)
+  const shipByFlowPhase = usePlanner((s) => s.shipByFlowPhase)
   const setCalc = usePlanner((s) => s.setCalc)
   const nonce = usePlanner((s) => s.calcNonce)
   const offline = usePlanner((s) => s.calc.status === 'offline')
@@ -34,7 +35,7 @@ export function useEngineSync() {
     const timer = window.setTimeout(() => {
       // selama API mati status tetap 'offline' (tanpa kedip) sampai percobaan berhasil
       if (usePlanner.getState().calc.status !== 'offline') setCalc({ status: 'loading' })
-      postCalculate({ case: caseData, modules: ENGINE_MODULES, plan_id: null, ship_by_flow: shipByFlow }, ctl.signal)
+      postCalculate({ case: caseData, modules: ENGINE_MODULES, plan_id: null, ship_by_flow: dropPhased(shipByFlow, shipByFlowPhase), ship_by_flow_phase: shipByFlowPhase }, ctl.signal)
         .then((result) => setCalc({ status: 'ok', result, error: undefined, at: Date.now() }))
         .catch((e: unknown) => {
           if (ctl.signal.aborted) return
@@ -46,7 +47,12 @@ export function useEngineSync() {
       window.clearTimeout(timer)
       ctl.abort()
     }
-  }, [caseData, shipByFlow, nonce, setCalc])
+  }, [caseData, shipByFlow, shipByFlowPhase, nonce, setCalc])
+}
+
+/** Flow berfase tidak ikut override kapal tunggal (override tunggal membuang fase di engine). */
+function dropPhased(ships: Record<string, string>, phases: Record<string, string[]>): Record<string, string> {
+  return Object.fromEntries(Object.entries(ships).filter(([f]) => !(f in phases)))
 }
 
 /** Hasil engine yang berlaku (undefined bila belum ada / API mati). Hasil lama tetap dipakai selama memuat ulang. */

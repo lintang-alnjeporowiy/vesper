@@ -64,7 +64,11 @@ export default function S02Tenant() {
   const com = c.commodities.find((x) => x.id === calcFlow?.commodity_id)
   const calcShip = calcFlow ? (res?.ship_by_flow[calcFlow.id] ?? shipByFlow[calcFlow.id]) : undefined
   const calcShipName = c.ships.find((s) => s.id === calcShip)?.name ?? '–'
-  const sc = (id: string) => (calcFlow && res ? (res.values[id]?.[calcFlow.id] as number | undefined) : undefined)
+  // flow dengan kapal per fase: nilai skalar kapal bisa berupa seri per tahun → ambil tahun aktif
+  const sc = (id: string) => {
+    const v = calcFlow && res ? res.values[id]?.[calcFlow.id] : undefined
+    return Array.isArray(v) ? v[Math.max(0, year - 1)] : v
+  }
 
   const rows = c.tenants.flatMap((t) => c.flows.filter((f) => f.tenant_id === t.id))
   const inbound = c.flows.filter((f) => f.direction === 'inbound')

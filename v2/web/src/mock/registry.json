@@ -3343,7 +3343,8 @@
       "dependents": [
         "dv.ship_phase",
         "dv.ship",
-        "opt.candidate"
+        "opt.candidate",
+        "opt.active_constraints"
       ],
       "lane": 3,
       "depth": 2,
@@ -3377,7 +3378,8 @@
       "dependents": [
         "voyage.t_port_kek",
         "terminal.n_equip",
-        "storage.trucks"
+        "storage.trucks",
+        "opt.active_constraints"
       ],
       "lane": 3,
       "depth": 1,
@@ -4279,7 +4281,8 @@
         "terminal.bor",
         "agg.shared",
         "opt.candidate",
-        "opt.milp"
+        "opt.milp",
+        "opt.active_constraints"
       ],
       "lane": 6,
       "depth": 10,
@@ -4940,7 +4943,8 @@
         "waterside.channel_width",
         "waterside.anchorage_radius",
         "waterside.x_star",
-        "waterside.dredge_vol"
+        "waterside.dredge_vol",
+        "opt.active_constraints"
       ],
       "lane": 7,
       "depth": 8,
@@ -5748,7 +5752,7 @@
       "dependents": [],
       "lane": 8,
       "depth": 19,
-      "topo": 216
+      "topo": 218
     },
     {
       "id": "agg.flow_cost",
@@ -5776,7 +5780,7 @@
       ],
       "lane": 8,
       "depth": 19,
-      "topo": 217
+      "topo": 219
     },
     {
       "id": "agg.tc",
@@ -5841,7 +5845,7 @@
       ],
       "lane": 8,
       "depth": 20,
-      "topo": 219
+      "topo": 221
     },
     {
       "id": "agg.pv_uc",
@@ -5871,7 +5875,7 @@
       ],
       "lane": 8,
       "depth": 21,
-      "topo": 221
+      "topo": 223
     },
     {
       "id": "agg.annuity",
@@ -5901,7 +5905,7 @@
       "dependents": [],
       "lane": 8,
       "depth": 22,
-      "topo": 222
+      "topo": 224
     },
     {
       "id": "agg.lcu",
@@ -5930,7 +5934,7 @@
       "dependents": [],
       "lane": 8,
       "depth": 20,
-      "topo": 220
+      "topo": 222
     },
     {
       "id": "obj.npv",
@@ -5961,7 +5965,7 @@
       "dependents": [],
       "lane": 8,
       "depth": 19,
-      "topo": 218
+      "topo": 220
     },
     {
       "id": "opt.candidate",
@@ -6012,7 +6016,8 @@
       "impl": "optimizer.candidates:build_candidates",
       "dependents": [
         "opt.npv",
-        "opt.milp"
+        "opt.milp",
+        "opt.explain"
       ],
       "lane": 8,
       "depth": 16,
@@ -6164,7 +6169,9 @@
       "impl": "optimizer.milp:solve",
       "dependents": [
         "opt.trace",
-        "opt.by_mode"
+        "opt.by_mode",
+        "opt.explain",
+        "opt.active_constraints"
       ],
       "lane": 8,
       "depth": 17,
@@ -6211,6 +6218,53 @@
       "lane": 8,
       "depth": 18,
       "topo": 215
+    },
+    {
+      "id": "opt.explain",
+      "label": "Tiga kandidat terbaik per flow",
+      "unit": "Rp",
+      "scope": "flow×rank",
+      "kind": "metric",
+      "formula": "peringkat 2–3 = MILP komponen dengan kapal peringkat sebelumnya dilarang (alat & mode solusi tetap, flow lain menyesuaikan); Δ NPV evaluator = Δ pelayaran flow + Δ pelayaran flow lain + Δ investasi per kategori",
+      "deps": [
+        "opt.milp",
+        "opt.pv_ship"
+      ],
+      "section": "6.5",
+      "screens": [
+        10
+      ],
+      "desc": "Untuk tiap flow: kapal terpilih dan dua alternatif terbaik bila kapal itu tidak boleh dipakai, dengan selisih NPV dan penyebabnya.",
+      "impl": "optimizer.explain:explain",
+      "dependents": [],
+      "lane": 8,
+      "depth": 18,
+      "topo": 216
+    },
+    {
+      "id": "opt.active_constraints",
+      "label": "Batasan aktif solusi",
+      "unit": "–",
+      "scope": "flow|terminal",
+      "kind": "metric",
+      "formula": "kapal lebih murah pelayarannya tetapi gugur (alasan kelayakan); kapal penentu & level kedalaman, BOR puncak vs maks, alat per tambatan terpotong batas, batas kedalaman tiap mode",
+      "deps": [
+        "opt.milp",
+        "vessel.feasible",
+        "terminal.berth_days",
+        "waterside.depth_req",
+        "vessel.neq"
+      ],
+      "section": "6.5",
+      "screens": [
+        10
+      ],
+      "desc": "Batasan yang menentukan solusi: kapal murah yang gugur di pelabuhan, kapal penentu kedalaman, BOR, batas alat per tambatan, batas mode perairan.",
+      "impl": "optimizer.explain:explain",
+      "dependents": [],
+      "lane": 8,
+      "depth": 18,
+      "topo": 217
     },
     {
       "id": "opt.enum",

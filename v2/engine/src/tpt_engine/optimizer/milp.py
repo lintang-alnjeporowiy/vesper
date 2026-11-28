@@ -55,6 +55,8 @@ class MilpOptions:
     phased: bool = False  # opsi ganti kapal per fase
     modes: tuple[str, ...] = MODES
     tie_break: bool = True
+    fix_equipment: dict[str, str] = field(default_factory=dict)  # terminal → alat dikunci
+    exclude: dict[str, list[str]] = field(default_factory=dict)  # flow → kapal dilarang (semua fase)
     threads: int | None = None
 
 
@@ -211,7 +213,8 @@ def build(cs: CandidateSet, opts: MilpOptions, fix: Selection | None = None) -> 
         if not fs:
             continue
         for e in cs.usable_equipment(t):
-            z[(t, e)] = m.binary(ub=0.0 if fix is not None and fix.equipment_by_terminal.get(t) != e else 1.0)
+            locked = fix.equipment_by_terminal.get(t) if fix is not None else opts.fix_equipment.get(t)
+            z[(t, e)] = m.binary(ub=0.0 if locked not in (None, e) else 1.0)
         m.eq({z[(t, e)]: 1.0 for e in cs.usable_equipment(t)}, 1.0)
     x: dict[tuple[str, int, tuple[str, str, str]], int] = {}
     cand: dict[str, list[Candidate]] = {}
@@ -222,7 +225,7 @@ def build(cs: CandidateSet, opts: MilpOptions, fix: Selection | None = None) -> 
             ys = [y for y in range(n) if group_y[y] == g]
             for c in cand[f]:
                 pv = sum(c.series("shipcost.total")[y] / (1.0 + r) ** (y + 1) for y in ys) / SCALE
-                v = x[(f, g, c.key)] = m.binary(pv)
+                v = x[(f, g, c.key)] = m.binary(pv, ub=0.0 if c.ship_id in opts.exclude.get(f, ()) else 1.0)
                 m.le({v: 1.0, z[(t, c.equipment_id)]: -1.0})
             m.eq({x[(f, g, c.key)]: 1.0 for c in cand[f]}, 1.0)
             if fix is not None:
@@ -603,13 +606,26 @@ def _selection(cs: CandidateSet, b: Built, sol: list[float], phased: bool) -> Se
     return Selection(ships, equip, mode, by_phase)  # type: ignore[arg-type]
 
 
-def _tie_break(cs: CandidateSet, sel: Selection, ev: Evaluation) -> tuple[Selection, Evaluation]:
-    """Kembalikan pilihan ke plan acuan bila NPV evaluator tidak naik > ε (seri)."""
+def _tie_break(cs: CandidateSet, sel: Selection, ev: Evaluation,
+               opts: MilpOptions | None = None) -> tuple[Selection, Evaluation]:
+    """Kembalikan pilihan ke plan acuan bila NPV evaluator tidak naik > ε (seri) — hanya di dalam ruang yang diizinkan
+    opsi (mode perairan, alat dikunci, kapal dilarang), supaya tie-break tidak melanggar batasan pengguna."""
     base = baseline(cs)
     tol = TIE_EPS
+    opts = opts or MilpOptions()
+
+    def allowed(s: Selection) -> bool:
+        if s.waterside_mode not in opts.modes:
+            return False
+        if any(s.equipment_by_terminal.get(t) != e for t, e in opts.fix_equipment.items()):
+            return False
+        return not any(x in opts.exclude.get(f, ()) for f in s.ship_by_flow
+                       for x in (s.ship_by_flow_phase.get(f) or [s.ship_by_flow[f]]))
 
     def try_(s: Selection) -> bool:
         nonlocal sel, ev
+        if not allowed(s):
+            return False
         e2 = evaluate(cs, s)
         if e2.feasible and e2.npv <= ev.npv + tol:
             sel, ev = s, e2
@@ -698,7 +714,7 @@ def solve(cs: CandidateSet, opts: MilpOptions | None = None, fix: Selection | No
     if not ev.feasible:
         notes.append("solusi MILP tidak layak menurut evaluator: " + "; ".join(ev.reasons))
     elif opts.tie_break:
-        sel, ev = _tie_break(cs, sel, ev)
+        sel, ev = _tie_break(cs, sel, ev, opts)
     return MilpResult(sel, status, obj, bound * SCALE if bound is not None else None, _num(info.mip_gap), exact, ev,
                       milp_npv, trace, time.perf_counter() - t0, size, notes)
 

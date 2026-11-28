@@ -241,8 +241,11 @@ export function ConvergenceChart(props: { points: { t: number; incumbent: number
   const pad = (y1 - y0) * 0.08 || 1
   const lo = y0 - pad
   const hi = y1 + pad
-  const tMax = Math.max(...pts.map((p) => p.t)) || 1
-  const x = (t: number) => L + (t / tMax) * (W - L - R)
+  // domain waktu = rentang titik (solver baru melapor setelah presolve; sumbu dari 0 memampatkan kurva)
+  const tMin = Math.min(...pts.map((p) => p.t))
+  const tMax = Math.max(...pts.map((p) => p.t))
+  const span = tMax - tMin || 1
+  const x = (t: number) => L + ((t - tMin) / span) * (W - L - R)
   const y = (v: number) => T + ((hi - v) / (hi - lo)) * (H - T - B)
   const step = (key: 'incumbent' | 'bound') => {
     const seq = pts.filter((p) => p[key] !== null)
@@ -264,7 +267,7 @@ export function ConvergenceChart(props: { points: { t: number; incumbent: number
       <line x1={L} x2={L} y1={T} y2={H - B} stroke={C.hitam} />
       <line x1={L} x2={W - R} y1={H - B} y2={H - B} stroke={C.hitam} />
       {[0, 0.25, 0.5, 0.75, 1].map((f) => (
-        <text key={f} x={x(f * tMax)} y={H - B + 18} fontSize={13} fill={C.abu} textAnchor={f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}>{fmt(f * tMax)}</text>
+        <text key={f} x={x(tMin + f * span)} y={H - B + 18} fontSize={13} fill={C.abu} textAnchor={f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}>{fmt(tMin + f * span, 2)}</text>
       ))}
       <text x={W - R} y={H - 4} fontSize={13} fill={C.abu} textAnchor="end">{props.xUnit} →</text>
       <path d={step('bound')} fill="none" stroke={C.biru} strokeWidth={2} />
@@ -274,7 +277,9 @@ export function ConvergenceChart(props: { points: { t: number; incumbent: number
           <title>{`t = ${fmt(p.t)} · incumbent ${fmt(p.incumbent!, 3)} · bound ${fmt(p.bound, 3)} · gap ${fmt(((p.incumbent! - p.bound) / p.incumbent!) * 100, 2)} %`}</title>
         </circle>
       ))}
-      {firstInc && <text x={x(firstInc.t) + 6} y={y(firstInc.incumbent!) - 8} fontSize={13} fill={C.hitam}>solusi layak pertama</text>}
+      {firstInc && (x(firstInc.t) > W / 2
+        ? <text x={x(firstInc.t) - 6} y={y(firstInc.incumbent!) - 8} fontSize={13} fill={C.hitam} textAnchor="end">solusi layak pertama</text>
+        : <text x={x(firstInc.t) + 6} y={y(firstInc.incumbent!) - 8} fontSize={13} fill={C.hitam}>solusi layak pertama</text>)}
       {last && last.incumbent !== null && (
         <text x={x(last.t) - 4} y={y(last.incumbent) - 10} fontSize={13} fill={C.hitam} textAnchor="end">{`gap ${fmt(((last.incumbent - last.bound) / last.incumbent) * 100, 2)} %`}</text>
       )}

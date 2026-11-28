@@ -581,6 +581,15 @@ DERIVED: tuple[VarDef, ...] = (
        kind="metric"),
     _d("opt.by_mode", "Optimum per mode perairan", "Rp", "mode",
        "w tetap → Σ_komponen MILP komponen (MP, CC terpisah)", ("opt.milp",), sec="6.4", screens=(10,), kind="metric"),
+    _d("opt.explain", "Tiga kandidat terbaik per flow", "Rp", "flow×rank",
+       "peringkat 2–3 = MILP komponen dengan kapal peringkat sebelumnya dilarang (alat & mode solusi tetap, flow lain "
+       "menyesuaikan); Δ NPV evaluator = Δ pelayaran flow + Δ pelayaran flow lain + Δ investasi per kategori",
+       ("opt.milp", "opt.pv_ship"), sec="6.5", screens=(10,), kind="metric"),
+    _d("opt.active_constraints", "Batasan aktif solusi", "–", "flow|terminal",
+       "kapal lebih murah pelayarannya tetapi gugur (alasan kelayakan); kapal penentu & level kedalaman, BOR puncak vs "
+       "maks, alat per tambatan terpotong batas, batas kedalaman tiap mode",
+       ("opt.milp", "vessel.feasible", "terminal.berth_days", "waterside.depth_req", "vessel.neq"), sec="6.5", screens=(10,),
+       kind="metric"),
     _d("opt.enum", "Optimum enumerasi pembanding", "Rp", "global",
        "min_mode Σ_komponen min_(alat, level, kapal) opt.npv komponen — penuh atau branch & bound",
        ("opt.npv", "opt.depth_level"), sec="6.2", screens=(10,), kind="metric",
@@ -700,6 +709,9 @@ IMPL: dict[str, str] = {
     "opt.milp": "optimizer.milp:solve",
     "opt.trace": "optimizer.milp:solve",
     "opt.by_mode": "optimizer.milp:solve_by_mode",
+    # Tahap 9c (§6.5)
+    "opt.explain": "optimizer.explain:explain",
+    "opt.active_constraints": "optimizer.explain:explain",
 }
 
 REGISTRY: tuple[VarDef, ...] = tuple(replace(v, desc=DESC.get(v.id, ""), impl=IMPL.get(v.id))

@@ -117,6 +117,62 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AltOut */
+        AltOut: {
+            /**
+             * Rank
+             * @description 1 = solusi
+             */
+            rank: number;
+            /**
+             * Ships
+             * @description kapal flow (satu, atau per tahap bila berganti)
+             */
+            ships: string[];
+            /**
+             * Npv
+             * @description NPV evaluator dengan kapal ini (flow lain komponen dioptimasi ulang), Rp
+             */
+            npv: number | null;
+            /**
+             * Delta
+             * @description NPV − NPV solusi, Rp
+             */
+            delta: number | null;
+            /**
+             * Delta Ship
+             * @description Δ PV pelayaran flow ini, Rp
+             * @default 0
+             */
+            delta_ship: number;
+            /**
+             * Delta Others
+             * @description Δ PV pelayaran flow lain yang menyesuaikan, Rp
+             * @default 0
+             */
+            delta_others: number;
+            /**
+             * Delta By Category
+             * @description Δ PV investasi bersama per kategori, Rp
+             * @default {}
+             */
+            delta_by_category: {
+                [key: string]: number;
+            };
+            /**
+             * Adjusted
+             * @description flow lain yang kapalnya ikut berubah → kapal baru
+             * @default {}
+             */
+            adjusted: {
+                [key: string]: string[];
+            };
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
         /** Assumption */
         Assumption: {
             /**
@@ -905,6 +961,24 @@ export interface components {
             pv_by_category: {
                 [key: string]: number;
             };
+            /**
+             * Flows
+             * @description opt.explain: per flow 3 kandidat terbaik + Δ NPV + alasan, kapal lebih murah tetapi gugur
+             * @default []
+             */
+            flows: components["schemas"]["FlowExplain"][];
+            /**
+             * Terminals
+             * @description opt.active_constraints: batasan aktif per terminal
+             * @default []
+             */
+            terminals: components["schemas"]["TerminalExplain"][];
+            /**
+             * Seconds
+             * @description waktu penjelasan, s
+             * @default 0
+             */
+            seconds: number;
         };
         /** ExternalPort */
         ExternalPort: {
@@ -974,6 +1048,31 @@ export interface components {
              * @default []
              */
             notes: string[];
+        };
+        /** FlowExplain */
+        FlowExplain: {
+            /** Flow Id */
+            flow_id: string;
+            /** Terminal Id */
+            terminal_id: string;
+            /**
+             * Ships
+             * @description pilihan solusi (per tahap bila berganti)
+             */
+            ships: string[];
+            /** Pv Ship */
+            pv_ship: number;
+            /**
+             * Alternatives
+             * @description peringkat 1–3
+             */
+            alternatives: components["schemas"]["AltOut"][];
+            /**
+             * Cheaper Infeasible
+             * @description kapal lebih murah pelayarannya tetapi gugur
+             * @default []
+             */
+            cheaper_infeasible: components["schemas"]["InfeasibleOut"][];
         };
         /** Fuel */
         Fuel: {
@@ -1252,6 +1351,18 @@ export interface components {
              */
             storage_lookahead_years: number;
         };
+        /** InfeasibleOut */
+        InfeasibleOut: {
+            /** Ship Id */
+            ship_id: string;
+            /**
+             * Pv Ship
+             * @description PV pelayaran seandainya dipakai, Rp
+             */
+            pv_ship: number;
+            /** Reasons */
+            reasons: string[];
+        };
         /** KekSite */
         KekSite: {
             /**
@@ -1509,6 +1620,12 @@ export interface components {
              * @default true
              */
             tie_break: boolean;
+            /**
+             * Explain
+             * @description hitung 3 kandidat terbaik per flow (optimasi ulang terkunci) & batasan aktif (K15 ±6 s)
+             * @default true
+             */
+            explain: boolean;
         };
         /** OptimizeRequest */
         OptimizeRequest: {
@@ -2076,6 +2193,61 @@ export interface components {
             name: string;
             /** Sector */
             sector?: string | null;
+        };
+        /** TerminalExplain */
+        TerminalExplain: {
+            /** Terminal Id */
+            terminal_id: string;
+            /** Equipment Id */
+            equipment_id: string | null;
+            /**
+             * Governing Ship
+             * @description kapal terdalam terpilih (kapal penentu kedalaman)
+             */
+            governing_ship: string | null;
+            /** Draft */
+            draft: number;
+            /**
+             * Depth
+             * @description kedalaman desain, m
+             */
+            depth: number;
+            /**
+             * Level
+             * @description indeks level kedalaman (1 = terdangkal)
+             */
+            level: number;
+            /** N Levels */
+            n_levels: number;
+            /** Bor Peak */
+            bor_peak: number;
+            /** Bor Year */
+            bor_year: number;
+            /** Bor Limit */
+            bor_limit: number;
+            /** Bor Near Limit */
+            bor_near_limit: boolean;
+            /**
+             * N Berth
+             * @description tambatan akhir horizon
+             */
+            n_berth: number;
+            /**
+             * Neq Capped
+             * @description alat per tambatan terpotong batas terminal
+             * @default []
+             */
+            neq_capped: string[];
+            /**
+             * Mode Limits
+             * @description mode → batas kedalaman (kosong = tanpa batas)
+             * @default {}
+             */
+            mode_limits: {
+                [key: string]: string;
+            };
+            /** N Excluded */
+            n_excluded: number;
         };
         /** TraceOut */
         TraceOut: {
