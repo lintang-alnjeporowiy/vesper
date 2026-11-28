@@ -302,7 +302,9 @@ export default function S08Terminal() {
         />
         <Note>
           Kapal penentu per terminal = kapal rencana yang melayani terminal itu (LOA, B, dan T masing-masing maksimum kumulatif sampai tahun itu); baris tapak = semua terminal, dipakai alur
-          dan kolam putar. <Tv v="waterside.depth_req">Kedalaman perlu</Tv> = <Tv v="in.site.depth_factor">{num(w.depth_factor_of_draft, 1)}</Tv> × T per terminal. Excel memakai satu kapal
+          dan kolam putar. <Tv v="waterside.depth_req">Kedalaman perlu</Tv> = {w.depth_rule === 'margin'
+            ? <>T + <Tv v="in.site.depth_margin">{num(w.depth_margin_m, 1)} m</Tv></>
+            : <><Tv v="in.site.depth_factor">{num(w.depth_factor_of_draft, 1)}</Tv> × T</>} per terminal (<Tv v="in.site.depth_rule">aturan kedalaman</Tv>). Excel memakai satu kapal
           (ALS CERES) untuk semua terminal, padahal tanker di jetty CC lebih dalam (A21). Desain perairan = kebutuhan akhir horizon, ada sejak tahun pertama terminal punya tambatan.
         </Note>
       </Section>

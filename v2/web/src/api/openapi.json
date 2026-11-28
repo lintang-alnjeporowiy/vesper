@@ -4462,11 +4462,29 @@
             "title": "Tug Assisted",
             "default": true
           },
+          "depth_rule": {
+            "type": "string",
+            "enum": [
+              "factor",
+              "margin"
+            ],
+            "title": "Depth Rule",
+            "description": "aturan kedalaman perlu: factor = faktor × T kapal penentu (K15: 1,5 T, seperti Excel); margin = T + margin (draft terdalam ditambah ruang bebas)",
+            "default": "factor"
+          },
           "depth_factor_of_draft": {
             "type": "number",
             "exclusiveMinimum": 0.0,
             "title": "Depth Factor Of Draft",
-            "description": "kedalaman perlu = faktor × T kapal penentu (K15: 1,5)"
+            "description": "kedalaman perlu = faktor × T kapal penentu (aturan factor; K15: 1,5)"
+          },
+          "depth_margin_m": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Depth Margin M",
+            "description": "kedalaman perlu = T + margin (aturan margin; bawaan 1 m)",
+            "default": 1.0,
+            "unit": "m"
           },
           "max_depth_m": {
             "anyOf": [
@@ -4479,7 +4497,7 @@
               }
             ],
             "title": "Max Depth M",
-            "description": "batas kedalaman rencana KEK (kolam & alur); kapal dengan faktor × T > batas gugur kelayakan (kosong = tanpa batas)",
+            "description": "batas kedalaman rencana KEK (kolam & alur); kapal dengan kedalaman perlu > batas gugur kelayakan (kosong = tanpa batas)",
             "unit": "m LWS"
           }
         },

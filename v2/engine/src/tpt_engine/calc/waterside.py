@@ -95,16 +95,30 @@ def governing(dims_by_year: Sequence[Sequence[float]]) -> list[float]:
     return out
 
 
-def depth_required(draft_m: float, factor: float) -> float:
-    """`waterside.depth_req` — faktor × T kapal penentu [m LWS] (K15: 1,5 T)."""
-    return factor * draft_m
+def depth_required(draft_m: float, w: WatersideConditions) -> float:
+    """`waterside.depth_req` — kedalaman perlu kapal penentu [m LWS] menurut `depth_rule`: faktor × T (K15: 1,5 T)
+    atau T + margin. Tanpa kapal (T = 0) = 0."""
+    if draft_m <= 0:
+        return 0.0
+    if w.depth_rule == "margin":
+        return draft_m + w.depth_margin_m
+    return w.depth_factor_of_draft * draft_m
+
+
+def depth_ratio(draft_m: float, w: WatersideConditions) -> float:
+    """h / T kapal penentu untuk tabel Wa (dasar laut & kedalaman alur): faktor, atau (T + margin) / T."""
+    if w.depth_rule == "margin" and draft_m > 0:
+        return depth_required(draft_m, w) / draft_m
+    return w.depth_factor_of_draft
 
 
 # ─── alur & kolam (site) ────────────────────────────────────────────────────────────────────────────────────────────
-def channel_components(beam_m: float, w: WatersideConditions) -> dict[str, float]:
-    """Komponen lebar alur [m]: Wm, Wa per faktor, ΣWa, Wb, Ws. Wa dasar laut & kedalaman alur nol bila h ≥ 1,5 T."""
+def channel_components(beam_m: float, w: WatersideConditions, h_t: float | None = None) -> dict[str, float]:
+    """Komponen lebar alur [m]: Wm, Wa per faktor, ΣWa, Wb, Ws. Wa dasar laut & kedalaman alur nol bila h ≥ 1,5 T.
+    `h_t` = h / T kapal penentu (`depth_ratio`; kosong = faktor kedalaman)."""
     sp, ex = w.ship_speed_class, w.exposure
-    h_t = w.depth_factor_of_draft
+    if h_t is None:
+        h_t = w.depth_factor_of_draft
     parts = {
         "wm": WM[w.maneuverability],
         "wa_speed": _col(WA_SPEED[sp], ex),
@@ -123,11 +137,11 @@ def channel_components(beam_m: float, w: WatersideConditions) -> dict[str, float
     return out
 
 
-def channel_width(beam_m: float, w: WatersideConditions) -> float:
+def channel_width(beam_m: float, w: WatersideConditions, h_t: float | None = None) -> float:
     """`waterside.channel_width` — 1 jalur Wm + ΣWa + 2Wb; 2 jalur 2(Wm + ΣWa) + 2Wb + Ws [m] (A22)."""
     if beam_m <= 0:
         return 0.0
-    c = channel_components(beam_m, w)
+    c = channel_components(beam_m, w, h_t)
     if w.lanes == 1:
         return c["wm"] + c["wa"] + 2 * c["wb"]
     return 2 * (c["wm"] + c["wa"]) + 2 * c["wb"] + c["ws"]

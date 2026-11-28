@@ -14,7 +14,7 @@
       "K15_Laporan Revisi.pdf",
       "K15_Presentasi Sidang Revisi.pptx"
     ],
-    "extracted_at": "2026-11-27"
+    "extracted_at": "2026-11-28"
   },
   "horizon": {
     "refs": {
@@ -1778,7 +1778,8 @@
         "lanes": "Fasilitas Perairan!K16 (2 jalur)",
         "long_channel": "Trestle!C40 = Fasilitas Perairan!L23 (alur relatif pendek, frekuensi tinggi)",
         "tug_assisted": "Fasilitas Perairan!K35/J37",
-        "depth_factor_of_draft": "Fasilitas Perairan!K18 = 1,5×T"
+        "depth_factor_of_draft": "Fasilitas Perairan!K18 = 1,5×T",
+        "depth_margin_m": "Tidak ada di Excel; keputusan Tahap 9a (2026-11-28): aturan kedalaman bisa dipilih (depth_rule), margin bawaan 1 m di atas draft terdalam; K15 tetap faktor 1,5 T"
       },
       "wind_kn": 15.0,
       "cross_current_kn": 0.5,
@@ -1794,7 +1795,9 @@
       "long_channel": false,
       "high_frequency": true,
       "tug_assisted": true,
-      "depth_factor_of_draft": 1.5
+      "depth_rule": "factor",
+      "depth_factor_of_draft": 1.5,
+      "depth_margin_m": 1.0
     },
     "port_charges": "none"
   },

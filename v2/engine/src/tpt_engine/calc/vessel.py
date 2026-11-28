@@ -9,6 +9,7 @@ import math
 from dataclasses import dataclass, field
 
 from ..domain.case import KEK, CargoFlow, Case, EquipmentRules, ExternalPort, GlobalParams, Ship
+from .waterside import depth_required
 
 
 def teu_capacity(ship: Ship, params: GlobalParams) -> int:
@@ -81,9 +82,10 @@ def feasibility(case: Case, flow: CargoFlow, ship: Ship) -> Feasibility:
         if p.max_loa_m is not None and ship.loa_m > p.max_loa_m + 1e-9:
             r.append(f"LOA {_n(ship.loa_m)} m > batas {_n(p.max_loa_m)} m di {p.name}")
     w = case.kek_site.waterside
-    if w.max_depth_m is not None and w.depth_factor_of_draft * ship.draft_m > w.max_depth_m + 1e-9:
-        r.append(f"kedalaman perlu {_n(round(w.depth_factor_of_draft * ship.draft_m, 2))} m > batas KEK "
-                 f"{_n(w.max_depth_m)} m")
+    if w.max_depth_m is not None:
+        need = depth_required(ship.draft_m, w)
+        if need > w.max_depth_m + 1e-9:
+            r.append(f"kedalaman perlu {_n(round(need, 2))} m > batas KEK {_n(w.max_depth_m)} m")
     return Feasibility(ok=not r, reasons=r, notes=notes)
 
 

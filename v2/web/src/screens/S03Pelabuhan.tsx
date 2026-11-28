@@ -129,7 +129,7 @@ export default function S03Pelabuhan() {
                 <DefRow label="Angin · gelombang" justify><span className="font-mono">{num(w.wind_kn)} kn · {num(w.wave_height_m, 2)} m</span></DefRow>
                 <DefRow label="Arus melintang · memanjang" justify><span className="font-mono">{num(w.cross_current_kn, 1)} · {num(w.longitudinal_current_kn, 1)} kn</span></DefRow>
                 <DefRow label="Dasar laut · jalur" justify>{String(w.seabed).replace('_', ' ')} · {w.lanes} jalur</DefRow>
-                <DefRow label="Kedalaman perlu" justify last><span className="font-mono">{num(w.depth_factor_of_draft, 1)} × draft</span></DefRow>
+                <DefRow label="Kedalaman perlu" justify last><span className="font-mono">{w.depth_rule === 'margin' ? `draft + ${num(w.depth_margin_m, 1)} m` : `${num(w.depth_factor_of_draft, 1)} × draft`}</span></DefRow>
               </>
             )}
             <span className="pt-2"><Note>Pilihan trestle atau keruk berdasarkan profil ini ada di layar 8 (I8).</Note></span>

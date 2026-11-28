@@ -137,7 +137,7 @@ nama, negara, jenis terminal, **kedalaman/draft maks**, LOA maks, **produktivita
 ### 4.5 Tapak TERSUS di KEK — sheet `Trestle`, `Fasilitas Perairan`
 profil batimetri (jarak dari garis pantai → kedalaman) dengan sumber `survei | peta_navigasi | dummy` (K15: dummy yang dikunci ke angka K15, siap diganti), harga satuan trestle (Rp/m²), keruk (Rp/m³), dermaga MP (Rp/m²), jetty CC, lebar tambatan, panjang unit tambatan (MP 300 m; CC sesuai jetty), tata letak tambatan `berth_layout` (`quay` dermaga menerus | `jetty` satu kapal satu jetty; Tahap 7a).
 
-Perairan (Tahap 8a): lebar trestle **per terminal** `terminals[].trestle_width_m` (K15: MP 40 m `Trestle!C51`, CC 1,5 m `C60`); `trestle` = tinggi, `max_length_m` **opsional** (kosong = tanpa batas; K15 tidak punya batas — `Trestle!C50` = 500 m adalah x* batimetri dummy), `unit_price_key`; `trestle_dredge` = panjang trestle opsi trestle + keruk (K15 250 m, `C69`) + `unit_price_key` (kedalaman di ujung trestle dibaca dari batimetri, bukan diisi); kondisi perairan `waterside` (angin, arus melintang/memanjang, gelombang, eksposur, kemampuan manuver, SBNP, dasar laut, kemiringan alur, **kelas kecepatan kapal** `ship_speed_class` `cepat | sedang | lambat` (K15 `L6` = sedang), jumlah jalur, alur panjang, frekuensi tinggi, kapal tunda, faktor kedalaman ÷ draft, **batas kedalaman** opsional `max_depth_m` (Tahap 8b: kapal dengan faktor · T > batas gugur di kelayakan; K15 kosong)). Opsi perairan rencana `plans[].waterside_mode` (`trestle | mixed | dredge`) dan fraksi trestle θ `plans[].trestle_fraction` (opsional, menggantikan panjang trestle opsi campuran dengan θ · x*).
+Perairan (Tahap 8a): lebar trestle **per terminal** `terminals[].trestle_width_m` (K15: MP 40 m `Trestle!C51`, CC 1,5 m `C60`); `trestle` = tinggi, `max_length_m` **opsional** (kosong = tanpa batas; K15 tidak punya batas — `Trestle!C50` = 500 m adalah x* batimetri dummy), `unit_price_key`; `trestle_dredge` = panjang trestle opsi trestle + keruk (K15 250 m, `C69`) + `unit_price_key` (kedalaman di ujung trestle dibaca dari batimetri, bukan diisi); kondisi perairan `waterside` (angin, arus melintang/memanjang, gelombang, eksposur, kemampuan manuver, SBNP, dasar laut, kemiringan alur, **kelas kecepatan kapal** `ship_speed_class` `cepat | sedang | lambat` (K15 `L6` = sedang), jumlah jalur, alur panjang, frekuensi tinggi, kapal tunda, **aturan kedalaman** `depth_rule` (`factor` = faktor kedalaman ÷ draft `depth_factor_of_draft`, K15 1,5 seperti Excel; `margin` = T + `depth_margin_m`, bawaan 1 m — keputusan Tahap 9a), **batas kedalaman** opsional `max_depth_m` (Tahap 8b: kapal dengan kedalaman perlu > batas gugur di kelayakan; K15 kosong)). Opsi perairan rencana `plans[].waterside_mode` (`trestle | mixed | dredge`) dan fraksi trestle θ `plans[].trestle_fraction` (opsional, menggantikan panjang trestle opsi campuran dengan θ · x*).
 
 Investasi (Tahap 8b): `terminals[].berth_price_key` = kunci `unit_prices` harga tambatan (K15 MP `dermaga_multipurpose` Rp/m, CC `jetty_curah_cair` Rp/unit); basis harga dibaca dari kolom satuan: m → tambatan × panjang unit, m² → × lebar dermaga juga, lainnya per tambatan/jetty.
 
@@ -261,7 +261,7 @@ Dengan Tdw = lama konsumsi = `q / (D/365)`, stok `Q · Tdw / 365` = **satu muata
 
 | Variabel | Rumus |
 |---|---|
-| kedalaman perlu `D[τ]` | `faktor · T[τ]` (K15: 1,5 T, `waterside.depth_factor_of_draft`) |
+| kedalaman perlu `D[τ]` | aturan `waterside.depth_rule`: `factor` → `faktor · T[τ]` (K15: 1,5 T, `depth_factor_of_draft`); `margin` → `T[τ] + margin` (`depth_margin_m`, bawaan 1 m; tabel Wa alur memakai h/T = (T + m)/T). Batas kedalaman KEK di kelayakan §5.2 memakai aturan yang sama |
 | lebar alur | 1 jalur `Wm + ΣWa + 2Wb`; 2 jalur `2(Wm + ΣWa) + 2Wb + Ws`, kelipatan B kapal penentu tapak. Tabel PIANC (`Fasilitas Perairan!B11:G84`, konstanta engine): Wm dari kemampuan manuver; Wa dari kelas kecepatan, angin, arus melintang & memanjang, gelombang, SBNP, dasar laut dan kedalaman (keduanya 0 bila h ≥ 1,5 T); Wb dari kemiringan alur; Ws dari kecepatan (A22) |
 | panjang alur | alur panjang 2L (frekuensi tinggi) / 1,5L; pendek 1,5L / L |
 | pintu masuk, jarak henti, kolam putar, radius labuh | `1 LOA`, `7 LOA`, diameter `2 LOA` dengan kapal tunda / `4 LOA` tanpa, luas `π(D/2)²` (A23), `L + 6D` |
@@ -351,18 +351,53 @@ Grup pemakaian (u = porsi terpakai = min(1, kebutuhan / kapasitas terpasang); ka
 
 **Batasan inti:** `Σ_k y[f,k] = 1` · `y[f,k] = 0` jika tidak feasible · `Σ_e z[τ,e] = 1` · alat kompatibel dengan semua bentuk muatan di τ · kedalaman perlu ≥ `T_k·(1+c)·y[f,k]` · BOR ≤ BOR_max (lewat `nBerth` integer) · jangkauan alat ≥ kebutuhan · *(opsional)* interval layanan ≤ lama konsumsi / kapasitas penyimpanan.
 
-**Objektif (bisa dipilih):** **min NPV total cost (default)** · min unit cost. Karena unit cost dipisah Rp/ton dan Rp/TEU, objektif unit cost butuh aturan agregasi (bobot per kelompok atau leksikografis) — diputuskan di Tahap 9.
+**Objektif:** **min NPV total cost** (`obj.npv`). Unit cost (Rp/ton, Rp/TEU, levelized, anuitas) tetap **metrik** hasil; objektif unit cost ditunda (keputusan Tahap 9a, 2026-11-28). Alasan: demand per flow tidak bergantung keputusan, sehingga min levelized unit cost dengan TC penuh ≡ min NPV; versi yang hanya memakai biaya teralokasi (tanpa kapasitas menganggur) justru membuat kapasitas berlebih tampak gratis.
+
+**Ruang keputusan (keputusan Tahap 9a):** `y[f,k]` kapal per flow (hanya kapal **feasible**, bukan sekadar compatible), `z[τ,e]` alat per terminal, `w[m]` mode perairan (trestle / campuran / keruk; θ dari plan). Kecepatan = Vs (`s[f,v]` belum dipakai; slot `[v]` disiapkan di koefisien), pola staging dari plan acuan (K15 `phase`). Satu kapal per flow untuk 20 th (default, seperti Excel/Evolver); **opsi ganti kapal per fase** horizon diminta pengguna dan dijadwalkan di Tahap 9b (perlu `Plan` kapal per (flow, fase) dan `calculate()` yang menyambung seri per tahun). Kombinasi gagal (kapal gugur kelayakan, D_TEU tak terhitung, `VoyageError`, `CostError`, mode perairan tidak layak) dibuang dengan alasan dicatat. Level kedalaman diskret = kedalaman perlu (aturan §5.7) untuk setiap T_k distinct kapal kandidat per terminal.
+
+**Kopling antar flow (telusur engine Tahap 9a):**
+
+| Suku | Terpisah per | Rumus / sumber | Terkopel lewat |
+|---|---|---|---|
+| shipping cost → `opt.pv_ship` | (f, k, e_τ) | §5.3–5.4 (alat menentukan tPortKEK → RTD → N_ship) | — (separabel) |
+| ship-days, berth-days | (f, k, e_τ) | `F · (tPortKEK + IT)`, `⌈· LOA/L_unit⌉` / jetty `⌈·⌉` | tambatan τ |
+| lama konsumsi, kebutuhan penyimpanan per flow, Q | (f, k) | §5.6 (luas/silo/tangki per flow, satu muatan per call) | total fasilitas |
+| nEq per tambatan | k | tabel rentang LOA (A10) | alat τ |
+| `nBerth[τ,t]` | terminal | `⌈Σ_f berth-days / (BOR_max · WD)⌉`, tidak pernah turun | Σ flow τ |
+| `nAlat[τ,t]` | terminal | `nBerth · maks nEq kapal aktif` (kumulatif) | maks flow τ |
+| kapal penentu → kedalaman → trestle / keruk | terminal (site: dimensi tanpa biaya) | maks LOA/B/T kumulatif → `D` → x*, panjang trestle opsi mode, keruk `nBerth · L_kolam · 1,5B · (D − kedalaman ujung)` | maks flow τ + mode (global) |
+| truk dermaga–lapangan | alat transport (bentuk muatan → τ) | maks truk/alat × `min(nAlat, nEq_maks · ⌈Σ shipDays / WD⌉)`, jarak = trestle | alat, trestle, Σ flow bentuk |
+| pipa curah cair | flow CC | trestle τ + LOA_k · nBerth[τ] | trestle, tambatan τ |
+| total penyimpanan, alat lapangan | fasilitas / bentuk muatan | Σ flow, tidak pernah turun; alat `⌈Σ Q / kapasitas⌉` | Σ flow fasilitas |
+| investasi (staging) | item × tahun bangun | per tahap: `maks(need[tahap]) − terpasang`; lookahead (incremental) | seluruh seri kebutuhan |
+| beban modal + O&M → NPV | item × tahun bangun | linear: `I_b · (κ_modal[umur, b] + κ_O&M[b])` | — (linear) |
+| kapasitas menganggur | grup | ikut TC & NPV (bukan alokasi) — membangun lebih awal = biaya | — |
+
+Antar terminal hanya terkopel lewat **mode perairan** (satu per plan) dan fasilitas/alat lapangan bersama (bentuk muatan dilayani satu terminal; K15: fasilitas tidak dibagi) → **komponen** terminal; untuk mode tetap, NPV terpisah per komponen (K15: {MP}, {CC}).
+
+**Ukuran ruang K15:** kapal feasible per flow 5–14 (in.damai 7, out.damai 7, in.fantasi 14, out.fantasi 12, in.esa 8, out.esa 9, in.baru 7, out.baru 12, in.adi 5, out.adi 8; 21 kapal compatible gugur), alat MP 6, CC 5, mode 3 → **521 kandidat** (f, k, e); level kedalaman MP 27, CC 8. Enumerasi penuh 1,79·10¹¹ (2,0·10⁹ kombinasi kapal × 30 alat × 3 mode); per terminal MP 2,99·10⁸ × 3 mode, CC 200 × 3 mode.
 
 ### 6.2 Strategi penyelesaian
 Kopling antar flow hanya lewat (a) alat B/M di terminal (mempengaruhi port time semua flow di τ), (b) kapal penentu (kedalaman → biaya trestle/keruk), (c) jumlah tambatan bersama. Maka:
 
 1. **Engine memprakalkulasi** koefisien biaya & berth-days untuk setiap kombinasi `(f, k, e_τ(f), [v])` — semua nonlinearitas (ROUNDUP, lookup, TCH) selesai di sini.
 2. **MILP (HiGHS via `highspy`)** memilih kombinasi dengan variabel biner `x[f,k,e]`, level kedalaman diskret (big-M), dan `nBerth` integer. Ukuran K15: ~10 flow × ≤15 kapal × 10 alat → ribuan biner, kecil untuk HiGHS.
-3. **Enumerasi pembanding** (outer: alat × mode × level draft; inner: argmin per flow) untuk validasi & penjelasan.
+3. **Enumerasi pembanding** (outer: mode × alat × level draft; inner: kapal per flow — penuh atau branch & bound eksak; argmin per flow hanya incumbent awal karena suku terkopel bergantung gabungan kapal, §6.3) untuk validasi & penjelasan.
 4. **Bukti konvergensi:** callback HiGHS merekam `(waktu, incumbent, dual bound, gap)` setiap kali solusi membaik / log MIP; layar 10 menggambar incumbent (turun) dan batas bawah (naik) terhadap waktu sampai gap 0 % (pengganti grafik iterasi Evolver; keputusan Milestone A 2026-11-22).
 5. **Penjelasan:** untuk tiap flow tampilkan 3 kandidat terbaik + selisih biaya + batasan yang aktif ("kapal X lebih murah tapi draft 12,9 m > 11,5 m Badas").
 
 Ini menggantikan Solver/Evolver (GA) di Excel yang tidak menjamin optimum global.
+
+Tahap 9 dipecah (2026-11-28): **9a** prakalkulasi koefisien, evaluator terdekomposisi, enumerasi pembanding (§6.3, selesai 2026-11-28); **9b** MILP HiGHS + endpoint `/optimize` + opsi ganti kapal per fase; **9c** penjelasan (top-3 per flow, batasan aktif) + layar 10.
+
+### 6.3 Prakalkulasi, evaluator & enumerasi (Tahap 9a)
+**Implementasi (2026-11-28)** — paket `engine/src/tpt_engine/optimizer/`:
+- `candidates.py` — `build_candidates(case, plan_id, ships=, equipment=)` → `CandidateSet`: untuk setiap flow × kapal **feasible** × alat terminal flow, rantai §5.1–5.4 + bagian per flow §5.5–5.6 dengan fungsi `calc.run` yang sama dengan `calculate()` (`_demand_side`, `voyage_chain`, `cost_chain`, `terminal_chain`, `storage_chain`) — bukan `compare()`. `opt.pv_ship` = PV biaya pelayaran kandidat. Kombinasi gagal → `excluded` + alasan. `depth_levels` = `opt.depth_level`. K15: 521 kandidat, 21 dibuang (semua gugur kelayakan pelabuhan eksternal: draft / dermaga 0,85 LOA), **prakalkulasi 0,15 s**.
+- `evaluate.py` — `evaluate(cs, Selection)` = **NPV terdekomposisi** `Σ_f opt.pv_ship + Σ_komponen Σ_item Σ_b I_b · (κ_modal + κ_O&M)`, dengan suku terkopel per komponen terminal (`evaluate_component`) dihitung oleh `calc.run` (terminal, storage, waterside, truk, pipa, invest) atas kandidat terpilih; `opt.capital_coef` κ_modal = `(1+r)^(L−1) · CRF(r, umur) · Σ_{t=b+L}^{T} (1+r)^−t`, `opt.om_coef` κ_O&M = `porsi · Σ_{t=b+L}^{T} (1+r)^−t` (bentuk linear untuk MILP 9b). Mode perairan tidak layak di terminal komponen (x* tak tercapai, trestle > panjang maks) → pilihan tidak layak. Mengembalikan juga TC, beban modal & O&M per kategori (cek terhadap `calculate`). ±3 ms per evaluasi K15.
+- `enumerate.py` — `optimize(cs, method="bnb"|"full")`: luar = mode × alat per terminal komponen × level kedalaman (partisi tepat: kapal penentu terminal tepat di level itu); dalam = penelusuran kapal per flow. `full` = semua kombinasi (instance kecil). `bnb` = branch & bound **eksak** dengan batas bawah `suku terkopel(flow terpilih) + Σ min opt.pv_ship flow sisa`, sah karena suku terkopel tidak turun bila flow ditambahkan (dites properti) — syarat staging `phase` dan κ · eskalasi tidak naik terhadap tahun bangun (`bnb_valid`; selain itu turun ke `full`, karena lookahead `incremental` bisa membuat kebutuhan lebih besar dibangun lebih lambat). Incumbent awal: argmin `opt.pv_ship` per flow dan plan acuan, diperbaiki penurunan koordinat. Argmin per flow saja tidak optimum karena tambatan, penyimpanan, dan kapal penentu bergantung pada gabungan kapal. `subcase(case, flows)` membuat instance kecil. Optimum kasus = `min_mode Σ_komponen optimum komponen`.
+- Registry 219 variabel: + `opt.candidate`, `opt.pv_ship`, `opt.depth_level`, `opt.capital_coef`, `opt.om_coef`, `opt.npv` (turunan), `opt.enum` (metrik), input `in.site.depth_rule`, `in.site.depth_margin`; `impl` optimizer = `"optimizer.<modul>:fungsi"`. Laporan: `tools/opt_k15.py`.
+- **Validasi** (`tests/test_optimizer.py`): evaluator = `calculate(..., ["agg"])` persis (NPV, TC, beban modal & O&M per kategori, rel 1e-12) untuk k15-excel dan 24 pilihan acak feasible (seed tetap, ketiga mode); koefisien kandidat = nilai `calculate()`; κ = `agg.npv(agg.capital_charge)`; kombinasi gugur & mode tidak layak ditolak dengan alasan; monotonisitas suku terkopel (batas bawah); instance kecil (in/out.damai + in/out.adi, ≤ 3 kapal, 2 alat per terminal, 648 kombinasi) — `full` dan `bnb` = brute force `calculate()`, per mode juga.
+- **Hasil K15:** NPV Evolver (k15-excel, trestle penuh) **Rp 105,179 T**; optimum terbukti (bnb, 3.090 simpul, ±7 s) **Rp 102,628 T (−2,43 %)** dengan mode keruk, alat MP LHM 800 & CC Emco Wheaton B0030-16, kapal berubah in.fantasi ALS CERES → INTEGRA, out.esa AETOS → PACIFIC SPIKE, out.adi THEA → SUNDA (kedalaman desain MP 19,32 m, CC 20,70 m); optimum per mode: trestle 102,962 T, campuran 102,819 T, keruk 102,628 T; `calculate()` atas pilihan itu = angka yang sama.
 
 ---
 
@@ -474,7 +509,7 @@ v2/
 │  ├─ src/tpt_engine/calc/       demand, cargo, vessel, voyage, shipping_cost,
 │  │                             terminal, storage, waterside, investment, aggregate
 │  ├─ src/tpt_engine/registry.py, trace.py
-│  ├─ src/tpt_engine/optimizer/  candidates, enumerate, milp (highspy)
+│  ├─ src/tpt_engine/optimizer/  candidates, evaluate, enumerate (Tahap 9a), milp (highspy, 9b)
 │  ├─ src/tpt_api/               FastAPI (app.py; rute /api/*)
 │  └─ tests/                     unit + golden K15
 ├─ web/             (Vite) src/api (openapi.json → openapi.ts via openapi-typescript, case.ts alias tipe, client.ts), src/screens/S00..S12,
@@ -482,7 +517,8 @@ v2/
 │                   src/mock (case + placeholders + registry.json), src/store.ts (Zustand)
 └─ tools/           extract_k15.py (pemetaan sel khusus K15), export_schema.py, dump_registry.py (registry → web/src/mock/registry.json),
                     export_openapi.py (OpenAPI → web/src/api/openapi.json), check.ps1 (semua cek), dev.ps1 (jalankan API + web lokal),
-                    diff_k15.py (laporan selisih engine vs Excel K15 per flow + penyebab, memakai engine/tests/excel_k15.py)
+                    diff_k15.py (laporan selisih engine vs Excel K15 per flow + penyebab, memakai engine/tests/excel_k15.py),
+                    opt_k15.py (optimizer K15: ruang keputusan, prakalkulasi, Evolver vs optimum enumerasi)
 ```
 
 ### 9.3 Registry & jejak (inti "interaksi variabel")
@@ -628,7 +664,7 @@ Verifikasi: dengan rumus di atas (termasuk A1, A9, A10), rantai AETOS tahun-1 ru
 | # | Topik | Keputusan |
 |---|---|---|
 | 1 | Kasus utama | **K15 KI Batam** (data contoh UI + golden test); K21 & K24 di Tahap 12 |
-| 2 | Objektif | **bisa dipilih, default NPV total cost**; unit cost (Rp/ton & Rp/TEU terpisah) sebagai alternatif |
+| 2 | Objektif | **NPV total cost** (default); unit cost (Rp/ton & Rp/TEU terpisah) tetap metrik — objektif unit cost ditunda (Tahap 9a, 2026-11-28: demand tidak bergantung keputusan, min levelized dengan TC penuh ≡ min NPV) |
 | 3 | Bug Excel | **langsung versi terkoreksi**, tanpa flag kompatibel Excel (§11) |
 | 4 | Armada | **homogen dulu**; campuran = ekstensi |
 | 5 | Rute | **bolak-balik dulu** (A-K-A, K-F-K); data rute siap untuk segitiga |
@@ -637,4 +673,5 @@ Verifikasi: dengan rumus di atas (termasuk A1, A9, A10), rantai AETOS tahun-1 ru
 | 8 | Bahasa UI | **Indonesia**, istilah teknis tetap (RTD, BOR, TCH, DWT, LOA) |
 | 9 | Alokasi biaya bersama ke flow (2026-11-24, keputusan pengguna) | **berbasis pemakaian**: biaya pelayaran langsung per flow; dermaga/jetty, alat B/M, dan trestle/keruk per terminal dibagi menurut berth-days flow; penyimpanan & alat lapangan per fasilitas menurut arus Q; alur & kolam putar (bila nanti diberi biaya) menurut jumlah call. Diterapkan di Tahap 8c (2026-11-27, §5.9): kapasitas menganggur dipisah (flow menanggung porsi terpakai), alur & kolam putar belum berbiaya |
 
-Belum diputuskan (dijadwalkan): agregasi objektif unit cost (Tahap 9) — kandidat dari Tahap 8c: levelized unit cost per kelompok satuan (`agg.lcu`) atau anuitas cara K15 (`agg.annuity`).
+| 10 | Ruang keputusan optimizer (2026-11-28, Tahap 9a) | kapal per flow (feasible) + alat per terminal + mode perairan; kecepatan = Vs, staging dari plan; satu kapal 20 th (opsi ganti per fase di Tahap 9b); kombinasi gagal dibuang + alasan; level kedalaman = T_k distinct kandidat dengan aturan kedalaman |
+| 11 | Aturan kedalaman (2026-11-28) | **bisa dipilih**: faktor · T (bawaan, K15 1,5 = Excel) atau T + margin (bawaan 1 m) — `kek_site.waterside.depth_rule`, `depth_margin_m` |

@@ -1,0 +1,76 @@
+"""Laporan optimizer Tahap 9a untuk K15: ruang keputusan, waktu prakalkulasi, NPV Evolver (plan k15-excel) vs
+optimum enumerasi (branch & bound eksak) per mode perairan, dan perbedaan pilihan.
+
+Jalankan dari folder v2:  uv run --project engine python tools/opt_k15.py [--method full|bnb] [--time-limit DETIK]
+"""
+
+from __future__ import annotations
+
+import argparse
+import math
+import sys
+from pathlib import Path
+
+from tpt_engine.calc import run
+from tpt_engine.domain import load_case
+from tpt_engine.optimizer.candidates import build_candidates, depth_levels
+from tpt_engine.optimizer.enumerate import optimize
+from tpt_engine.optimizer.evaluate import baseline, components, evaluate
+
+V2 = Path(__file__).resolve().parents[1]
+
+
+def t(x: float) -> str:
+    return f"Rp {x / 1e12:,.3f} T".replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def n(x: int) -> str:
+    return f"{x:,}".replace(",", ".")
+
+
+def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--method", choices=("full", "bnb"), default="bnb")
+    ap.add_argument("--time-limit", type=float, default=None)
+    a = ap.parse_args()
+    case = load_case(V2 / "cases" / "k15-batam.json")
+    cs = build_candidates(case, "k15-excel")
+    print(f"Prakalkulasi: {len(cs.candidates)} kandidat (flow × kapal feasible × alat), {len(cs.excluded)} dibuang, "
+          f"{cs.seconds:.3f} s")
+    for e in cs.excluded:
+        print(f"  - {e.flow_id} × {e.ship_id}{' × ' + e.equipment_id if e.equipment_id else ''}: {'; '.join(e.reasons)}")
+    print(f"Komponen terminal: {components(case)}")
+    for term, fs in cs.terminal_flows.items():
+        print(f"  {term}: {len(fs)} flow, {len(cs.equipment[term])} alat, {len(depth_levels(cs, term))} level kedalaman, "
+              f"enumerasi penuh {n(cs.size(term))} kombinasi × 3 mode")
+    full = cs.size() * 3
+    print(f"Enumerasi penuh seluruh kasus: {n(full)} kombinasi (10^{math.log10(full):.1f})")
+    base = evaluate(cs, baseline(cs))
+    print(f"\nEvolver (k15-excel, mode {base.selection.waterside_mode}): NPV {t(base.npv)}")
+    r = optimize(cs, method=a.method, time_limit=a.time_limit)
+    s = r.stats
+    print(f"Enumerasi {a.method}: {'terbukti optimum' if r.proven else 'BELUM terbukti (batas habis)'}, "
+          f"{n(s.nodes)} simpul, {n(s.leaves)} daun, {n(s.pruned)} dipangkas, {s.seconds:.1f} s")
+    for m, v in r.by_mode.items():
+        print(f"  mode {m:8s}: {t(v) if v is not None else 'tidak layak'}")
+    if r.selection is None or r.npv is None:
+        return
+    res = run.calculate(case.model_copy(update={"plans": [p.model_copy(update={"waterside_mode": r.selection.waterside_mode})
+                                                           for p in case.plans]}),
+                        ["agg"], "k15-excel", r.selection.ship_by_flow, r.selection.equipment_by_terminal)
+    print(f"Optimum: NPV {t(r.npv)} (calculate: {t(res.values['obj.npv']['total'])}), "
+          f"selisih vs Evolver {t(r.npv - base.npv)} ({(r.npv / base.npv - 1) * 100:+.2f} %)")
+    b = base.selection
+    print(f"  mode perairan: {b.waterside_mode} → {r.selection.waterside_mode}")
+    for term, e in r.selection.equipment_by_terminal.items():
+        print(f"  alat {term}: {b.equipment_by_terminal[term]} → {e}")
+    for f, sid in r.selection.ship_by_flow.items():
+        mark = "" if b.ship_by_flow[f] == sid else "  *"
+        print(f"  {f:12s}: {b.ship_by_flow[f]} → {sid}{mark}")
+    for cb in r.parts[r.selection.waterside_mode]:
+        print(f"  komponen {cb.terminals}: {t(cb.value)}, kedalaman desain {cb.depth}")
+
+
+if __name__ == "__main__":
+    main()

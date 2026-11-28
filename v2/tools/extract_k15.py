@@ -514,7 +514,8 @@ def build_case(b: Book, xlsx: Path) -> dict:
             nav_aids=r("nav_aids", "perairan", "L3", str).lower().replace(" ", "_"),
             seabed=r("seabed", "perairan", "L4", str).lower().replace(" ", "_"),
             channel_slope="sedang", ship_speed_class=r("ship_speed_class", "perairan", "L6", str).lower(),
-            lanes=2, long_channel=False, high_frequency=True, tug_assisted=True, depth_factor_of_draft=1.5,
+            lanes=2, long_channel=False, high_frequency=True, tug_assisted=True, depth_rule="factor", depth_factor_of_draft=1.5,
+            depth_margin_m=1.0,
         ),
         port_charges="none",
     )
@@ -530,6 +531,8 @@ def build_case(b: Book, xlsx: Path) -> dict:
     r.note_ref("long_channel", "Trestle!C40 = Fasilitas Perairan!L23 (alur relatif pendek, frekuensi tinggi)")
     r.note_ref("tug_assisted", "Fasilitas Perairan!K35/J37")
     r.note_ref("depth_factor_of_draft", "Fasilitas Perairan!K18 = 1,5×T")
+    r.note_ref("depth_margin_m", "Tidak ada di Excel; keputusan Tahap 9a (2026-11-28): aturan kedalaman bisa dipilih "
+               "(depth_rule), margin bawaan 1 m di atas draft terdalam; K15 tetap faktor 1,5 T")
     kek_site["waterside"]["refs"] = r.take()
 
     # --- kapal (nilai yang dipakai sheet Model baris 24-39; atribut tambahan dari Data Kapal)

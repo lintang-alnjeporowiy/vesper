@@ -467,7 +467,7 @@ def waterside_chain(case: Case, chains: dict[str, tuple[Ship, dict[str, Value]]]
             gov_ships[key] = {dim: max(every, key=lambda s, a=attr: getattr(s, a)).id for dim, attr in GOV_DIMS}
         drafts = out["waterside.gov_draft"][key]
         assert isinstance(drafts, list)
-        out["waterside.depth_req"][key] = [waterside.depth_required(t, w.depth_factor_of_draft) for t in drafts]
+        out["waterside.depth_req"][key] = [waterside.depth_required(t, w) for t in drafts]
 
     def col(var: str, key: str) -> list[float]:
         v = out[var][key]
@@ -476,8 +476,9 @@ def waterside_chain(case: Case, chains: dict[str, tuple[Ship, dict[str, Value]]]
 
     loa, beam, dep = col("waterside.gov_loa", waterside.SITE), col("waterside.gov_beam", waterside.SITE), \
         col("waterside.depth_req", waterside.SITE)
+    h_t = [waterside.depth_ratio(t, w) for t in col("waterside.gov_draft", waterside.SITE)]
     site_vals = {
-        "waterside.channel_width": [waterside.channel_width(b, w) for b in beam],
+        "waterside.channel_width": [waterside.channel_width(b, w, h) for b, h in zip(beam, h_t, strict=True)],
         "waterside.channel_length": [waterside.channel_length(x, w) for x in loa],
         "waterside.entrance_width": [waterside.entrance_width(x) for x in loa],
         "waterside.stopping_distance": [waterside.stopping_distance(x) for x in loa],
@@ -488,8 +489,8 @@ def waterside_chain(case: Case, chains: dict[str, tuple[Ship, dict[str, Value]]]
     for k, v in site_vals.items():
         out[k][waterside.SITE] = v
     parts: dict[str, list[float]] = {}
-    for b in beam:
-        for k, v in waterside.channel_components(b, w).items():
+    for b, h in zip(beam, h_t, strict=True):
+        for k, v in waterside.channel_components(b, w, h).items():
             parts.setdefault(k, []).append(v)
 
     mode = plan.waterside_mode if plan else "trestle"

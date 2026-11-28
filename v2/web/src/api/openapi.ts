@@ -1999,13 +1999,26 @@ export interface components {
              */
             tug_assisted: boolean;
             /**
+             * Depth Rule
+             * @description aturan kedalaman perlu: factor = faktor × T kapal penentu (K15: 1,5 T, seperti Excel); margin = T + margin (draft terdalam ditambah ruang bebas)
+             * @default factor
+             * @enum {string}
+             */
+            depth_rule: "factor" | "margin";
+            /**
              * Depth Factor Of Draft
-             * @description kedalaman perlu = faktor × T kapal penentu (K15: 1,5)
+             * @description kedalaman perlu = faktor × T kapal penentu (aturan factor; K15: 1,5)
              */
             depth_factor_of_draft: number;
             /**
+             * Depth Margin M
+             * @description kedalaman perlu = T + margin (aturan margin; bawaan 1 m)
+             * @default 1
+             */
+            depth_margin_m: number;
+            /**
              * Max Depth M
-             * @description batas kedalaman rencana KEK (kolam & alur); kapal dengan faktor × T > batas gugur kelayakan (kosong = tanpa batas)
+             * @description batas kedalaman rencana KEK (kolam & alur); kapal dengan kedalaman perlu > batas gugur kelayakan (kosong = tanpa batas)
              */
             max_depth_m?: number | null;
         };

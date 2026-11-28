@@ -315,9 +315,13 @@ class WatersideConditions(Rec):
     long_channel: bool = F(False, desc="alur relatif panjang (menentukan rumus panjang alur)")
     high_frequency: bool = F(True, desc="frekuensi kapal tinggi (menentukan rumus panjang alur)")
     tug_assisted: bool = True
-    depth_factor_of_draft: Pos = F(desc="kedalaman perlu = faktor × T kapal penentu (K15: 1,5)")
+    depth_rule: Literal["factor", "margin"] = F(
+        "factor", desc="aturan kedalaman perlu: factor = faktor × T kapal penentu (K15: 1,5 T, seperti Excel); "
+                       "margin = T + margin (draft terdalam ditambah ruang bebas)")
+    depth_factor_of_draft: Pos = F(desc="kedalaman perlu = faktor × T kapal penentu (aturan factor; K15: 1,5)")
+    depth_margin_m: NonNeg = F(1.0, unit="m", desc="kedalaman perlu = T + margin (aturan margin; bawaan 1 m)")
     max_depth_m: float | None = F(None, gt=0, unit="m LWS", desc="batas kedalaman rencana KEK (kolam & alur); kapal "
-                                                               "dengan faktor × T > batas gugur kelayakan (kosong = tanpa batas)")
+                                                               "dengan kedalaman perlu > batas gugur kelayakan (kosong = tanpa batas)")
 
 
 class KekSite(Rec):

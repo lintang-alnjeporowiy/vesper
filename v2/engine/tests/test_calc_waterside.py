@@ -206,3 +206,26 @@ def test_bigger_ship_deeper_basin_I1(case, res):
     r2 = calculate(c2, ["waterside"], plan_id="k15-excel")
     assert close(r2.values["waterside.depth_req"]["MP"][-1], 1.5 * 16.2)
     assert r2.values["waterside.cost"]["MP"][-1] > res.values["waterside.cost"]["MP"][-1]
+
+
+def test_depth_rule_margin(case, res):
+    """Aturan kedalaman (keputusan Tahap 9a): `margin` = T + margin (bawaan 1 m) menggantikan 1,5 T; tabel Wa memakai
+    h/T = (T + m)/T (< 1,5 → Wa dasar laut & kedalaman alur tidak nol); batas kedalaman KEK memakai aturan yang sama."""
+    c2 = case.model_copy(deep=True)
+    c2.kek_site.waterside.depth_rule = "margin"
+    r2 = calculate(c2, ["waterside"], plan_id="k15-excel")
+    v = r2.values
+    assert close(v["waterside.depth_req"]["MP"][-1], 14.2 + 1.0)
+    assert close(v["waterside.depth_req"]["CC"][-1], 14.918 + 1.0)
+    assert v["waterside.depth_req"]["CC"][11] == 0.0
+    assert v["waterside.x_star"]["MP"][-1] < res.values["waterside.x_star"]["MP"][-1]
+    assert r2.channel_parts["wa_bottom"][-1] > 0.0
+    assert v["waterside.channel_width"]["site"][-1] > res.values["waterside.channel_width"]["site"][-1]
+    c2.kek_site.waterside.depth_margin_m = 2.5
+    assert close(calculate(c2, ["waterside"], plan_id="k15-excel").values["waterside.depth_req"]["MP"][-1], 16.7)
+    c2.kek_site.waterside.max_depth_m = 16.0  # THEA 14,918 + 2,5 = 17,42 > 16 → gugur
+    feas = calculate(c2, ["voyage"], plan_id="k15-excel").feasibility
+    thea = feas["out.adi"]["ship.thea"]
+    assert not thea.ok and any("kedalaman perlu 17,42 m > batas KEK 16 m" in r for r in thea.reasons)
+    assert feas["in.adi"]["ship.madonna_sun"].ok  # T 7,0 + 2,5 ≤ 16
+    assert waterside.depth_required(0.0, c2.kek_site.waterside) == 0.0

@@ -3,7 +3,7 @@
 Satu entri = satu variabel: input kasus (per atribut, menunjuk path di `Case`), variabel keputusan,
 turunan (satu per baris rumus SPEC §5), metrik laporan, dan objektif. Registry ini HANYA definisi:
 rumus ditulis sebagai teks untuk ditampilkan; implementasi hitung ada di `calc/` (Tahap 4+) dan ditunjuk oleh
-`impl` ("modul:fungsi" di bawah `tpt_engine.calc`, lihat `IMPL`).
+`impl` ("modul:fungsi" di bawah `tpt_engine.calc`, atau "optimizer.modul:fungsi" di bawah `tpt_engine`; lihat `IMPL`).
 
 Konvensi
 - id: `<modul>.<nama>`; input `in.<entitas>.<atribut>`, keputusan `dv.*`, objektif `obj.*`.
@@ -148,7 +148,11 @@ INPUTS: tuple[VarDef, ...] = (
         scope="terminal", sec="4.5", screens=(3, 8), symbol="w_tr"),
     _in("in.site.bathymetry", "Profil batimetri tapak", "m vs m", "kek_site.bathymetry", excel="Trestle!B34:B46", sec="4.5", screens=(3, 8)),
     _in("in.site.waterside", "Kondisi perairan (angin, arus, gelombang, alur)", "–", "kek_site.waterside", excel="Fasilitas Perairan", sec="4.5", screens=(3,)),
+    _in("in.site.depth_rule", "Aturan kedalaman perlu", "factor | margin", "kek_site.waterside.depth_rule", sec="4.5",
+        screens=(3, 8), note="Keputusan Tahap 9a: faktor × T (K15, seperti Excel) atau T + margin"),
     _in("in.site.depth_factor", "Faktor kedalaman ÷ draft", "–", "kek_site.waterside.depth_factor_of_draft", sec="4.5", screens=(3, 8)),
+    _in("in.site.depth_margin", "Margin kedalaman di atas draft", "m", "kek_site.waterside.depth_margin_m", sec="4.5",
+        screens=(3, 8)),
     _in("in.site.max_depth", "Batas kedalaman rencana KEK", "m LWS", "kek_site.waterside.max_depth_m", sec="4.5", screens=(3, 4, 6),
         note="opsional; kosong = tanpa batas (K15)"),
     _in("in.site.trestle", "Spesifikasi trestle (panjang maks, tinggi, harga)", "m", "kek_site.trestle", excel="Trestle!C50:C55", sec="4.5", screens=(3, 8)),
@@ -253,7 +257,8 @@ DERIVED: tuple[VarDef, ...] = (
     _d("vessel.feasible", "Kelayakan kapal (+ alasan gugur)", "boolean", "flow×ship",
        "compatible ∧ T_k ≤ draft pelabuhan ∧ dermaga terpanjang ≥ rasio·LOA_k ∧ LOA_k ≤ LOA maks ∧ faktor·T_k ≤ batas KEK",
        ("vessel.compatible", "in.ship.draft", "in.ship.loa", "in.port.max_draft", "in.port.longest_berth", "in.port.max_loa",
-        "in.param.berth_loa_ratio", "in.flow.route", "in.site.max_depth", "in.site.depth_factor"),
+        "in.param.berth_loa_ratio", "in.flow.route", "in.site.max_depth", "in.site.depth_rule", "in.site.depth_factor",
+        "in.site.depth_margin"),
        sec="5.2", excel="Model!CH24:CJ32", screens=(4, 6), symbol="feasible[f,k]"),
     _d("vessel.neq", "Alat per tambatan", "unit", "ship×terminal", "dari tabel rentang LOA, dibatasi batas per terminal",
        ("in.ship.loa", "in.rule.loa_bands", "in.rule.max_per_berth"), sec="5.2", excel="Model!CI8:CI17", audit=("A10",),
@@ -410,12 +415,14 @@ DERIVED: tuple[VarDef, ...] = (
        "maks T kapal terpilih flow yang aktif di terminal tahun itu, kumulatif; site = semua terminal",
        ("dv.ship", "in.ship.draft", "voyage.freq", "in.term.cargo_forms"), sec="5.7", excel="Fasilitas Perairan!C6",
        audit=("A21",), screens=(8,), symbol="T"),
-    _d("waterside.depth_req", "Kedalaman perlu", "m LWS", "terminal×year", "faktor × T kapal penentu (K15: 1,5 T)",
-       ("waterside.gov_draft", "in.site.depth_factor"), sec="5.7", excel="Fasilitas Perairan!K18", audit=("A21",),
+    _d("waterside.depth_req", "Kedalaman perlu", "m LWS", "terminal×year",
+       "faktor × T kapal penentu (aturan factor; K15: 1,5 T) atau T + margin (aturan margin)",
+       ("waterside.gov_draft", "in.site.depth_rule", "in.site.depth_factor", "in.site.depth_margin"), sec="5.7", excel="Fasilitas Perairan!K18", audit=("A21",),
        screens=(3, 8), symbol="D"),
     _d("waterside.channel_width", "Lebar alur pelayaran", "m", "site×year",
        "1 jalur Wm + ΣWa + 2Wb; 2 jalur 2(Wm + ΣWa) + 2Wb + Ws (kelipatan B dari tabel kondisi perairan)",
-       ("waterside.gov_beam", "in.site.waterside"), sec="5.7", excel="Fasilitas Perairan!K14:K16", audit=("A22",),
+       ("waterside.gov_beam", "waterside.depth_req", "in.site.waterside"), sec="5.7", excel="Fasilitas Perairan!K14:K16",
+       audit=("A22",),
        screens=(8,), kind="metric", symbol="W"),
     _d("waterside.channel_length", "Panjang alur pelayaran", "m", "site×year", "alur panjang 2L / 1,5L; pendek 1,5L / L",
        ("waterside.gov_loa", "in.site.waterside"), sec="5.7", excel="Fasilitas Perairan!L21:L24", screens=(8,), kind="metric"),
@@ -535,6 +542,33 @@ DERIVED: tuple[VarDef, ...] = (
        ("agg.tc", "in.param.discount_rate", "in.horizon.years"), sec="5.9", excel="Model!K408 (Σ nominal, tanpa diskonto)",
        audit=("A31", "A32"), screens=(9, 10, 11), kind="objective",
        note="K15/Evolver meminimumkan anuitas (Model!K407); v2 memakai NPV total cost sebagai objektif default"),
+    # ─── optimizer (SPEC §6.2, Tahap 9a) ───
+    _d("opt.candidate", "Kandidat (flow, kapal, alat) layak", "kandidat", "flow×ship×equip",
+       "feasible[f,k] ∧ rantai §5.1–5.6 per flow terhitung (tanpa VoyageError / CostError); selainnya dibuang + alasan",
+       ("vessel.feasible", "shipcost.total", "terminal.berth_days", "storage.throughput"), sec="6.2", screens=(10,),
+       note="Dihitung dengan fungsi rantai yang sama dengan calculate(), bukan compare() (berhenti di §5.4)"),
+    _d("opt.pv_ship", "PV biaya pelayaran kandidat", "Rp", "flow×ship×equip", "Σ_t shipcost.total[f,k,e,t] / (1+r)^t",
+       ("opt.candidate", "shipcost.total", "in.param.discount_rate"), sec="6.2", screens=(10,), symbol="c[f,k,e]"),
+    _d("opt.depth_level", "Level kedalaman diskret", "m LWS", "terminal×level",
+       "kedalaman perlu (aturan) untuk tiap T_k distinct kapal kandidat terminal",
+       ("opt.candidate", "in.ship.draft", "in.site.depth_rule", "in.site.depth_factor", "in.site.depth_margin"),
+       sec="6.2", screens=(10,), symbol="D_ℓ"),
+    _d("opt.capital_coef", "Koefisien PV beban modal", "Rp/Rp", "category×build year",
+       "(1+r)^(L−1) · CRF(r, umur) · Σ_{t=b+L}^{T} (1+r)^−t", ("in.param.discount_rate", "in.param.economic_life",
+                                                                 "in.horizon.lead", "in.horizon.years"),
+       sec="6.2", screens=(10,), symbol="κ_modal"),
+    _d("opt.om_coef", "Koefisien PV O&M", "Rp/Rp", "category×build year", "porsi O&M · Σ_{t=b+L}^{T} (1+r)^−t",
+       ("in.param.discount_rate", "in.param.om_rate_infra", "in.param.om_rate_equipment", "in.horizon.lead",
+        "in.horizon.years"), sec="6.2", screens=(10,), symbol="κ_O&M"),
+    _d("opt.npv", "NPV terdekomposisi", "Rp", "global",
+       "Σ_f opt.pv_ship[f, k_f, e_τ(f)] + Σ_item Σ_b invest[b] · (κ_modal + κ_O&M) (= obj.npv)",
+       ("opt.pv_ship", "opt.capital_coef", "opt.om_coef", "invest.berth", "invest.handling", "invest.waterside",
+        "invest.storage", "invest.pipeline", "invest.yard_equipment"), sec="6.2", screens=(10,),
+       note="Suku terkopel per komponen terminal (K15: MP, CC); antar komponen hanya lewat mode perairan"),
+    _d("opt.enum", "Optimum enumerasi pembanding", "Rp", "global",
+       "min_mode Σ_komponen min_(alat, level, kapal) opt.npv komponen — penuh atau branch & bound",
+       ("opt.npv", "opt.depth_level"), sec="6.2", screens=(10,), kind="metric",
+       note="Branch & bound sah untuk staging per tahap tanpa eskalasi yang mengalahkan diskonto"),
 )
 
 # Variabel → fungsi engine yang menghitungnya ("modul:fungsi" di bawah tpt_engine.calc). Dites: dapat diimpor.
@@ -638,6 +672,14 @@ IMPL: dict[str, str] = {
     "agg.annuity": "agg:annuity",
     "agg.lcu": "agg:levelized",
     "obj.npv": "agg:npv",
+    # Tahap 9a (§6.2) — modul di luar calc/: "optimizer.<modul>:fungsi"
+    "opt.candidate": "optimizer.candidates:build_candidates",
+    "opt.pv_ship": "optimizer.candidates:build_candidates",
+    "opt.depth_level": "optimizer.candidates:depth_levels",
+    "opt.capital_coef": "optimizer.evaluate:capital_coef",
+    "opt.om_coef": "optimizer.evaluate:om_coef",
+    "opt.npv": "optimizer.evaluate:evaluate",
+    "opt.enum": "optimizer.enumerate:optimize",
 }
 
 REGISTRY: tuple[VarDef, ...] = tuple(replace(v, desc=DESC.get(v.id, ""), impl=IMPL.get(v.id))
@@ -667,7 +709,7 @@ GRAPH_LANES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Biaya pelayaran", ("shipcost",)),
     ("Terminal & penyimpanan", ("terminal", "storage")),
     ("Perairan", ("waterside",)),
-    ("Investasi & objektif", ("invest", "agg", "obj")),
+    ("Investasi & objektif", ("invest", "agg", "obj", "opt")),
 )
 
 # Kelompok input (prefiks entitas) → label, untuk tampilan ringkas di graf.
