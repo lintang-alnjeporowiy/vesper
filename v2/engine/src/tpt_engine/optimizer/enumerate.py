@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import itertools
 import time
+import typing
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -78,10 +79,10 @@ def bnb_valid(cs: CandidateSet) -> bool:
     p, h = case.params, case.horizon
     if not p.apply_escalation:
         return True
-    from ..calc.agg import Asset
+    from ..calc.agg import Asset, LifeKey
 
     years = range(1 - h.construction_lead_years, h.years + 1)
-    for life in type(p.economic_life).model_fields:
+    for life in typing.get_args(LifeKey):  # bukan model_fields: itu ikut memuat refs/note (galat bila eskalasi aktif)
         for om, e in (("infra", p.escalation_infra), ("equipment", p.escalation_equipment)):
             a = Asset("x", "x", life, om, "x")  # type: ignore[arg-type]
             k = [asset_coef(case, a, b) * invest.escalation(b, e, True) for b in years]

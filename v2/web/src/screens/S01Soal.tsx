@@ -38,7 +38,7 @@ export default function S01Soal() {
 
   return (
     <>
-      <ScreenHeader step={1} kind="input" title="Soal & parameter" lead="Identitas kawasan, horizon perencanaan, dan parameter global yang dipakai semua perhitungan." badge={<Badge kind="input">input K15</Badge>} />
+      <ScreenHeader step={1} kind="input" title="Soal & parameter" lead="Identitas kawasan, horizon perencanaan, dan parameter global yang dipakai semua perhitungan." badge={<Badge kind="input">input {c.meta.id.split('-')[0].toUpperCase()}</Badge>} />
 
       <Split
         left={

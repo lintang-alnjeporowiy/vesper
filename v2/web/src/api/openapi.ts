@@ -1242,11 +1242,8 @@ export interface components {
              */
             longest_berth_m?: number | null;
             productivity: components["schemas"]["PortProductivity"];
-            /**
-             * Tariff Class
-             * @enum {string}
-             */
-            tariff_class: "utama" | "1" | "2" | "3" | "4" | "5";
+            /** Tariff Class */
+            tariff_class: string;
             /**
              * Berth Type
              * @enum {string}
@@ -1451,6 +1448,30 @@ export interface components {
              * @default false
              */
             apply_escalation: boolean;
+            /**
+             * Shipping Escalation
+             * @description eskalasi biaya pelayaran per tahun operasi: biaya th ke-t × (1 + e)^(t−1), komponen dipilih escalate_* (K24: 1 %/th)
+             * @default 0
+             */
+            shipping_escalation: number;
+            /**
+             * Escalate Fuel
+             * @description eskalasi biaya pelayaran diterapkan ke biaya BBM
+             * @default true
+             */
+            escalate_fuel: boolean;
+            /**
+             * Escalate Tch
+             * @description eskalasi biaya pelayaran diterapkan ke biaya time charter
+             * @default false
+             */
+            escalate_tch: boolean;
+            /**
+             * Escalate Port
+             * @description eskalasi biaya pelayaran diterapkan ke jasa pelabuhan (labuh, pandu, tambat, tunda, B/M)
+             * @default false
+             */
+            escalate_port: boolean;
             /** @description umur ekonomis per kategori aset untuk beban modal (A31) */
             economic_life?: components["schemas"]["EconomicLife"];
             /**
@@ -1481,6 +1502,13 @@ export interface components {
              * @description α batas berat per TEU: NetMax = α·DWT/TEU − tare (A8)
              */
             teu_weight_dwt_ratio: number;
+            /**
+             * Teu Weight Mode
+             * @description per_teu (K15, A8): berat per TEU ≤ α·DWT/TEU − tare, kapal penuh TEU; per_ship (K24, Tahap 12c): kontainer diisi sampai payload kontainer, TEU per call = min(TEU_k, ⌊α·DWT / (t/TEU + tare)⌋), flow TEU memakai berat nominal per TEU
+             * @default per_teu
+             * @enum {string}
+             */
+            teu_weight_mode: "per_teu" | "per_ship";
             /**
              * Teu Capacity Dwt Ratio
              * @description kapasitas TEU default = ⌊rasio·DWT / berat nominal per TEU⌋
@@ -1630,7 +1658,7 @@ export interface components {
              */
             port_charges: "none" | "tariff";
             /** Tariff Class */
-            tariff_class?: ("utama" | "1" | "2" | "3" | "4" | "5") | null;
+            tariff_class?: string | null;
         };
         /** KekTerminal */
         KekTerminal: {
@@ -2580,6 +2608,11 @@ export interface components {
              */
             payload_t?: number | null;
             /**
+             * Cargo Capacity M3
+             * @description kapasitas ruang muat (tangki/palka); bila diisi, payload ton ≤ kapasitas × massa jenis komoditas (K24)
+             */
+            cargo_capacity_m3?: number | null;
+            /**
              * Teu Capacity
              * @description override bila data riil diketahui; None = ⌊teu_capacity_dwt_ratio·DWT / teu_nominal_weight_t⌋
              */
@@ -2809,11 +2842,8 @@ export interface components {
             };
             /** Note */
             note?: string | null;
-            /**
-             * Tariff Class
-             * @enum {string}
-             */
-            tariff_class: "utama" | "1" | "2" | "3" | "4" | "5";
+            /** Tariff Class */
+            tariff_class: string;
             /** Labuh Foreign Usd Per Gt */
             labuh_foreign_usd_per_gt: number;
             /** Labuh Domestic Rp Per Gt */
@@ -2864,7 +2894,7 @@ export interface components {
             label?: string | null;
             /**
              * Size
-             * @description DWT atau TEU sesuai size_basis
+             * @description DWT atau TEU sesuai size_basis (batas bawah rentang boleh 0, K24)
              */
             size: number;
             /** Usd Per Day */

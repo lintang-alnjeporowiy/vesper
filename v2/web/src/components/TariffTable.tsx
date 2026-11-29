@@ -9,7 +9,8 @@ import { EditNum, Note, Tabs } from './ui'
 type Row = Case['tariffs']['classes'][number]
 type Scope = 'foreign' | 'domestic'
 
-const CLASS_LABEL = (k: string) => (k === 'utama' ? 'Utama' : `Kelas ${k}`)
+// kelas PP (utama, 1–5) atau kode bebas, mis. satu kelas per pelabuhan (K24)
+const CLASS_LABEL = (k: string) => (k === 'utama' ? 'Utama' : /^[1-5]$/.test(k) ? `Kelas ${k}` : k)
 
 function Cell(props: { path: (string | number)[]; label: string; digits?: number }) {
   const f = useField(props.path, props.label)

@@ -89,7 +89,7 @@ export default function S02Tenant() {
 
   return (
     <>
-      <ScreenHeader step={2} kind="input" title="Tenant & muatan" lead="Inbound punya volume sendiri. Outbound mengikuti inbound lewat rasio konversi." badge={<Badge kind="input">input K15 · {c.tenants.length} tenant · {c.flows.length} flow</Badge>} />
+      <ScreenHeader step={2} kind="input" title="Tenant & muatan" lead="Inbound punya volume sendiri. Outbound mengikuti inbound lewat rasio konversi." badge={<Badge kind="input">input {c.meta.id.split('-')[0].toUpperCase()} · {c.tenants.length} tenant · {c.flows.length} flow</Badge>} />
 
       <Section title="Tenant dan aliran muatan" aside={<><CalcBadge ok={!!res} loading={loading} /><Button size="sm" disabled>Tambah tenant</Button></>}>
         <Table<CargoFlow>

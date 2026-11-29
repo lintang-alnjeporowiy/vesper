@@ -339,6 +339,8 @@ def build_case(b: Book, xlsx: Path) -> dict:
     params["om_rate_equipment"] = 0.0
     for k in ("om_rate_infra", "om_rate_equipment"):
         r.note_ref(k, "Excel K15 tanpa O&M terminal; keputusan 2026-11-27: parameter, bawaan 0 (A31)")
+    params["shipping_escalation"] = 0.0
+    r.note_ref("shipping_escalation", "Excel K15 tanpa eskalasi biaya pelayaran; parameter Tahap 12c (K24), bawaan 0")
     params["refs"] = r.take()
     life = dict(berth=50, waterside=50, storage=30, pipeline=30, handling=20, yard_equipment=15, trucks=10)
     params["economic_life"] = dict(life, refs={k: "Keputusan 2026-11-27: umur ekonomis bawaan per kategori (Excel K15 "

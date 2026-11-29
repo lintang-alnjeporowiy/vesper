@@ -123,6 +123,37 @@ TCH_COLS = [Col("ship_type", desc="kode tipe kapal (sheet Daftar)", ref="tipe_ka
             Col("usd_per_day", "num", "USD/hari", "tarif charter pasar", required=True),
             Col("note")]
 
+#: sheet opsional buku tarif (Tahap 12c): `Tarif` = satu baris per kelas tarif, `Tarif tunda` = satu baris per
+#: (kelas, rentang GT). Bila `Tarif` berisi baris, seluruh kelas acuan diganti; rentang GT tunda = rentang yang muncul
+#: di `Tarif tunda` (setiap kelas wajib punya semua rentang). Sheet tidak ada / kosong = acuan.
+TARIF, TUNDA = "Tarif", "Tarif tunda"
+_T = "tariff_class"
+TARIF_COLS = [Col(_T, desc="kode kelas tarif (dirujuk Pelabuhan.tariff_class)", required=True),
+              Col("labuh_domestic_rp_per_gt", "num", "Rp/GT/kunjungan", "labuh dalam negeri", required=True),
+              Col("labuh_foreign_usd_per_gt", "num", "USD/GT/kunjungan", "labuh luar negeri", required=True),
+              Col("pandu_domestic_fixed_rp", "num", "Rp/gerakan", "pandu DN tetap", required=True),
+              Col("pandu_domestic_var_rp_per_gt", "num", "Rp/GT/gerakan", "pandu DN variabel", required=True),
+              Col("pandu_foreign_fixed_usd", "num", "USD/gerakan", "pandu LN tetap", required=True),
+              Col("pandu_foreign_var_usd_per_gt", "num", "USD/GT/gerakan", "pandu LN variabel", required=True),
+              Col("tambat_domestic_rp_per_gt_etmal.beton", "num", "Rp/GT/etmal", "tambat DN dermaga beton", required=True),
+              Col("tambat_domestic_rp_per_gt_etmal.dolphin", "num", "Rp/GT/etmal", "tambat DN dolphin/pelampung",
+                  required=True),
+              Col("tambat_foreign_usd_per_gt_etmal.beton", "num", "USD/GT/etmal", "tambat LN dermaga beton", required=True),
+              Col("tambat_foreign_usd_per_gt_etmal.dolphin", "num", "USD/GT/etmal", "tambat LN dolphin/pelampung",
+                  required=True),
+              Col("bm_domestic_rp_per_ton", "num", "Rp/ton", "B/M dalam negeri", required=True),
+              Col("bm_domestic_rp_per_teu", "num", "Rp/TEU", "B/M petikemas dalam negeri"),
+              Col("bm_foreign_rp_per_ton", "num", "Rp/ton", "B/M luar negeri", required=True),
+              Col("bm_foreign_rp_per_teu", "num", "Rp/TEU", "B/M petikemas luar negeri"),
+              Col("note")]
+TUNDA_COLS = [Col(_T, desc="kode kelas tarif (sheet Tarif)", ref="Tarif!A", required=True),
+              Col("gt_min", "num", "GT", "batas bawah rentang GT", required=True),
+              Col("gt_max", "num", "GT", "batas atas (kosong = tanpa batas)"),
+              Col("fixed_domestic_rp", "num", "Rp/gerakan", "tunda DN tetap", required=True),
+              Col("var_domestic_rp_per_gt", "num", "Rp/GT/gerakan", "tunda DN variabel", required=True),
+              Col("fixed_foreign_usd", "num", "USD/gerakan", "tunda LN tetap", required=True),
+              Col("var_foreign_usd_per_gt", "num", "USD/GT/gerakan", "tunda LN variabel", required=True)]
+
 
 # ─── metadata kolom dari model ──────────────────────────────────────────────────────────────────
 def _strip_optional(ann: Any) -> Any:
@@ -347,6 +378,8 @@ def lanjutan_rows(case: Case, base: Case) -> tuple[list[tuple[str, Any]], list[s
             _diff(ka, kb, sec, sub_rows, warn)
         elif sec == "equipment_rules":  # max_per_berth ada di sheet Terminal KEK
             _diff({"loa_bands": a[sec]["loa_bands"]}, {"loa_bands": b[sec]["loa_bands"]}, sec, sub_rows, warn)
+        elif sec == "tariffs":  # buku tarif ada di sheet Tarif & Tarif tunda
+            continue
         elif sec == "ship_types":  # titik TCH ada di sheet TCH
             def strip(xs: list[dict]) -> list[dict]:
                 return [{k: v for k, v in x.items() if k != "tch_points"} for x in xs]
@@ -400,8 +433,11 @@ def _petunjuk(ws: Worksheet, base: Case, warnings: list[str], filled: bool) -> N
         "Sheet Kasus: kolom nilai saja yang diisi (jalur = field kasus). Kosong = tidak ada (hanya untuk field opsional).",
         "Sheet TCH (opsional): titik tarif charter per tipe kapal untuk regresi TCH; tipe kapal yang muncul di sheet "
         "menggantikan titik acuan tipe itu, tipe lain (atau sheet kosong) memakai acuan.",
+        "Sheet Tarif & Tarif tunda (opsional): buku tarif jasa kepelabuhanan — satu baris per kelas tarif (kode bebas, "
+        "mis. satu kelas per pelabuhan) dan satu baris per kelas × rentang GT tunda. Bila Tarif berisi baris, seluruh "
+        "kelas acuan diganti; kosong = acuan.",
         f"Bagian yang tidak ada di template diambil dari kasus acuan '{base.meta.name}': tipe kapal, BBM per pita "
-        "daya, aturan alat, tarif pelabuhan, parameter penyimpanan per bentuk muatan & alat lapangan, harga satuan "
+        "daya, aturan alat, tarif pelabuhan (bila sheet Tarif kosong), parameter penyimpanan per bentuk muatan & alat lapangan, harga satuan "
         "investasi. Ubah lewat sheet 'Parameter lanjutan' (jalur | nilai), mis. tariffs.classes[utama].labuh_domestic_"
         "rp_per_gt atau unit_prices[dermaga_mp].price_rp. Kode yang boleh dipakai ada di sheet Daftar.",
         "Skenario dan rencana selain rencana utama tidak ada di template — simpan sebagai file kasus JSON.",
@@ -483,6 +519,29 @@ def write_template(base: Case, case: Case | None = None) -> tuple[bytes, list[st
             for pt in t["tch_points"]:
                 for j, c in enumerate(TCH_COLS, 1):
                     st.cell(r, j, t["code"] if c.key == "ship_type" else pt.get(c.key))
+                r += 1
+
+    # sheet Tarif & Tarif tunda (opsional) — sesudah Pelabuhan
+    for k, (name, cols_) in enumerate(((TARIF, TARIF_COLS), (TUNDA, TUNDA_COLS))):
+        sx = wb.create_sheet(name, wb.sheetnames.index("Pelabuhan") + 1 + k)
+        for j, c in enumerate(cols_, 1):
+            h = sx.cell(1, j, c.key)
+            h.font, h.fill = Font(bold=True), HEAD
+            sx.cell(2, j, " · ".join(x for x in (c.unit, c.desc) if x) or None).font = GREY
+            sx.column_dimensions[get_column_letter(j)].width = max(12, min(26, len(c.key) + 2))
+            _validation(sx, j, c, lists)
+        sx.freeze_panes = f"B{FIRST_ROW}"
+    if case is not None:
+        tb = data["tariffs"]
+        for i, row in enumerate(tb["classes"], FIRST_ROW):
+            for j, c in enumerate(TARIF_COLS, 1):
+                wb[TARIF].cell(i, j, _get(row, c.key))
+        r = FIRST_ROW
+        for row in tb["classes"]:
+            for band, tug in zip(tb["tug_gt_bands"], row["tug"], strict=True):
+                vals = {_T: row[_T], "gt_min": band["gt_min"], "gt_max": band.get("gt_max")} | tug
+                for j, c in enumerate(TUNDA_COLS, 1):
+                    wb[TUNDA].cell(r, j, vals.get(c.key))
                 r += 1
 
     # sheet Kasus
@@ -703,6 +762,12 @@ def read_template(data: bytes, base: Case) -> tuple[Case, list[str]]:
         for code, pts in points.items():
             types_[code]["tch_points"] = pts
 
+    # Tarif & Tarif tunda (opsional): seluruh buku tarif diganti bila sheet Tarif berisi baris
+    if TARIF in wb.sheetnames:
+        crow = _read_table(wb[TARIF], TARIF_COLS, issues)
+        if crow.items:
+            _read_tariffs(wb, crow, out, issues)
+
     # Kasus & Parameter lanjutan (jalur | nilai)
     nullable = {r.path: r for r in kasus_rows(base)}
     for sheet in (KASUS, LANJUTAN):
@@ -738,6 +803,41 @@ def read_template(data: bytes, base: Case) -> tuple[Case, list[str]]:
     return case, warnings
 
 
+def _band_label(lo: float, hi: float | None) -> str:
+    return f"{lo:g}–{'' if hi is None else format(hi, 'g')}"
+
+
+def _read_tariffs(wb: Any, crow: _Rows, out: dict, issues: list[TemplateIssue]) -> None:
+    """Sheet Tarif (+ Tarif tunda) → `out["tariffs"]`; rentang GT = rentang yang muncul di Tarif tunda."""
+    classes: list[dict] = []
+    seen: set[str] = set()
+    for it, r in zip(crow.items, crow.excel_rows, strict=True):
+        code = it.get(_T)
+        if code in seen:
+            issues.append(TemplateIssue(sheet=TARIF, row=r, column="A", msg=f"kelas tarif '{code}' ganda"))
+        seen.add(code)
+        classes.append(it | {"tug": []})
+    trows = _read_table(wb[TUNDA], TUNDA_COLS, issues) if TUNDA in wb.sheetnames else _Rows()
+    bands = sorted({(it.get("gt_min"), it.get("gt_max")) for it in trows.items
+                    if isinstance(it.get("gt_min"), int | float)}, key=lambda b: b[0])
+    idx = {b: i for i, b in enumerate(bands)}
+    tug: dict[str, list[dict | None]] = {c.get(_T): [None] * len(bands) for c in classes}
+    for it, r in zip(trows.items, trows.excel_rows, strict=True):
+        code, b = it.pop(_T, None), (it.pop("gt_min", None), it.pop("gt_max", None))
+        if code not in tug:
+            issues.append(TemplateIssue(sheet=TUNDA, row=r, column="A",
+                                        msg=f"kelas tarif '{code}' tidak ada di sheet Tarif"))
+        elif b in idx:
+            tug[code][idx[b]] = it
+    for c in classes:
+        miss = [_band_label(lo, hi) for (lo, hi), t in zip(bands, tug[c.get(_T)], strict=True) if t is None]
+        if not bands or miss:
+            issues.append(TemplateIssue(sheet=TUNDA, msg=f"kelas '{c.get(_T)}': tarif tunda rentang GT "
+                                        f"{', '.join(miss) or '(belum ada)'} belum diisi"))
+        c["tug"] = [t for t in tug[c.get(_T)] if t is not None]
+    out["tariffs"] = {"classes": classes, "tug_gt_bands": [{"gt_min": lo, "gt_max": hi} for lo, hi in bands]}
+
+
 def _map_errors(e: ValidationError, tables: dict[str, tuple[Table, _Rows, list[Col]]]) -> list[TemplateIssue]:
     issues: list[TemplateIssue] = []
     for er in e.errors(include_url=False, include_input=False):
@@ -759,6 +859,9 @@ def _map_errors(e: ValidationError, tables: dict[str, tuple[Table, _Rows, list[C
                 break
         if hit:
             issues.append(hit)
+        elif loc and loc[0] == "tariffs":
+            row = FIRST_ROW + loc[2] if len(loc) > 2 and loc[1] == "classes" and isinstance(loc[2], int) else None
+            issues.append(TemplateIssue(sheet=TARIF, row=row, msg=f"{'.'.join(map(str, loc[3:])) or 'kelas'}: {er['msg']}"))
         elif len(loc) > 2 and loc[0] == "ship_types" and loc[2] == "tch_points":
             issues.append(TemplateIssue(sheet=TCH, msg=f"{'.'.join(map(str, loc[3:])) or 'titik'}: {er['msg']}"))
         elif not loc and "Case tidak valid" in er["msg"]:  # integritas lintas sheet: satu baris per masalah

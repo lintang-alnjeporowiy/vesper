@@ -61,6 +61,12 @@ def fuel_cost(litres: float, fuel: Fuel) -> float:
     return litres * fuel.price_rp_per_l
 
 
+def escalation(rate: float, year_index: int) -> float:
+    """`shipcost.escalation` — (1 + e)^(t−1), t = tahun operasi ke-t (year_index = t − 1); tahun pertama tanpa
+    eskalasi (K24 `Model Hitung Baru!C476`). e = 0 → 1."""
+    return (1.0 + rate) ** year_index if rate else 1.0
+
+
 # ─── TCH ────────────────────────────────────────────────────────────────────────────────────────
 def tch_regression(stype: ShipType) -> tuple[float, float]:
     """(slope a, intercept b) regresi linier kuadrat terkecil TCH USD/hari = a · ukuran + b (Excel SLOPE/INTERCEPT)."""

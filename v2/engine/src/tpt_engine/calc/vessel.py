@@ -19,18 +19,27 @@ def teu_capacity(ship: Ship, params: GlobalParams) -> int:
     return math.floor(params.teu_capacity_dwt_ratio * ship.dwt_t / params.teu_nominal_weight_t + 1e-9)
 
 
-def payload(ship: Ship, params: GlobalParams, ship_unit: str) -> float:
+def payload(ship: Ship, params: GlobalParams, ship_unit: str, density_t_m3: float | None = None,
+            ton_per_teu: float | None = None) -> float:
     """`vessel.payload` — muatan per call maksimum dalam satuan kapal.
 
     Satuan TEU (petikemas): kapasitas TEU efektif. Batas berat per TEU sudah dijamin NetMax (§5.1:
     tonPerTEU ≤ α·DWT/TEU − tare), jadi TEU·tonPerTEU ≤ α·DWT selalu terpenuhi.
-    Satuan ton: payload isian, bila kosong α·DWT (A8: α = payload_dwt_ratio, default 0,85).
+    Satuan ton: payload isian, bila kosong α·DWT (A8: α = payload_dwt_ratio, default 0,85); bila kapasitas
+    ruang muat V diisi dan massa jenis komoditas ρ diketahui: min(·, V·ρ) (Tahap 12c, K24 A50).
+    Mode berat per kapal (`teu_weight_mode = per_ship`, K24): TEU = min(TEU_k, ⌊α·DWT / w⌋), w = t/TEU + tare (flow
+    ton) atau berat nominal per TEU (flow TEU).
     """
     if ship_unit == "TEU":
-        return float(teu_capacity(ship, params))
-    if ship.payload_t is not None:
-        return ship.payload_t
-    return params.payload_dwt_ratio * ship.dwt_t
+        cap = teu_capacity(ship, params)
+        if params.teu_weight_mode == "per_ship":
+            w = ton_per_teu + params.container.tare_t if ton_per_teu else params.teu_nominal_weight_t
+            return float(min(cap, math.floor(params.teu_weight_dwt_ratio * ship.dwt_t / w + 1e-9)))
+        return float(cap)
+    w = ship.payload_t if ship.payload_t is not None else params.payload_dwt_ratio * ship.dwt_t
+    if ship.cargo_capacity_m3 is not None and density_t_m3:
+        return min(w, ship.cargo_capacity_m3 * density_t_m3)
+    return w
 
 
 def compatible(case: Case, flow: CargoFlow, ship: Ship) -> bool:

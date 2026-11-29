@@ -107,7 +107,7 @@ export default function S04Kapal() {
 
   return (
     <>
-      <ScreenHeader step={4} kind="input" title="Kandidat kapal" lead="Database kapal per tipe, tipe mana yang boleh membawa bentuk muatan apa, dan kenapa kapal gugur di rute tertentu." badge={<Badge kind="input">input K15 · {c.ships.length} kapal</Badge>} />
+      <ScreenHeader step={4} kind="input" title="Kandidat kapal" lead="Database kapal per tipe, tipe mana yang boleh membawa bentuk muatan apa, dan kenapa kapal gugur di rute tertentu." badge={<Badge kind="input">input {c.meta.id.split('-')[0].toUpperCase()} · {c.ships.length} kapal</Badge>} />
 
       <Split
         left={

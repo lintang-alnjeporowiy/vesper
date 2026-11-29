@@ -154,3 +154,30 @@ def test_fuel_choice_A6(case):
     a, b = base.values["shipcost.fuel_ae"]["in.damai"][0], mfo.values["shipcost.fuel_ae"]["in.damai"][0]
     assert b < a
     assert mfo.values["shipcost.fuel_ae_l"]["in.damai"][0] == pytest.approx(base.values["shipcost.fuel_ae_l"]["in.damai"][0] * 832 / 890)
+
+
+def test_shipping_escalation_components(case):
+    """Eskalasi biaya pelayaran (Tahap 12c, K24): th ke-t × (1 + e)^(t−1) hanya untuk komponen yang dipilih."""
+    base = calculate(case, ["shipcost"]).values
+    p = case.params.model_copy(update={"shipping_escalation": 0.01, "escalate_fuel": True, "escalate_tch": False,
+                                       "escalate_port": True})
+    esc = calculate(case.model_copy(update={"params": p}), ["shipcost"]).values
+    y = next(i for i, v in enumerate(base["shipcost.total"]["in.damai"]) if v > 0 and i > 0)
+    k = 1.01 ** y
+    for var, factor in (("shipcost.fuel_me", k), ("shipcost.fuel_ae", k), ("shipcost.port", k), ("shipcost.tch", 1.0),
+                        ("shipcost.port_call", k)):
+        assert esc[var]["in.damai"][y] == pytest.approx(base[var]["in.damai"][y] * factor), var
+    assert shipcost.escalation(0.01, 0) == 1.0 and shipcost.escalation(0.0, 7) == 1.0
+
+
+def test_payload_volume_limit(case):
+    """Kapasitas ruang muat (Tahap 12c, K24): payload ton = min(α·DWT atau override, V·ρ); tanpa V / ρ tidak berubah."""
+    ship = case.ships[0]
+    p = case.params
+    w = vessel.payload(ship, p, "ton")
+    small = ship.model_copy(update={"cargo_capacity_m3": w / 2})
+    assert vessel.payload(small, p, "ton", 0.8) == pytest.approx(w / 2 * 0.8)
+    assert vessel.payload(small, p, "ton", None) == pytest.approx(w)
+    big = ship.model_copy(update={"cargo_capacity_m3": w * 10})
+    assert vessel.payload(big, p, "ton", 0.8) == pytest.approx(w)
+    assert vessel.payload(small, p, "TEU", 0.8) == vessel.teu_capacity(small, p)

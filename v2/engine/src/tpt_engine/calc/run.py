@@ -252,7 +252,8 @@ def voyage_chain(case: Case, flow: CargoFlow, ship: Ship, equipment_id: str | No
     port = voyage.external_port(case, flow)
     route = next(r for r in case.routes if r.id == flow.route_id)
     feas = vessel.feasibility(case, flow, ship)
-    pay = vessel.payload(ship, p, unit)
+    com = next(c for c in case.commodities if c.id == flow.commodity_id)
+    pay = vessel.payload(ship, p, unit, com.density_t_m3, tpt if flow.unit == "ton" else None)
     neq = vessel.n_equipment(ship, case.equipment_rules, term.id)
     vb = vessel.ballast_speed(ship, p)
     r_kek = voyage.kek_rate(equip, flow, unit, tpt, p)
@@ -330,14 +331,20 @@ def cost_chain(case: Case, flow: CargoFlow, ship: Ship, ch: dict[str, Value], un
                                     f, f_me.density_kg_m3)
         ae_l = shipcost.fuel_litres(ae, s_ae, p.mcr, tsea[y], t_call, p.fuel_share_ae_sea, p.fuel_share_ae_port, f,
                                     f_ae.density_kg_m3)
+        esc = shipcost.escalation(p.shipping_escalation, y)
         me_rp, ae_rp = shipcost.fuel_cost(me_l, f_me), shipcost.fuel_cost(ae_l, f_ae)
-        tch = shipcost.tch_cost(rate, p.usd_rate, p.commission_days, ns[y])
+        if p.escalate_fuel:
+            me_rp, ae_rp = me_rp * esc, ae_rp * esc
+        tch = shipcost.tch_cost(rate, p.usd_rate, p.commission_days, ns[y]) * (esc if p.escalate_tch else 1.0)
         call = shipcost.ext_port_call(book, port, ship.gt, te[y], q[y], unit, p.usd_rate)
         if kek.port_charges == "tariff" and kek.tariff_class:
             k_call = shipcost.port_call_cost(book, kek.tariff_class, False, "beton", ship.gt, tk[y], q[y], unit,
                                              p.usd_rate)
             for k in PORT_PARTS:
                 setattr(call, k, getattr(call, k) + getattr(k_call, k))
+        if p.escalate_port and esc != 1.0:
+            for k in PORT_PARTS:
+                setattr(call, k, getattr(call, k) * esc)
         port_yr = call.total * f
         total = me_rp + ae_rp + tch + port_yr
         for k, v in (("shipcost.fuel_me_l", me_l), ("shipcost.fuel_ae_l", ae_l), ("shipcost.fuel_me", me_rp),

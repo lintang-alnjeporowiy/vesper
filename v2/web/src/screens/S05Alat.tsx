@@ -67,7 +67,7 @@ export default function S05Alat() {
 
   return (
     <>
-      <ScreenHeader step={5} kind="input" title="Alat bongkar muat" lead="Produktivitas alat menentukan port time di KEK, lalu RTD, berth-days, dan jumlah tambatan." badge={<Badge kind="input">input K15 · {c.equipment.length} alat</Badge>} />
+      <ScreenHeader step={5} kind="input" title="Alat bongkar muat" lead="Produktivitas alat menentukan port time di KEK, lalu RTD, berth-days, dan jumlah tambatan." badge={<Badge kind="input">input {c.meta.id.split('-')[0].toUpperCase()} · {c.equipment.length} alat</Badge>} />
 
       <Section title="Harbour mobile crane · dermaga MP" aside={<span className="flex items-center gap-3"><span className="font-mono text-[13px] text-abu">{hmc.length} alat</span><Button size="sm" onClick={() => addEq('HMC')}>Tambah alat</Button></span>}>
         <Table<Equipment>

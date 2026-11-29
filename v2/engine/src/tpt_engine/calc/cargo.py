@@ -23,7 +23,10 @@ def ceil_(x: float) -> int:
 
 
 def net_max(container: ContainerSpec, params: GlobalParams, dwt_t: float, teu_cap: int) -> float:
-    """`cargo.netmax` — NetMax = min(payload kontainer, α·DWT_k / TEU_k − tare) [t/TEU] (A8: α = teu_weight_dwt_ratio)."""
+    """`cargo.netmax` — NetMax = min(payload kontainer, α·DWT_k / TEU_k − tare) [t/TEU] (A8: α = teu_weight_dwt_ratio).
+    Mode per_ship (Tahap 12c, K24): payload kontainer saja — batas berat kapal diterapkan di `vessel.payload`."""
+    if params.teu_weight_mode == "per_ship":
+        return container.max_net_t
     by_ship = params.teu_weight_dwt_ratio * dwt_t / teu_cap - container.tare_t
     return min(container.max_net_t, by_ship)
 

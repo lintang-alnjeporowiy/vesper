@@ -2605,14 +2605,8 @@
           },
           "tariff_class": {
             "type": "string",
-            "enum": [
-              "utama",
-              "1",
-              "2",
-              "3",
-              "4",
-              "5"
-            ],
+            "maxLength": 40,
+            "minLength": 1,
             "title": "Tariff Class"
           },
           "berth_type": {
@@ -3039,6 +3033,32 @@
             "description": "terapkan eskalasi: harga tahun bangun t = harga dasar × (1 + e)^t, t = tahun bangun (th 0 = tahun harga satuan); Excel K15 tidak menerapkan (A27)",
             "default": false
           },
+          "shipping_escalation": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Shipping Escalation",
+            "description": "eskalasi biaya pelayaran per tahun operasi: biaya th ke-t × (1 + e)^(t−1), komponen dipilih escalate_* (K24: 1 %/th)",
+            "default": 0.0,
+            "unit": "/th"
+          },
+          "escalate_fuel": {
+            "type": "boolean",
+            "title": "Escalate Fuel",
+            "description": "eskalasi biaya pelayaran diterapkan ke biaya BBM",
+            "default": true
+          },
+          "escalate_tch": {
+            "type": "boolean",
+            "title": "Escalate Tch",
+            "description": "eskalasi biaya pelayaran diterapkan ke biaya time charter",
+            "default": false
+          },
+          "escalate_port": {
+            "type": "boolean",
+            "title": "Escalate Port",
+            "description": "eskalasi biaya pelayaran diterapkan ke jasa pelabuhan (labuh, pandu, tambat, tunda, B/M)",
+            "default": false
+          },
           "economic_life": {
             "$ref": "#/components/schemas/EconomicLife",
             "description": "umur ekonomis per kategori aset untuk beban modal (A31)"
@@ -3079,6 +3099,16 @@
             "minimum": 0.0,
             "title": "Teu Weight Dwt Ratio",
             "description": "α batas berat per TEU: NetMax = α·DWT/TEU − tare (A8)"
+          },
+          "teu_weight_mode": {
+            "type": "string",
+            "enum": [
+              "per_teu",
+              "per_ship"
+            ],
+            "title": "Teu Weight Mode",
+            "description": "per_teu (K15, A8): berat per TEU ≤ α·DWT/TEU − tare, kapal penuh TEU; per_ship (K24, Tahap 12c): kontainer diisi sampai payload kontainer, TEU per call = min(TEU_k, ⌊α·DWT / (t/TEU + tare)⌋), flow TEU memakai berat nominal per TEU",
+            "default": "per_teu"
           },
           "teu_capacity_dwt_ratio": {
             "type": "number",
@@ -3405,14 +3435,8 @@
             "anyOf": [
               {
                 "type": "string",
-                "enum": [
-                  "utama",
-                  "1",
-                  "2",
-                  "3",
-                  "4",
-                  "5"
-                ]
+                "maxLength": 40,
+                "minLength": 1
               },
               {
                 "type": "null"
@@ -5489,6 +5513,20 @@
             "description": "override; None = payload_dwt_ratio × DWT",
             "unit": "ton"
           },
+          "cargo_capacity_m3": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cargo Capacity M3",
+            "description": "kapasitas ruang muat (tangki/palka); bila diisi, payload ton ≤ kapasitas × massa jenis komoditas (K24)",
+            "unit": "m³"
+          },
           "teu_capacity": {
             "anyOf": [
               {
@@ -6073,14 +6111,8 @@
           },
           "tariff_class": {
             "type": "string",
-            "enum": [
-              "utama",
-              "1",
-              "2",
-              "3",
-              "4",
-              "5"
-            ],
+            "maxLength": 40,
+            "minLength": 1,
             "title": "Tariff Class"
           },
           "labuh_foreign_usd_per_gt": {
@@ -6247,9 +6279,9 @@
           },
           "size": {
             "type": "number",
-            "exclusiveMinimum": 0.0,
+            "minimum": 0.0,
             "title": "Size",
-            "description": "DWT atau TEU sesuai size_basis"
+            "description": "DWT atau TEU sesuai size_basis (batas bawah rentang boleh 0, K24)"
           },
           "usd_per_day": {
             "type": "number",

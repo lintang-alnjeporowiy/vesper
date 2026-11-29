@@ -1019,14 +1019,8 @@
           "$ref": "#/$defs/PortProductivity"
         },
         "tariff_class": {
-          "enum": [
-            "utama",
-            "1",
-            "2",
-            "3",
-            "4",
-            "5"
-          ],
+          "maxLength": 40,
+          "minLength": 1,
           "title": "Tariff Class",
           "type": "string"
         },
@@ -1348,6 +1342,32 @@
           "title": "Apply Escalation",
           "type": "boolean"
         },
+        "shipping_escalation": {
+          "default": 0.0,
+          "description": "eskalasi biaya pelayaran per tahun operasi: biaya th ke-t × (1 + e)^(t−1), komponen dipilih escalate_* (K24: 1 %/th)",
+          "minimum": 0,
+          "title": "Shipping Escalation",
+          "type": "number",
+          "unit": "/th"
+        },
+        "escalate_fuel": {
+          "default": true,
+          "description": "eskalasi biaya pelayaran diterapkan ke biaya BBM",
+          "title": "Escalate Fuel",
+          "type": "boolean"
+        },
+        "escalate_tch": {
+          "default": false,
+          "description": "eskalasi biaya pelayaran diterapkan ke biaya time charter",
+          "title": "Escalate Tch",
+          "type": "boolean"
+        },
+        "escalate_port": {
+          "default": false,
+          "description": "eskalasi biaya pelayaran diterapkan ke jasa pelabuhan (labuh, pandu, tambat, tunda, B/M)",
+          "title": "Escalate Port",
+          "type": "boolean"
+        },
         "economic_life": {
           "$ref": "#/$defs/EconomicLife",
           "description": "umur ekonomis per kategori aset untuk beban modal (A31)"
@@ -1388,6 +1408,16 @@
           "minimum": 0,
           "title": "Teu Weight Dwt Ratio",
           "type": "number"
+        },
+        "teu_weight_mode": {
+          "default": "per_teu",
+          "description": "per_teu (K15, A8): berat per TEU ≤ α·DWT/TEU − tare, kapal penuh TEU; per_ship (K24, Tahap 12c): kontainer diisi sampai payload kontainer, TEU per call = min(TEU_k, ⌊α·DWT / (t/TEU + tare)⌋), flow TEU memakai berat nominal per TEU",
+          "enum": [
+            "per_teu",
+            "per_ship"
+          ],
+          "title": "Teu Weight Mode",
+          "type": "string"
         },
         "teu_capacity_dwt_ratio": {
           "description": "kapasitas TEU default = ⌊rasio·DWT / berat nominal per TEU⌋",
@@ -1650,14 +1680,8 @@
         "tariff_class": {
           "anyOf": [
             {
-              "enum": [
-                "utama",
-                "1",
-                "2",
-                "3",
-                "4",
-                "5"
-              ],
+              "maxLength": 40,
+              "minLength": 1,
               "type": "string"
             },
             {
@@ -2749,6 +2773,21 @@
           "title": "Payload T",
           "unit": "ton"
         },
+        "cargo_capacity_m3": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "kapasitas ruang muat (tangki/palka); bila diisi, payload ton ≤ kapasitas × massa jenis komoditas (K24)",
+          "title": "Cargo Capacity M3",
+          "unit": "m³"
+        },
         "teu_capacity": {
           "anyOf": [
             {
@@ -3053,14 +3092,8 @@
           "title": "Note"
         },
         "tariff_class": {
-          "enum": [
-            "utama",
-            "1",
-            "2",
-            "3",
-            "4",
-            "5"
-          ],
+          "maxLength": 40,
+          "minLength": 1,
           "title": "Tariff Class",
           "type": "string"
         },
@@ -3231,8 +3264,8 @@
           "title": "Label"
         },
         "size": {
-          "description": "DWT atau TEU sesuai size_basis",
-          "exclusiveMinimum": 0,
+          "description": "DWT atau TEU sesuai size_basis (batas bawah rentang boleh 0, K24)",
+          "minimum": 0,
           "title": "Size",
           "type": "number"
         },

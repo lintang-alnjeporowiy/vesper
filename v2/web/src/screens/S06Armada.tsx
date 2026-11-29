@@ -70,7 +70,7 @@ export default function S06Armada() {
               <Badge kind="kode">{flow.cargo_form}</Badge>
             </div>
             <DefRow label="Komoditas">{commodityName(c, flow.commodity_id)}</DefRow>
-            <DefRow label="Rute">{shortPortName(port?.name ?? '')} ⇄ Batu Ampar · <Tv v="in.route.distance" ctx={ctx} className="font-mono">{num(routeDistance(c, flow.route_id), 1)} nm</Tv></DefRow>
+            <DefRow label="Rute">{shortPortName(port?.name ?? '')} ⇄ {c.meta.kek_port_name} · <Tv v="in.route.distance" ctx={ctx} className="font-mono">{num(routeDistance(c, flow.route_id), 1)} nm</Tv></DefRow>
             <DefRow label="Pelabuhan">
               <span className="font-mono">draft <Tv v="in.port.max_draft" ctx={ctx}>{num(port?.max_draft_m ?? 0, 1)} m</Tv> · dermaga <Tv v="in.port.longest_berth" ctx={ctx}>{port?.longest_berth_m ? `${num(port.longest_berth_m)} m` : '?'}</Tv></span>
             </DefRow>

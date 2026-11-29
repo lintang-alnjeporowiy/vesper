@@ -21,8 +21,10 @@ from tpt_engine.template.workbook import (
     LANJUTAN,
     PETUNJUK,
     TABLES,
+    TARIF,
     TCH,
     TEMPLATE_VERSION,
+    TUNDA,
     TemplateError,
     read_template,
     write_template,
@@ -211,3 +213,38 @@ def test_tch_sheet(k15, filled):
     assert any(i.sheet == TCH and "kapal_hantu" in i.msg for i in e.value.issues)
     c3, _ = read_template(edit(filled, lambda wb: wb.remove(wb[TCH])), k15)
     assert_same_results(k15, c3)
+
+
+def test_tariff_sheets(k15, filled):
+    """Sheet Tarif & Tarif tunda (Tahap 12c): berisi baris → seluruh buku tarif diganti (kode kelas bebas, mis. per
+    pelabuhan); rentang GT tunda tidak lengkap → galat; sheet dihapus (template lama) → acuan."""
+    def one_port_class(wb):
+        ws, wt = wb[TARIF], wb[TUNDA]
+        for r in range(FIRST_ROW + 1, ws.max_row + 1):  # sisakan kelas pertama, ganti kodenya
+            for c in range(1, ws.max_column + 1):
+                ws.cell(r, c).value = None
+        code = ws.cell(FIRST_ROW, 1).value
+        ws.cell(FIRST_ROW, 1, "pel.contoh")
+        ws.cell(FIRST_ROW, 2, 999.0)
+        for r in range(FIRST_ROW, wt.max_row + 1):
+            if wt.cell(r, 1).value == code:
+                wt.cell(r, 1, "pel.contoh")
+            else:
+                for c in range(1, wt.max_column + 1):
+                    wt.cell(r, c).value = None
+        wp = wb["Pelabuhan"]
+        col = next(c.column for c in wp[1] if c.value == "tariff_class")
+        for r in range(FIRST_ROW, wp.max_row + 1):
+            if wp.cell(r, 1).value:
+                wp.cell(r, col, "pel.contoh")
+
+    c2, _ = read_template(edit(filled, one_port_class), k15)
+    assert [t.tariff_class for t in c2.tariffs.classes] == ["pel.contoh"]
+    assert c2.tariffs.classes[0].labuh_domestic_rp_per_gt == 999.0
+    assert [(b.gt_min, b.gt_max) for b in c2.tariffs.tug_gt_bands] == [(b.gt_min, b.gt_max) for b in k15.tariffs.tug_gt_bands]
+    assert {p.tariff_class for p in c2.ports} == {"pel.contoh"}
+    with pytest.raises(TemplateError) as e:
+        read_template(edit(filled, lambda wb: wb[TUNDA].delete_rows(FIRST_ROW, 1)), k15)
+    assert any(i.sheet == TUNDA and "rentang GT" in i.msg for i in e.value.issues)
+    c3, _ = read_template(edit(filled, lambda wb: (wb.remove(wb[TARIF]), wb.remove(wb[TUNDA]))), k15)
+    assert c3.tariffs == k15.tariffs

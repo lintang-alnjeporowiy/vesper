@@ -35,6 +35,8 @@ class Rec(BaseModel):
 Rate = Annotated[float, Field(ge=0, le=1)]
 Pos = Annotated[float, Field(gt=0)]
 NonNeg = Annotated[float, Field(ge=0)]
+#: kode kelas tarif: kelas PP (utama, 1–5) atau kode bebas, mis. satu kelas per pelabuhan (K24, Tahap 12c)
+TariffCode = Annotated[str, Field(min_length=1, max_length=40)]
 
 # --------------------------------------------------------------------------------------------
 # Meta & horizon
@@ -132,6 +134,12 @@ class GlobalParams(Rec):
     escalation_equipment: NonNeg = F(unit="/th", desc="kenaikan harga alat")
     apply_escalation: bool = F(False, desc="terapkan eskalasi: harga tahun bangun t = harga dasar × (1 + e)^t, "
                                            "t = tahun bangun (th 0 = tahun harga satuan); Excel K15 tidak menerapkan (A27)")
+    shipping_escalation: NonNeg = F(0.0, unit="/th", desc="eskalasi biaya pelayaran per tahun operasi: biaya th ke-t × "
+                                                          "(1 + e)^(t−1), komponen dipilih escalate_* (K24: 1 %/th)")
+    escalate_fuel: bool = F(True, desc="eskalasi biaya pelayaran diterapkan ke biaya BBM")
+    escalate_tch: bool = F(False, desc="eskalasi biaya pelayaran diterapkan ke biaya time charter")
+    escalate_port: bool = F(False, desc="eskalasi biaya pelayaran diterapkan ke jasa pelabuhan (labuh, pandu, tambat, "
+                                        "tunda, B/M)")
     economic_life: EconomicLife = Field(default_factory=EconomicLife,
                                         description="umur ekonomis per kategori aset untuk beban modal (A31)")
     om_rate_infra: NonNeg = F(0.0, unit="/th", desc="O&M infrastruktur (dermaga, perairan, penyimpanan, pipa) per tahun "
@@ -141,6 +149,10 @@ class GlobalParams(Rec):
     ballast_speed_ratio: Pos = F(1.0, desc="V_ballast / Vs default (A5)")
     payload_dwt_ratio: Rate = F(desc="α payload: payload = α·DWT (A8)")
     teu_weight_dwt_ratio: Rate = F(desc="α batas berat per TEU: NetMax = α·DWT/TEU − tare (A8)")
+    teu_weight_mode: Literal["per_teu", "per_ship"] = F(
+        "per_teu", desc="per_teu (K15, A8): berat per TEU ≤ α·DWT/TEU − tare, kapal penuh TEU; per_ship (K24, Tahap "
+                        "12c): kontainer diisi sampai payload kontainer, TEU per call = min(TEU_k, ⌊α·DWT / (t/TEU + "
+                        "tare)⌋), flow TEU memakai berat nominal per TEU")
     teu_capacity_dwt_ratio: Rate = F(desc="kapasitas TEU default = ⌊rasio·DWT / berat nominal per TEU⌋")
     teu_nominal_weight_t: Pos = F(unit="ton/TEU", desc="berat nominal per TEU untuk kapasitas TEU default")
     berth_loa_min_ratio: Pos = F(desc="kapal layak bila dermaga terpanjang ≥ rasio × LOA (mis. 0,85)")
@@ -162,7 +174,7 @@ class CargoForm(Rec):
 
 class TchPoint(Rec):
     label: str | None = None
-    size: Pos = F(desc="DWT atau TEU sesuai size_basis")
+    size: NonNeg = F(desc="DWT atau TEU sesuai size_basis (batas bawah rentang boleh 0, K24)")
     usd_per_day: Pos = F(unit="USD/hari")
 
 
@@ -248,7 +260,7 @@ class ExternalPort(Rec):
     longest_berth_m: float | None = F(
         None, gt=0, unit="m", desc="dermaga terpanjang; batasan: ≥ params.berth_loa_min_ratio × LOA. None = tidak dicek")
     productivity: PortProductivity
-    tariff_class: Literal["utama", "1", "2", "3", "4", "5"]
+    tariff_class: TariffCode
     berth_type: Literal["beton", "dolphin"]
 
 
@@ -334,7 +346,7 @@ class KekSite(Rec):
     trestle_dredge: TrestleDredgeSpec
     waterside: WatersideConditions
     port_charges: Literal["none", "tariff"] = F("none", desc="TERSUS milik sendiri: tanpa jasa kepelabuhanan")
-    tariff_class: Literal["utama", "1", "2", "3", "4", "5"] | None = None
+    tariff_class: TariffCode | None = None
 
 
 # --------------------------------------------------------------------------------------------
@@ -357,6 +369,9 @@ class Ship(Rec):
     ballast_speed_kn: float | None = F(None, gt=0, unit="knot", desc="None = Vs × ballast_speed_ratio")
     dwt_t: Pos = F(unit="ton")
     payload_t: float | None = F(None, gt=0, unit="ton", desc="override; None = payload_dwt_ratio × DWT")
+    cargo_capacity_m3: float | None = F(
+        None, gt=0, unit="m³",
+        desc="kapasitas ruang muat (tangki/palka); bila diisi, payload ton ≤ kapasitas × massa jenis komoditas (K24)")
     teu_capacity: int | None = F(
         None, ge=1, unit="TEU",
         desc="override bila data riil diketahui; None = ⌊teu_capacity_dwt_ratio·DWT / teu_nominal_weight_t⌋")
@@ -409,7 +424,7 @@ class TugTariff(Rec):
 
 
 class TariffClassRow(Rec):
-    tariff_class: Literal["utama", "1", "2", "3", "4", "5"]
+    tariff_class: TariffCode
     labuh_foreign_usd_per_gt: NonNeg = F(unit="USD/GT/kunjungan")
     labuh_domestic_rp_per_gt: NonNeg = F(unit="Rp/GT/kunjungan")
     pandu_foreign_fixed_usd: NonNeg = F(unit="USD/gerakan")

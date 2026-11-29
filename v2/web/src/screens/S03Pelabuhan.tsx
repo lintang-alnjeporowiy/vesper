@@ -65,7 +65,7 @@ export default function S03Pelabuhan() {
         kind="input"
         title="Pelabuhan & rute"
         lead="Pelabuhan asal dan tujuan membatasi ukuran kapal lewat draft dan panjang dermaga."
-        badge={missing.length ? <Badge kind="asumsi">{missing.length} celah data</Badge> : <Badge kind="input">input K15</Badge>}
+        badge={missing.length ? <Badge kind="asumsi">{missing.length} celah data</Badge> : <Badge kind="input">input {c.meta.id.split('-')[0].toUpperCase()}</Badge>}
       />
 
       <Section title="Pelabuhan asal dan tujuan" aside={<span className="font-mono text-[13px] text-abu">{c.ports.length} pelabuhan · {c.ports.filter((p) => p.kind === 'domestic').length} domestik</span>}>
@@ -84,10 +84,10 @@ export default function S03Pelabuhan() {
             { key: 'k', head: 'Tarif', render: (p) => <span className="text-[13px] text-abu">{/^\d/.test(String(p.tariff_class)) ? `kelas ${p.tariff_class}` : p.tariff_class}</span> },
           ]}
         />
-        <Note>Jarak ke KEK = mil laut sekali jalan ke Batu Ampar (K15: sheet Rute, kolom X); pola round trip, jadi pergi = pulang. LOA maks = dermaga terpanjang ÷ {num(ratio, 2)} (turunan langsung, abu). {missing.map((p) => shortPortName(p.name)).join(', ')}: panjang dermaga belum ada datanya.</Note>
+        <Note>Jarak ke KEK = mil laut sekali jalan ke {c.meta.kek_port_name}; pola round trip, jadi pergi = pulang. LOA maks = dermaga terpanjang ÷ {num(ratio, 2)} (turunan langsung, abu). {missing.map((p) => shortPortName(p.name)).join(', ')}: panjang dermaga belum ada datanya.</Note>
       </Section>
 
-      <Section title="Jarak rute ke Batu Ampar" aside={<span className="text-[13px] text-abu">mil laut (NM) sekali jalan · diedit di tabel atas</span>}>
+      <Section title={`Jarak rute ke ${c.meta.kek_port_name}`} aside={<span className="text-[13px] text-abu">mil laut (NM) sekali jalan · diedit di tabel atas</span>}>
         <BarRows
           colors={[C.biru]}
           xUnit="NM"

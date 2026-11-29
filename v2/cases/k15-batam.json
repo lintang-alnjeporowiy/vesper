@@ -88,7 +88,8 @@
       "berth_loa_min_ratio": "Keputusan data K15 (2026-11-21): dermaga ≥ 85% LOA",
       "cargo_per_call_mode": "Model!N41 = D/F",
       "om_rate_infra": "Excel K15 tanpa O&M terminal; keputusan 2026-11-27: parameter, bawaan 0 (A31)",
-      "om_rate_equipment": "Excel K15 tanpa O&M terminal; keputusan 2026-11-27: parameter, bawaan 0 (A31)"
+      "om_rate_equipment": "Excel K15 tanpa O&M terminal; keputusan 2026-11-27: parameter, bawaan 0 (A31)",
+      "shipping_escalation": "Excel K15 tanpa eskalasi biaya pelayaran; parameter Tahap 12c (K24), bawaan 0"
     },
     "at_hours": 2.0,
     "wt_hours": 2.0,
@@ -300,7 +301,8 @@
       "max_gross_t": 24.0,
       "max_net_t": 22.1,
       "share_20ft": 1.0
-    }
+    },
+    "shipping_escalation": 0.0
   },
   "cargo_forms": [
     {

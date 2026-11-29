@@ -85,6 +85,10 @@ DESC: dict[str, str] = {
     # ── Kapal ──
     "in.ship.type": "Tipe kapal (general cargo, bulk carrier, tanker, kapal petikemas, LCT).",
     "in.ship.dwt": "Bobot mati kapal: total berat yang bisa dibawa (muatan + BBM + perbekalan).",
+    "in.param.teu_weight_mode": "Cara membatasi berat muatan petikemas: per TEU dari DWT/TEU kapal (K15) atau per kapal, kontainer diisi penuh lalu jumlah TEU per pelayaran dibatasi DWT (K24).",
+    "in.param.ship_escalation": "Kenaikan biaya pelayaran per tahun; tahun operasi pertama tanpa kenaikan.",
+    "in.param.ship_escalation_items": "Komponen biaya pelayaran yang ikut naik: BBM, time charter, jasa pelabuhan.",
+    "in.ship.cargo_capacity": "Volume ruang muat kapal (tangki/palka). Bila diisi, muatan per pelayaran tidak boleh melebihi volume × massa jenis komoditas.",
     "in.ship.payload": "Muatan bersih per pelayaran bila diketahui dari data kapal; bila kosong ditaksir α × DWT.",
     "in.ship.teu": "Kapasitas petikemas kapal dalam TEU.",
     "in.ship.loa": "Panjang keseluruhan kapal; menentukan kelayakan sandar, panjang tambatan, jumlah alat, dan dimensi kolam.",

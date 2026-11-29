@@ -90,7 +90,7 @@ export default function S08Terminal() {
 
   return (
     <>
-      <ScreenHeader step={8} kind="hasil" title="Terminal KEK · Batu Ampar" lead="Tambatan, alat, penyimpanan, dan perairan yang dibutuhkan armada terpilih." badge={res ? <Badge kind="dihitung">tambatan, alat, penyimpanan, perairan & investasi dihitung</Badge> : <PH>placeholder · API tidak aktif</PH>} />
+      <ScreenHeader step={8} kind="hasil" title={`Terminal KEK · ${c.meta.kek_port_name}`} lead="Tambatan, alat, penyimpanan, dan perairan yang dibutuhkan armada terpilih." badge={res ? <Badge kind="dihitung">tambatan, alat, penyimpanan, perairan & investasi dihitung</Badge> : <PH>placeholder · API tidak aktif</PH>} />
 
       <div className="flex w-full gap-8 border-y border-garis py-4">
         <div className="flex w-[300px] shrink-0 flex-col gap-2">

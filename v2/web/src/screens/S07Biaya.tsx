@@ -75,7 +75,7 @@ export default function S07Biaya() {
         <Slider label="Kurs (I7)" value={usd.value} min={12000} max={20000} step={50} display={num(usd.value)} onChange={usd.onChange} />
       </div>
       <Note>
-        Geser untuk melihat efek <Tv v="in.param.fuel_price">harga BBM</Tv> dan <Tv v="in.param.usd_rate">kurs</Tv> (TCH dan tarif pelabuhan luar negeri dalam USD); engine menghitung ulang langsung. Tarif pelabuhan per kelas diedit di layar 3. Jenis BBM ME & AE = HSD (A6).
+        Geser untuk melihat efek <Tv v="in.param.fuel_price">harga BBM</Tv> dan <Tv v="in.param.usd_rate">kurs</Tv> (TCH dan tarif pelabuhan luar negeri dalam USD); engine menghitung ulang langsung. Tarif pelabuhan per kelas diedit di layar 3. Jenis BBM ME = {c.params.me_fuel}, AE = {c.params.ae_fuel} (A6).
       </Note>
 
       <KpiStrip
