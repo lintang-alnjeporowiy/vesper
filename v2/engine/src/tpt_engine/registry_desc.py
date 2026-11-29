@@ -244,6 +244,7 @@ DESC: dict[str, str] = {
     "opt.active_constraints": "Batasan yang menentukan solusi: kapal murah yang gugur di pelabuhan, kapal penentu kedalaman, BOR, batas alat per tambatan, batas mode perairan.",
     "in.scenario": "Daftar skenario kasus: perubahan parameter (mis. harga HSD +20 %) dan rencana yang dipakai, untuk dibandingkan di layar 11.",
     "scn.kpi": "Indikator utama tiap skenario (NPV, unit cost, investasi, kapal, tambatan) untuk dibandingkan berdampingan.",
+    "rpt.summary": "Ringkasan hasil per fase (pendek, menengah, panjang) seperti sheet Rangkuman: tambatan, muatan, lapangan, armada, biaya, investasi, NPV — untuk laporan & export.",
     "sens.tornado": "Seberapa besar NPV bergeser bila satu parameter naik/turun dalam rentangnya, rencana tetap — parameter teratas paling berpengaruh.",
     "opt.candidate": "Satu kombinasi flow × kapal layak × alat B/M terminal yang masuk ruang keputusan optimizer; kombinasi gagal dibuang dengan alasannya.",
     "opt.pv_ship": "Nilai sekarang biaya pelayaran satu kandidat selama periode tinjauan — bagian objektif yang terpisah per flow.",

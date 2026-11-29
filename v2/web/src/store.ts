@@ -140,6 +140,10 @@ interface PlannerState {
   loadScenario: (r: ScenarioResult) => void
   /** Kembali ke kasus kerja sebelum skenario dimuat. */
   restoreCase: () => void
+  /** Kasus kerja seperti dikirim ke API (plans[0] = pilihan manual UI). */
+  workCase: () => Case
+  /** Buka kasus (import JSON): kasus kerja, baseline, kapal dari plans[0]; hasil optimasi/skenario lama dibuang. */
+  openCase: (c: Case) => void
   setScreen: (n: number) => void
   setYear: (y: number) => void
   setFlow: (id: string) => void
@@ -271,6 +275,14 @@ export const usePlanner = create<PlannerState>((set, get) => ({
     const prev = get().scenarioPrev
     if (!prev) return
     set({ caseData: prev.caseData, dirty: prev.dirty, shipByFlow: prev.shipByFlow, shipByFlowPhase: prev.shipByFlowPhase, activeScenario: null, scenarioPrev: undefined })
+  },
+  workCase: () => withManualPlan(get()),
+  openCase: (c) => {
+    const p = c.plans?.[0]
+    set({
+      caseData: c, baseline: c, dirty: {}, shipByFlow: { ...(p?.ship_by_flow ?? {}) }, shipByFlowPhase: { ...(p?.ship_by_flow_phase ?? {}) },
+      flowId: c.flows[0]?.id ?? '', optim: { status: 'idle' }, scen: { status: 'idle' }, sens: { status: 'idle' }, activeScenario: null, scenarioPrev: undefined,
+    })
   },
   restoreManual: () => {
     const { optim, setInput } = get()

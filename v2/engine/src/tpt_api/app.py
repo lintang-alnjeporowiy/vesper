@@ -7,15 +7,21 @@ Skema OpenAPI → `web/src/api/openapi.ts` lewat `tools/export_openapi.py` + `np
 from __future__ import annotations
 
 import os
+import re
+from datetime import date
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException
+from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
 
 from tpt_engine.calc.run import MODULES, CalcResult, CompareResult, Module, calculate, compare
 from tpt_engine.domain import Case, load_case
 from tpt_engine.optimizer.service import OptimizeOptions, OptimizeRequest, OptimizeResult, optimize_case
+from tpt_engine.report.summary import Summary, build_summary
+from tpt_engine.report.trace import to_csv, trace_rows
+from tpt_engine.report.xlsx import workbook
 from tpt_engine.scenario.compare import ScenarioRequest, ScenarioResponse, evaluate_scenarios
 from tpt_engine.scenario.sensitivity import SensRequest, SensResponse, sensitivity
 
@@ -23,7 +29,7 @@ CASES_DIR = Path(os.environ.get("TPT_CASES_DIR") or Path(__file__).resolve().par
 
 app = FastAPI(
     title="Vesper API",
-    version="0.7.0",
+    version="0.8.0",
     description="Engine perencanaan transportasi laut (TPT). Hasil /calculate berkunci id variabel registry.",
     separate_input_output_schemas=False,
 )
@@ -53,6 +59,38 @@ class CompareRequest(BaseModel):
     plan_id: str | None = None
     ship_by_flow: dict[str, str] | None = None
     equipment_by_terminal: dict[str, str] | None = None
+
+
+class ReportRequest(BaseModel):
+    case: Case = Field(description="kasus kerja (plans[0] = rencana manual UI); dihitung ulang dengan calculate()")
+    scenarios: ScenarioResponse | None = Field(None, description="hasil /scenarios terakhir layar 11 (lembar Skenario)")
+    sensitivity: SensResponse | None = Field(None, description="hasil /sensitivity terakhir layar 11 (tornado)")
+    label: str = Field("kasus", description="bagian nama file: 'kasus' atau id skenario yang dimuat")
+
+
+class FieldError(BaseModel):
+    loc: list[str | int] = Field(description="jalur field di file kasus")
+    msg: str
+
+
+class CaseInvalid(BaseModel):
+    detail: list[FieldError]
+
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def _filename(case: Case, label: str, ext: str) -> str:
+    """`<meta.id>_<skenario|kasus>_<YYYY-MM-DD>.<ext>` (karakter aman saja)."""
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "-", f"{case.meta.id}_{label or 'kasus'}").strip("-")
+    return f"{safe}_{date.today().isoformat()}.{ext}"
+
+
+def _calc_all(case: Case) -> CalcResult:
+    try:
+        return calculate(case, list(MODULES))
+    except (ValueError, KeyError) as e:
+        raise HTTPException(422, str(e)) from e
 
 
 class Health(BaseModel):
@@ -88,6 +126,18 @@ def get_case(case_id: str) -> Case:
     if "/" in case_id or "\\" in case_id or not p.is_file():
         raise HTTPException(404, f"kasus '{case_id}' tidak ditemukan")
     return load_case(p)
+
+
+@app.post("/api/cases/validate", response_model=Case, tags=["cases"],
+          responses={422: {"model": CaseInvalid, "description": "file kasus tidak valid: galat per field"}})
+def validate_case(body: Annotated[dict[str, Any], Body(description="isi file kasus JSON")]) -> Case:
+    """Import JSON (layar 0): validasi penuh skema & integritas Case; galat dikembalikan per field."""
+    try:
+        return Case.model_validate(body)
+    except ValidationError as e:
+        errs = [FieldError(loc=[str(x) if not isinstance(x, int) else x for x in er["loc"]], msg=er["msg"])
+                for er in e.errors(include_url=False, include_input=False)]
+        raise HTTPException(422, [x.model_dump() for x in errs]) from e
 
 
 @app.post("/api/calculate", response_model=CalcResult, tags=["calc"])
@@ -127,6 +177,32 @@ def post_scenarios(req: ScenarioRequest) -> ScenarioResponse:
                                   time_limit=req.time_limit)
     except (ValueError, KeyError) as e:
         raise HTTPException(422, str(e)) from e
+
+
+@app.post("/api/report", response_model=Summary, tags=["report"])
+def post_report(req: ReportRequest) -> Summary:
+    """Rangkuman per fase ala sheet Rangkuman (layar 11, cetak/PDF), dari calculate() lengkap atas kasus kerja."""
+    return build_summary(req.case, _calc_all(req.case), scenarios=req.scenarios, sensitivity=req.sensitivity)
+
+
+@app.post("/api/export/xlsx", tags=["report"], response_class=Response,
+          responses={200: {"content": {XLSX: {}}, "description": "workbook .xlsx"}})
+def post_export_xlsx(req: ReportRequest) -> Response:
+    """Export Excel: Rangkuman, Armada, Biaya, Investasi, Skenario, Asumsi & audit, Jejak (nilai, bukan rumus)."""
+    res = _calc_all(req.case)
+    s = build_summary(req.case, res, scenarios=req.scenarios, sensitivity=req.sensitivity)
+    name = _filename(req.case, req.label, "xlsx")
+    return Response(workbook(req.case, res, s), media_type=XLSX,
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@app.post("/api/export/trace", tags=["report"], response_class=Response,
+          responses={200: {"content": {"text/csv": {}}, "description": "jejak perhitungan CSV"}})
+def post_export_trace(req: ReportRequest) -> Response:
+    """Jejak perhitungan CSV: semua variabel × kunci × tahun dari calculate() + metadata registry."""
+    name = _filename(req.case, req.label, "csv")
+    return Response(to_csv(trace_rows(_calc_all(req.case))), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @app.post("/api/sensitivity", response_model=SensResponse, tags=["scenario"])

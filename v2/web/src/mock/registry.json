@@ -3248,7 +3248,8 @@
         "voyage.q",
         "voyage.consumption",
         "shipcost.unit",
-        "storage.throughput"
+        "storage.throughput",
+        "rpt.summary"
       ],
       "lane": 2,
       "depth": 5,
@@ -3854,7 +3855,8 @@
       "dependents": [
         "voyage.utilization",
         "shipcost.tch",
-        "scn.kpi"
+        "scn.kpi",
+        "rpt.summary"
       ],
       "lane": 4,
       "depth": 12,
@@ -4219,7 +4221,8 @@
         "agg.flow_cost",
         "agg.tc",
         "opt.candidate",
-        "opt.pv_ship"
+        "opt.pv_ship",
+        "rpt.summary"
       ],
       "lane": 5,
       "depth": 14,
@@ -4353,7 +4356,8 @@
         "invest.berth",
         "invest.waterside",
         "agg.shared",
-        "scn.kpi"
+        "scn.kpi",
+        "rpt.summary"
       ],
       "lane": 6,
       "depth": 11,
@@ -4538,7 +4542,8 @@
       "impl": "storage:cy_area",
       "dependents": [
         "invest.storage",
-        "agg.shared"
+        "agg.shared",
+        "rpt.summary"
       ],
       "lane": 6,
       "depth": 10,
@@ -5212,7 +5217,8 @@
         "storage.pipeline",
         "waterside.tip_depth",
         "waterside.cost",
-        "invest.waterside"
+        "invest.waterside",
+        "rpt.summary"
       ],
       "lane": 7,
       "depth": 12,
@@ -5401,7 +5407,8 @@
         "agg.capital",
         "agg.om",
         "opt.npv",
-        "scn.kpi"
+        "scn.kpi",
+        "rpt.summary"
       ],
       "lane": 8,
       "depth": 13,
@@ -5533,7 +5540,8 @@
         "agg.capital",
         "agg.om",
         "opt.npv",
-        "scn.kpi"
+        "scn.kpi",
+        "rpt.summary"
       ],
       "lane": 8,
       "depth": 12,
@@ -5847,7 +5855,8 @@
       "dependents": [
         "obj.npv",
         "scn.kpi",
-        "sens.tornado"
+        "sens.tornado",
+        "rpt.summary"
       ],
       "lane": 8,
       "depth": 18,
@@ -5882,7 +5891,8 @@
       "dependents": [
         "agg.pv_uc",
         "scn.kpi",
-        "sens.tornado"
+        "sens.tornado",
+        "rpt.summary"
       ],
       "lane": 8,
       "depth": 20,
@@ -5946,7 +5956,7 @@
       "dependents": [],
       "lane": 8,
       "depth": 22,
-      "topo": 227
+      "topo": 228
     },
     {
       "id": "agg.lcu",
@@ -6366,6 +6376,40 @@
       "lane": 8,
       "depth": 21,
       "topo": 226
+    },
+    {
+      "id": "rpt.summary",
+      "label": "Rangkuman per fase",
+      "unit": "Rp | unit | m | t | TEU",
+      "scope": "report",
+      "kind": "metric",
+      "formula": "blok ala sheet Rangkuman per tahap horizon.phases: nilai tahun terakhir fase (tambatan, throughput, lapangan, kapal) atau Σ dalam fase (biaya pelayaran, investasi, TC); NPV, anuitas & levelized; audit A1–A34 terdampak",
+      "deps": [
+        "cargo.demand_unit",
+        "terminal.n_berth",
+        "storage.cy",
+        "voyage.n_ship",
+        "shipcost.total",
+        "waterside.trestle_len",
+        "invest.berth",
+        "invest.storage",
+        "agg.tc",
+        "agg.uc"
+      ],
+      "excel_ref": "Rangkuman!B1:EE35",
+      "section": "9.5",
+      "audit": [
+        "A34"
+      ],
+      "screens": [
+        11
+      ],
+      "desc": "Ringkasan hasil per fase (pendek, menengah, panjang) seperti sheet Rangkuman: tambatan, muatan, lapangan, armada, biaya, investasi, NPV — untuk laporan & export.",
+      "impl": "report.summary:build_summary",
+      "dependents": [],
+      "lane": 8,
+      "depth": 21,
+      "topo": 227
     },
     {
       "id": "opt.enum",

@@ -55,6 +55,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cases/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate Case
+         * @description Import JSON (layar 0): validasi penuh skema & integritas Case; galat dikembalikan per field.
+         */
+        post: operations["validate_case_api_cases_validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/calculate": {
         parameters: {
             query?: never;
@@ -127,6 +147,66 @@ export interface paths {
          * @description KPI berdampingan untuk kasus aktif dan skenario kasus (override + rencana, optimasi ulang bila diminta).
          */
         post: operations["post_scenarios_api_scenarios_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Report
+         * @description Rangkuman per fase ala sheet Rangkuman (layar 11, cetak/PDF), dari calculate() lengkap atas kasus kerja.
+         */
+        post: operations["post_report_api_report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Export Xlsx
+         * @description Export Excel: Rangkuman, Armada, Biaya, Investasi, Skenario, Asumsi & audit, Jejak (nilai, bukan rumus).
+         */
+        post: operations["post_export_xlsx_api_export_xlsx_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Export Trace
+         * @description Jejak perhitungan CSV: semua variabel × kunci × tahun dari calculate() + metadata registry.
+         */
+        post: operations["post_export_trace_api_export_trace_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -236,6 +316,18 @@ export interface components {
              * @enum {string}
              */
             status: "dari_excel" | "asumsi" | "perlu_konfirmasi" | "dikonfirmasi";
+        };
+        /** AuditItem */
+        AuditItem: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+            /**
+             * Vars
+             * @description variabel rangkuman yang terdampak
+             */
+            vars: string[];
         };
         /** BathyPoint */
         BathyPoint: {
@@ -613,6 +705,11 @@ export interface components {
              * @default []
              */
             assumptions: components["schemas"]["Assumption"][];
+        };
+        /** CaseInvalid */
+        CaseInvalid: {
+            /** Detail */
+            detail: components["schemas"]["FieldError"][];
         };
         /** CaseMeta */
         CaseMeta: {
@@ -1111,6 +1208,16 @@ export interface components {
              * @default []
              */
             notes: string[];
+        };
+        /** FieldError */
+        FieldError: {
+            /**
+             * Loc
+             * @description jalur field di file kasus
+             */
+            loc: (string | number)[];
+            /** Msg */
+            msg: string;
         };
         /** FlowExplain */
         FlowExplain: {
@@ -1923,6 +2030,15 @@ export interface components {
             /** End Year */
             end_year: number;
         };
+        /** PhaseCol */
+        PhaseCol: {
+            /** Name */
+            name: string;
+            /** Start Year */
+            start_year: number;
+            /** End Year */
+            end_year: number;
+        };
         /** Plan */
         Plan: {
             /**
@@ -2079,6 +2195,21 @@ export interface components {
              * @enum {string}
              */
             unit: "t/h" | "box/h";
+        };
+        /** ReportRequest */
+        ReportRequest: {
+            /** @description kasus kerja (plans[0] = rencana manual UI); dihitung ulang dengan calculate() */
+            case: components["schemas"]["Case"];
+            /** @description hasil /scenarios terakhir layar 11 (lembar Skenario) */
+            scenarios?: components["schemas"]["ScenarioResponse"] | null;
+            /** @description hasil /sensitivity terakhir layar 11 (tornado) */
+            sensitivity?: components["schemas"]["SensResponse"] | null;
+            /**
+             * Label
+             * @description bagian nama file: 'kasus' atau id skenario yang dimuat
+             * @default kasus
+             */
+            label: string;
         };
         /** Route */
         Route: {
@@ -2482,6 +2613,111 @@ export interface components {
              * @default []
              */
             yard_equipment: components["schemas"]["YardEquipment"][];
+        };
+        /** SumBlock */
+        SumBlock: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Rows */
+            rows: components["schemas"]["SumRow"][];
+            /** Note */
+            note?: string | null;
+            /**
+             * Pivot
+             * @description ringkas: satu baris per kelompok, kolom per item (cetak)
+             * @default false
+             */
+            pivot: boolean;
+        };
+        /** SumRow */
+        SumRow: {
+            /** Label */
+            label: string;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /**
+             * Var
+             * @description id variabel registry (jejak)
+             */
+            var?: string | null;
+            /**
+             * Key
+             * @description kunci konteks hasil engine (flow, terminal, ...)
+             */
+            key?: string | null;
+            /**
+             * Agg
+             * @description end = nilai tahun terakhir fase; sum = Σ dalam fase; value = skalar; text = teks
+             * @enum {string}
+             */
+            agg: "end" | "sum" | "value" | "text";
+            /**
+             * Values
+             * @description satu nilai per fase
+             */
+            values: (number | string | null)[];
+            /**
+             * Total
+             * @description Σ horizon (sum) atau nilai tunggal (value)
+             */
+            total?: number | string | null;
+            /**
+             * Audit
+             * @description temuan audit Excel yang menggeser angka ini (A1–A34)
+             * @default []
+             */
+            audit: string[];
+            /**
+             * Group
+             * @description kelompok baris (flow, terminal, jenis) — subjudul / baris pivot
+             */
+            group?: string | null;
+            /**
+             * Item
+             * @description label pendek di dalam kelompok — kolom pivot
+             */
+            item?: string | null;
+        };
+        /** Summary */
+        Summary: {
+            /** Case Id */
+            case_id: string;
+            /** Case Name */
+            case_name: string;
+            /** Location */
+            location?: string | null;
+            /**
+             * Generated
+             * @description tanggal dibuat (ISO)
+             */
+            generated: string;
+            /** Plan Id */
+            plan_id?: string | null;
+            /** Plan Name */
+            plan_name?: string | null;
+            /** Phases */
+            phases: components["schemas"]["PhaseCol"][];
+            /** Blocks */
+            blocks: components["schemas"]["SumBlock"][];
+            kpi: components["schemas"]["Kpi"];
+            /** Audit */
+            audit: components["schemas"]["AuditItem"][];
+            /** Assumptions */
+            assumptions: components["schemas"]["Assumption"][];
+            /** @description hasil layar 11 terakhir (bila dikirim) */
+            scenarios?: components["schemas"]["ScenarioResponse"] | null;
+            /** @description tornado layar 11 terakhir (bila dikirim) */
+            sensitivity?: components["schemas"]["SensResponse"] | null;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
         };
         /** TariffBook */
         TariffBook: {
@@ -3173,6 +3409,41 @@ export interface operations {
             };
         };
     };
+    validate_case_api_cases_validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            /** @description file kasus tidak valid: galat per field */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseInvalid"];
+                };
+            };
+        };
+    };
     post_calculate_api_calculate_post: {
         parameters: {
             query?: never;
@@ -3292,6 +3563,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScenarioResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_report_api_report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Summary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_export_xlsx_api_export_xlsx_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            /** @description workbook .xlsx */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_export_trace_api_export_trace_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            /** @description jejak perhitungan CSV */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
                 };
             };
             /** @description Validation Error */

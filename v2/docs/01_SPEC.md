@@ -468,7 +468,7 @@ Shell: sidebar kiri = langkah pengerjaan (1–10, dengan status ✓/⚠/placehol
 
 | # | Layar | Isi utama | Interaksi kunci |
 |---|---|---|---|
-| 0 | **Beranda** | daftar kasus, kasus contoh (K15 Batam, K21 Gresik, K24 Palu), import/export | buka/duplikat kasus |
+| 0 | **Beranda** | daftar kasus, kasus contoh (K15 Batam, K21 Gresik, K24 Palu), import JSON tervalidasi engine & export JSON kasus kerja (Tahap 11, §9.5; import workbook Excel = Tahap 12) | buka/duplikat kasus |
 | 1 | **Soal & Asumsi** | identitas KEK, periode, parameter global (§4.1), tarif | ubah parameter → badge "perlu hitung ulang" |
 | 2 | **Tenant & Muatan** | tabel tenant; flow in/out; aturan konversi; kalkulator ton/TEU; grafik proyeksi 20 th | I4, I5 |
 | 3 | **Pelabuhan & Rute** | pelabuhan asal/tujuan (draft, LOA, prod.), jarak; peta skematik; tapak KEK + profil batimetri | I8 |
@@ -479,7 +479,7 @@ Shell: sidebar kiri = langkah pengerjaan (1–10, dengan status ✓/⚠/placehol
 | 8 | **Terminal KEK** | tambatan MP/CC & BOR per tahun; jumlah alat; penyimpanan per komoditas; truk dermaga–lapangan; kapal penentu & kedalaman perlu; alur & kolam; trestle vs keruk (grafik batimetri + garis kedalaman perlu per terminal + x*, tiga opsi); staging | I6, I8 |
 | 9 | **Investasi & Ringkasan Biaya** | jadwal investasi per tahun; total cost; unit cost; PV; anuitas | I9 |
 | 10 | **Optimasi** | objektif, variabel yang dioptimasi, batasan on/off → jalankan → konvergensi, optimum per mode, hasil vs manual, pakai solusi, penjelasan per flow (§6.5, dihitung sejak Tahap 9c) | P6 |
-| 11 | **Skenario & Laporan** | bandingkan skenario (KPI berdampingan, dihitung sejak Tahap 10, §9.4), sensitivitas (tornado), rangkuman ala sheet `Rangkuman`, export Excel/PDF (Tahap 11) | I4, I6, I7, I9 |
+| 11 | **Skenario & Laporan** | bandingkan skenario (KPI berdampingan, dihitung sejak Tahap 10, §9.4), sensitivitas (tornado), rangkuman per fase ala sheet `Rangkuman` + export Excel / PDF (cetak) / JSON / jejak CSV (dihitung sejak Tahap 11, §9.5) | I4, I6, I7, I9 |
 | 12 | **Peta variabel** (grup sidebar *Telusur*) | graf seluruh registry: kolom input kiri, lajur per modul, posisi horizontal = tingkat dependensi; input ringkas (per entitas) / rinci (per atribut); filter *hanya rantai terpilih*, cari; kanvas **seret = geser, roda = zoom di titik kursor, klik ganda = perbesar**, tombol −/%/+/*Paskan* (20–200 %), simpul terpilih di luar layar digeser ke tengah; tombol **Ruang**: sembunyikan menu kiri (hanya di layar ini) dan tutup laci (memilih simpul tidak membuka laci yang sudah ditutup); tombol I1–I9 | klik simpul → sorot hulu/hilir + laci jejak |
 
 **Konvensi visual (wireframe 2a, `design/wireframe-2a.fig`, draf menunggu review):**
@@ -525,7 +525,7 @@ Setiap layar di tahap UI-first menampilkan data K15 (dari JSON contoh) dan angka
 | Optimizer | **HiGHS** via `highspy` | MILP optimum global |
 | Tipe bersama | OpenAPI dari FastAPI → `openapi-typescript` | tipe TS di UI selalu sinkron dengan Pydantic |
 | Persistensi | file JSON kasus di `v2/cases/` (+ upload/download) | tanpa database |
-| Excel | openpyxl (ekstraksi K15; import workbook nanti) | |
+| Excel | openpyxl — dependensi runtime sejak Tahap 11 (export .xlsx); juga ekstraksi K15, import workbook di Tahap 12 | |
 | Lingkungan | `uv` (Python 3.13) + Node | keduanya sudah ada di mesin ini |
 
 Selama Tahap 2–3 (UI placeholder) web membaca JSON kasus langsung sebagai mock, jadi UI bisa jalan tanpa backend.
@@ -552,10 +552,11 @@ v2/
 │  ├─ src/tpt_engine/registry.py, trace.py
 │  ├─ src/tpt_engine/optimizer/  candidates, evaluate, enumerate (Tahap 9a), milp (highspy), service (/optimize) (9b)
 │  ├─ src/tpt_engine/scenario/   overrides, compare (KPI skenario), sensitivity (tornado) (Tahap 10)
+│  ├─ src/tpt_engine/report/     summary (rangkuman per fase), xlsx (export Excel), trace (jejak CSV) (Tahap 11)
 │  ├─ src/tpt_api/               FastAPI (app.py; rute /api/*)
 │  └─ tests/                     unit + golden K15
 ├─ web/             (Vite) src/api (openapi.json → openapi.ts via openapi-typescript, case.ts alias tipe, client.ts), src/screens/S00..S12,
-│                   src/components (ui, shell, trace), src/charts, src/lib (case, format, registry),
+│                   src/components (ui, shell, trace, Report), src/charts, src/lib (case, engine, format, registry, report),
 │                   src/mock (case + placeholders + registry.json), src/store.ts (Zustand)
 └─ tools/           extract_k15.py (pemetaan sel khusus K15), export_schema.py, dump_registry.py (registry → web/src/mock/registry.json),
                     export_openapi.py (OpenAPI → web/src/api/openapi.json), check.ps1 (semua cek), dev.ps1 (jalankan API + web lokal),
@@ -602,6 +603,20 @@ Registry diekspos lewat `/registry`; hasil `/calculate` membawa nilai + `deps` a
 **Validasi** (`tests/test_scenario.py`): override set/scale/add + pemilih kunci & wildcard = edit manual (kasus asal tidak berubah, perubahan berantai), galat jalur/nilai/validasi; integritas (basis tak dikenal, siklus, id ganda); skenario bawaan K15 (Evolver = kasus aktif = Rp 105,179 T; Optimum v2 = Rp 102,628 T, keruk; HSD +20 % mewarisi rencana optimum, NPV naik, satu perubahan); KPI = calculate() langsung; rantai basis + rencana tersimpan + galat per skenario; tornado (titik nol = basis, BBM ↑ → NPV ↑, discount ↑ → NPV ↓, discount 12 % = Rp 88,00 T = layar 9 I9, growth ↑ → NPV ↑, urut); API.
 
 **Hasil K15:** Evolver Rp 105,179 T · Optimum v2 Rp 102,628 T (−2,43 %) · HSD +20 % dari optimum Rp 113,607 T (+8,01 % vs Evolver; +10,70 % vs optimum); evaluasi tiga skenario ±4 s (optimasi ulang). Tornado (rencana Evolver, ±0,15 s): discount rate 8–12 % +21,08 / −16,33 %, BBM ±20 % ∓10,72 %, growth ±1 pp −5,43 / +4,66 %, tarif pelabuhan ±3,32 %, kurs ±2,81 %, produktivitas alat +0,70 / −0,44 %, harga investasi ±0,51 %, BOR maks +0,01 / 0 %. Verifikasi browser: tabel KPI (Δ −2,43 % & +8,01 %), tornado terurut, muat HSD +20 % lewat bar atas → layar 9 Rp 113,61 T (5 input berubah), kembali ke kasus → Rp 105,18 T tanpa input berubah; skenario baru dari kasus aktif + kurs +10 % → Rp 108,132 T (+2,81 % = titik tornado kurs).
+
+
+### 9.5 Laporan & export (Tahap 11)
+Keputusan pengguna (2026-11-29, dialog, semua rekomendasi; §13 no. 15): xlsx dibuat **di engine** (openpyxl runtime); PDF = **cetak browser** (tampilan laporan + `@media print`, "Save as PDF", tanpa dependensi); rangkuman = **blok ala sheet `Rangkuman`, isi dari engine** (bukan tiruan tata letak sel; blok investasi sheet itu rusak, A34); kolom fase = **nilai akhir fase**; cakupan = **kasus aktif + lembar skenario bila sudah dihitung**; import workbook Excel mahasiswa **ditunda ke Tahap 12** (ekstraksi K21/K24); jejak CSV = **semua variabel, format panjang**.
+
+**Rangkuman** (`report/summary.py`, `rpt.summary`, `POST /api/report` → `Summary`): kolom = `horizon.phases` (K15 Pendek th 1–5 / Menengah 6–10 / Panjang 11–20). Nilai keadaan (tambatan, panjang dermaga, BOR, alat, arus muatan, lapangan & penyimpanan, frekuensi, kapal, RTD, utilisasi, kedalaman, trestle, keruk) = tahun terakhir fase; arus biaya & investasi (biaya pelayaran, `invest.*`, TC, beban modal, O&M, menganggur) = Σ dalam fase (satuan Rp, fase pertama memuat tahun bangun sejak `invest_start_year`), kolom Total = Σ horizon; skalar (NPV, anuitas, levelized) hanya di kolom Total; teks (kapal per fase, alat, mode). Blok: identitas & rencana · tambatan & alat (Rangkuman B1:F23) · arus bongkar muat (B4:E6, I3, P4) · lapangan & penyimpanan (I1:AA35, DW17) · armada per flow (CL13:CV34) · biaya pelayaran · perairan · jadwal investasi (pengganti DW2:EE24, A34) · biaya total & objektif. Setiap baris = satu variabel registry + kunci (`var`, `key`) → klik ke laci jejak (konteks flow/terminal, tahun akhir fase); `group`/`item` untuk subjudul & tabel pivot; daftar audit = union `audit` variabel baris + A34. Tidak ada rumus baru.
+
+**Export** (`POST /api/export/xlsx`, `POST /api/export/trace`; `ReportRequest` = kasus kerja + hasil `/scenarios` & `/sensitivity` terakhir bila ada + label): workbook lembar Rangkuman (blok per fase + kolom Variabel/Kunci/Audit), Armada (demand, frekuensi, kapal, RTD, utilisasi per tahun + kapal terpilih per tahun), Biaya (pelayaran, alokasi bersama, biaya flow, beban modal, O&M, menganggur, TC, UC per tahun), Investasi (`invest.*` per tahun bangun), Skenario (KPI berdampingan + tornado, atau catatan "belum dihitung"), Asumsi & audit (temuan A* terdampak + `assumptions`), Jejak (= CSV). Nilai, bukan rumus. Jejak CSV: kolom `var_id, nama, key, tahun, nilai, satuan, kind, section, excel_ref, audit`, satu baris per variabel × kunci × tahun (K15: 8.903 baris), satuan ganda registry diselesaikan per flow/kelompok, tahun investasi sejak tahun bangun, skalar tanpa tahun; pemisah koma, titik desimal, UTF-8 BOM. Nama file `<meta.id>_<skenario|kasus>_<YYYY-MM-DD>.<ext>` (label = id skenario yang dimuat ke kasus aktif). JSON = kasus kerja (plans[0] dengan pilihan manual UI, `scenarios` ikut), dibuat di web tanpa API.
+
+**Import JSON** (`POST /api/cases/validate`, body = isi file): `Case.model_validate` penuh (skema + integritas, termasuk skenario); 422 → `detail` = daftar `{loc, msg}` per field (tanpa `input`); layar 0 menampilkan galat dan kasus aktif tidak berubah. Lolos → `openCase` (kasus kerja & baseline baru, kapal dari plans[0], hasil optimasi/skenario lama dibuang). API mati → cek bentuk dasar saja, dengan catatan "belum divalidasi engine".
+
+**Web:** layar 11 bagian bawah — rangkuman per fase (tab per blok, subjudul kelompok, badge dihitung, dimuat ulang tiap `/calculate` selesai atau hasil skenario/tornado berubah) dan daftar export (Excel, cetak/PDF, JSON, CSV); tombol header Export PDF/Excel aktif; tanpa API: Excel/PDF/CSV nonaktif dengan keterangan, JSON tetap. Cetak (`ReportPrint`, A4 tegak, margin 12 mm): kepala (kasus, rencana, mode, alat) + KPI, blok rangkuman rapat (blok armada, biaya pelayaran, tambatan = tabel pivot satu baris per flow/terminal dengan sel "P · M · P"), KPI skenario, tornado, asumsi kunci (status ≠ dari_excel) + temuan audit (perilaku v2) dua kolom; ±4 halaman (headless Edge tanpa skenario/tornado: 4 halaman). Bar atas, menu, laci jejak disembunyikan saat cetak.
+
+**Validasi** (`tests/test_report.py`): nilai fase = indeks akhir fase / Σ (fase 1 termasuk th 0), cocok dengan sheet Rangkuman K15 (tambatan MP 1/2/3 = C3:E3, arus GC pendek 3.646.518,75 t = C5); xlsx dibaca ulang = `calculate()` (NPV, anuitas, kapal per fase, tambatan CC) dan lembar Skenario memuat Rp 105,179 / 102,628 / 113,607 T + tornado; CSV = Σ panjang seri, metadata registry; API: round trip JSON = `model_dump()`, galat per field (`params.bor_max`, `flows.0.unit`), header nama file.
 
 ---
 
@@ -733,6 +748,7 @@ Verifikasi: dengan rumus di atas (termasuk A1, A9, A10), rantai AETOS tahun-1 ru
 
 | 10 | Ruang keputusan optimizer (2026-11-28, Tahap 9a) | kapal per flow (feasible) + alat per terminal + mode perairan; kecepatan = Vs, staging dari plan; satu kapal 20 th (opsi ganti per fase di Tahap 9b); kombinasi gagal dibuang + alasan; level kedalaman = T_k distinct kandidat dengan aturan kedalaman |
 | 14 | Skenario & sensitivitas (2026-11-28, Tahap 10) | skenario di file kasus (`Case.scenarios`); rencana diwarisi bawaan + opsi optimasi ulang / rencana tersimpan; tornado rencana dikunci, rentang bisa diedit; pemilih bar atas memuat skenario ke kasus aktif; baseline = kolom pertama, bisa dipilih |
+| 15 | Laporan & export (2026-11-29, Tahap 11) | xlsx di engine (openpyxl runtime); PDF = cetak browser; rangkuman = blok ala sheet `Rangkuman` dengan isi engine, kolom fase = nilai akhir fase (arus biaya & investasi = Σ fase); export = kasus aktif + lembar skenario/tornado bila sudah dihitung; import workbook Excel ditunda ke Tahap 12; jejak CSV semua variabel format panjang (§9.5) |
 | 13 | Penjelasan optimizer (2026-11-28, Tahap 9c) | top-3 per flow = optimasi ulang terkunci (alat & mode solusi tetap, flow lain menyesuaikan); batasan aktif per flow + per terminal; Pakai solusi menimpa plans[0] + Kembalikan manual; optimum per mode hidup bawaan; unit cost nonaktif di UI |
 | 12 | Optimizer MILP (2026-11-28, Tahap 9b) | HiGHS, bawaan 60 s & gap 0,1 %; tidak eksak (staging incremental, eskalasi > diskonto) → didekati + evaluasi ulang; kapal per fase bebas tanpa biaya ganti; seri → plan acuan; satu solusi + optimum per mode; metode milp (bawaan) / bnb |
 | 11 | Aturan kedalaman (2026-11-28) | **bisa dipilih**: faktor · T (bawaan, K15 1,5 = Excel) atau T + margin (bawaan 1 m) — `kek_site.waterside.depth_rule`, `depth_margin_m` |

@@ -3,7 +3,7 @@
   "info": {
     "title": "Vesper API",
     "description": "Engine perencanaan transportasi laut (TPT). Hasil /calculate berkunci id variabel registry.",
-    "version": "0.7.0"
+    "version": "0.8.0"
   },
   "paths": {
     "/api/health": {
@@ -87,6 +87,51 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/validate": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Validate Case",
+        "description": "Import JSON (layar 0): validasi penuh skema & integritas Case; galat dikembalikan per field.",
+        "operationId": "validate_case_api_cases_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object",
+                "title": "Body",
+                "description": "isi file kasus JSON"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Case"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "file kasus tidak valid: galat per field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseInvalid"
                 }
               }
             }
@@ -246,6 +291,124 @@
                   "$ref": "#/components/schemas/ScenarioResponse"
                 }
               }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/report": {
+      "post": {
+        "tags": [
+          "report"
+        ],
+        "summary": "Post Report",
+        "description": "Rangkuman per fase ala sheet Rangkuman (layar 11, cetak/PDF), dari calculate() lengkap atas kasus kerja.",
+        "operationId": "post_report_api_report_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/export/xlsx": {
+      "post": {
+        "tags": [
+          "report"
+        ],
+        "summary": "Post Export Xlsx",
+        "description": "Export Excel: Rangkuman, Armada, Biaya, Investasi, Skenario, Asumsi & audit, Jejak (nilai, bukan rumus).",
+        "operationId": "post_export_xlsx_api_export_xlsx_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "workbook .xlsx",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/export/trace": {
+      "post": {
+        "tags": [
+          "report"
+        ],
+        "summary": "Post Export Trace",
+        "description": "Jejak perhitungan CSV: semua variabel × kunci × tahun dari calculate() + metadata registry.",
+        "operationId": "post_export_trace_api_export_trace_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "jejak perhitungan CSV",
+            "content": {
+              "text/csv": {}
             }
           },
           "422": {
@@ -447,6 +610,33 @@
           "status"
         ],
         "title": "Assumption"
+      },
+      "AuditItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "vars": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Vars",
+            "description": "variabel rangkuman yang terdampak"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "vars"
+        ],
+        "title": "AuditItem"
       },
       "BathyPoint": {
         "properties": {
@@ -1228,6 +1418,22 @@
           "unit_prices"
         ],
         "title": "Case"
+      },
+      "CaseInvalid": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "CaseInvalid"
       },
       "CaseMeta": {
         "properties": {
@@ -2362,6 +2568,35 @@
           "ok"
         ],
         "title": "FeasCell"
+      },
+      "FieldError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Loc",
+            "description": "jalur field di file kasus"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg"
+        ],
+        "title": "FieldError"
       },
       "FlowExplain": {
         "properties": {
@@ -4029,6 +4264,29 @@
         ],
         "title": "Phase"
       },
+      "PhaseCol": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "start_year": {
+            "type": "integer",
+            "title": "Start Year"
+          },
+          "end_year": {
+            "type": "integer",
+            "title": "End Year"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "start_year",
+          "end_year"
+        ],
+        "title": "PhaseCol"
+      },
       "Plan": {
         "properties": {
           "refs": {
@@ -4361,6 +4619,47 @@
           "unit"
         ],
         "title": "ProdRate"
+      },
+      "ReportRequest": {
+        "properties": {
+          "case": {
+            "$ref": "#/components/schemas/Case",
+            "description": "kasus kerja (plans[0] = rencana manual UI); dihitung ulang dengan calculate()"
+          },
+          "scenarios": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScenarioResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "hasil /scenarios terakhir layar 11 (lembar Skenario)"
+          },
+          "sensitivity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SensResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "hasil /sensitivity terakhir layar 11 (tornado)"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "bagian nama file: 'kasus' atau id skenario yang dimuat",
+            "default": "kasus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case"
+        ],
+        "title": "ReportRequest"
       },
       "Route": {
         "properties": {
@@ -5318,6 +5617,293 @@
           "liquid"
         ],
         "title": "StorageParams"
+      },
+      "SumBlock": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SumRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "pivot": {
+            "type": "boolean",
+            "title": "Pivot",
+            "description": "ringkas: satu baris per kelompok, kolom per item (cetak)",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "rows"
+        ],
+        "title": "SumBlock"
+      },
+      "SumRow": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": ""
+          },
+          "var": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Var",
+            "description": "id variabel registry (jejak)"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key",
+            "description": "kunci konteks hasil engine (flow, terminal, ...)"
+          },
+          "agg": {
+            "type": "string",
+            "enum": [
+              "end",
+              "sum",
+              "value",
+              "text"
+            ],
+            "title": "Agg",
+            "description": "end = nilai tahun terakhir fase; sum = Σ dalam fase; value = skalar; text = teks"
+          },
+          "values": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Values",
+            "description": "satu nilai per fase"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total",
+            "description": "Σ horizon (sum) atau nilai tunggal (value)"
+          },
+          "audit": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Audit",
+            "description": "temuan audit Excel yang menggeser angka ini (A1–A34)",
+            "default": []
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group",
+            "description": "kelompok baris (flow, terminal, jenis) — subjudul / baris pivot"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item",
+            "description": "label pendek di dalam kelompok — kolom pivot"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "agg",
+          "values"
+        ],
+        "title": "SumRow"
+      },
+      "Summary": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "case_name": {
+            "type": "string",
+            "title": "Case Name"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "generated": {
+            "type": "string",
+            "title": "Generated",
+            "description": "tanggal dibuat (ISO)"
+          },
+          "plan_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Id"
+          },
+          "plan_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Name"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/PhaseCol"
+            },
+            "type": "array",
+            "title": "Phases"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/SumBlock"
+            },
+            "type": "array",
+            "title": "Blocks"
+          },
+          "kpi": {
+            "$ref": "#/components/schemas/Kpi"
+          },
+          "audit": {
+            "items": {
+              "$ref": "#/components/schemas/AuditItem"
+            },
+            "type": "array",
+            "title": "Audit"
+          },
+          "assumptions": {
+            "items": {
+              "$ref": "#/components/schemas/Assumption"
+            },
+            "type": "array",
+            "title": "Assumptions"
+          },
+          "scenarios": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScenarioResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "hasil layar 11 terakhir (bila dikirim)"
+          },
+          "sensitivity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SensResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "tornado layar 11 terakhir (bila dikirim)"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id",
+          "case_name",
+          "generated",
+          "phases",
+          "blocks",
+          "kpi",
+          "audit",
+          "assumptions"
+        ],
+        "title": "Summary"
       },
       "TariffBook": {
         "properties": {

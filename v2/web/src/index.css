@@ -33,3 +33,21 @@ body {
 input[type='range'] {
   accent-color: var(--color-biru);
 }
+
+/* Tahap 11: cetak / "Save as PDF" laporan layar 11 (ReportPrint). */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body {
+    font-size: 9pt;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .report-print tr {
+    break-inside: avoid;
+  }
+}

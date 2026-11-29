@@ -602,6 +602,12 @@ DERIVED: tuple[VarDef, ...] = (
        ("in.scenario", "agg.tc", "agg.uc", "in.param.fuel_price", "in.param.usd_rate", "in.flow.growth",
         "in.param.discount_rate", "in.equip.productivity", "in.param.bor_max", "in.price.storage", "in.tariff.labuh"),
        sec="9.4", screens=(11,), kind="metric"),
+    _d("rpt.summary", "Rangkuman per fase", "Rp | unit | m | t | TEU", "report",
+       "blok ala sheet Rangkuman per tahap horizon.phases: nilai tahun terakhir fase (tambatan, throughput, lapangan, "
+       "kapal) atau Σ dalam fase (biaya pelayaran, investasi, TC); NPV, anuitas & levelized; audit A1–A34 terdampak",
+       ("cargo.demand_unit", "terminal.n_berth", "storage.cy", "voyage.n_ship", "shipcost.total", "waterside.trestle_len",
+        "invest.berth", "invest.storage", "agg.tc", "agg.uc"), sec="9.5", excel="Rangkuman!B1:EE35", audit=("A34",),
+       screens=(11,), kind="metric"),
     _d("opt.enum", "Optimum enumerasi pembanding", "Rp", "global",
        "min_mode Σ_komponen min_(alat, level, kapal) opt.npv komponen — penuh atau branch & bound",
        ("opt.npv", "opt.depth_level"), sec="6.2", screens=(10,), kind="metric",
@@ -727,6 +733,7 @@ IMPL: dict[str, str] = {
     # Tahap 10 (§9.4)
     "scn.kpi": "scenario.compare:evaluate_scenarios",
     "sens.tornado": "scenario.sensitivity:sensitivity",
+    "rpt.summary": "report.summary:build_summary",
 }
 
 REGISTRY: tuple[VarDef, ...] = tuple(replace(v, desc=DESC.get(v.id, ""), impl=IMPL.get(v.id))
@@ -756,7 +763,7 @@ GRAPH_LANES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Biaya pelayaran", ("shipcost",)),
     ("Terminal & penyimpanan", ("terminal", "storage")),
     ("Perairan", ("waterside",)),
-    ("Investasi & objektif", ("invest", "agg", "obj", "opt", "scn", "sens")),
+    ("Investasi & objektif", ("invest", "agg", "obj", "opt", "scn", "sens", "rpt")),
 )
 
 # Kelompok input (prefiks entitas) → label, untuk tampilan ringkas di graf.

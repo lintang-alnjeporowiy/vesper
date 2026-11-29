@@ -1,24 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Case } from '../api/case'
+import type { Case, FieldError } from '../api/case'
 import { Badge, Button, Note, ScreenHeader, Section, Table } from '../components/ui'
-import { fetchCases } from '../api/client'
+import { ApiError, fetchCases, postValidateCase } from '../api/client'
+import { exportJson } from '../lib/report'
 import { CASES, type CaseListItem } from '../mock/case'
 import { usePlanner } from '../store'
 
-function download(name: string, data: unknown) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = name
-  a.click()
-  URL.revokeObjectURL(a.href)
+/** Hasil import terakhir: pesan + galat per field dari engine. */
+interface ImportMsg {
+  ok: boolean
+  text: string
+  errors?: FieldError[]
 }
 
 export default function S00Beranda() {
   const caseData = usePlanner((s) => s.caseData)
   const setScreen = usePlanner((s) => s.setScreen)
   const fileRef = useRef<HTMLInputElement>(null)
-  const [importMsg, setImportMsg] = useState<string | null>(null)
+  const [importMsg, setImportMsg] = useState<ImportMsg | null>(null)
+  const openCase = usePlanner((s) => s.openCase)
   // Daftar kasus dari API /cases (file di v2/cases); kasus yang belum diekstrak tetap dari daftar mock.
   const [apiCases, setApiCases] = useState<CaseListItem[] | null>(null)
   useEffect(() => {
@@ -35,14 +35,31 @@ export default function S00Beranda() {
   }, [])
   const caseRows = apiCases ? [...apiCases, ...CASES.filter((m) => !apiCases.some((a) => a.id === m.id))] : CASES
 
+  // Import JSON (Tahap 11): divalidasi engine (skema + integritas Case); API mati → cek bentuk dasar saja.
   const onImport = async (file: File) => {
+    let data: Partial<Case>
     try {
-      const data = JSON.parse(await file.text()) as Partial<Case>
-      if (!data.meta || !Array.isArray(data.flows) || !Array.isArray(data.ships)) throw new Error('bukan file kasus (meta/flows/ships tidak ada)')
-      usePlanner.setState({ caseData: data as Case, baseline: data as Case, dirty: {} })
-      setImportMsg(`Terbuka: ${data.meta.name}. Validasi skema penuh menyusul bersama API (tahap 3+).`)
+      data = JSON.parse(await file.text()) as Partial<Case>
     } catch (e) {
-      setImportMsg(`Gagal import: ${(e as Error).message}`)
+      setImportMsg({ ok: false, text: `Gagal import ${file.name}: bukan JSON (${(e as Error).message})` })
+      return
+    }
+    try {
+      const valid = await postValidateCase(data)
+      openCase(valid)
+      setImportMsg({ ok: true, text: `Terbuka: ${valid.meta.name} (${file.name}) — lolos validasi engine.` })
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 422) {
+        const errors = Array.isArray(e.detail) ? (e.detail as FieldError[]) : undefined
+        setImportMsg({ ok: false, text: `Gagal import ${file.name}: file kasus tidak valid${errors ? ` (${errors.length} galat)` : `: ${e.message}`}. Kasus aktif tidak berubah.`, errors })
+        return
+      }
+      if (!data.meta || !Array.isArray(data.flows) || !Array.isArray(data.ships)) {
+        setImportMsg({ ok: false, text: `Gagal import ${file.name}: bukan file kasus (meta/flows/ships tidak ada).` })
+        return
+      }
+      openCase(data as Case)
+      setImportMsg({ ok: true, text: `Terbuka: ${data.meta.name} — API tidak aktif, belum divalidasi engine (galat muncul saat menghitung).` })
     }
   }
 
@@ -68,7 +85,15 @@ export default function S00Beranda() {
         }
       />
       <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && onImport(e.target.files[0])} />
-      {importMsg && <Note>{importMsg}</Note>}
+      {importMsg && (
+        <div className="flex flex-col gap-1">
+          <span className={`text-[13px] ${importMsg.ok ? 'text-abu' : 'text-merah'}`}>{importMsg.text}</span>
+          {importMsg.errors?.slice(0, 12).map((er, i) => (
+            <span key={i} className="text-[13px]"><span className="font-mono">{er.loc.join('.')}</span> — {er.msg}</span>
+          ))}
+          {(importMsg.errors?.length ?? 0) > 12 && <Note>… {(importMsg.errors?.length ?? 0) - 12} galat lain</Note>}
+        </div>
+      )}
 
       <div className="flex w-full gap-8 border-y border-garis py-6">
         <div className="flex grow flex-col gap-2">
@@ -81,7 +106,7 @@ export default function S00Beranda() {
           <div className="flex gap-2 pt-2">
             <Button variant="utama" size="sm" onClick={() => setScreen(1)}>Lanjutkan</Button>
             <Button size="sm" disabled>Duplikat</Button>
-            <Button variant="tipis" size="sm" onClick={() => download(`${caseData.meta.id}.json`, caseData)}>Export JSON</Button>
+            <Button variant="tipis" size="sm" onClick={exportJson}>Export JSON</Button>
           </div>
         </div>
         <div className="flex w-[420px] shrink-0">

@@ -1,12 +1,21 @@
 import { useMemo, useState } from 'react'
 import type { Kpi, Override, Plan, Scenario, ScenarioResult, SensParam } from '../api/case'
 import { C, TornadoSigned } from '../charts/charts'
-import { Badge, Button, EditText, Legend, Note, PH, ScreenHeader, Section, Split, Table } from '../components/ui'
+import { Badge, Button, EditText, Legend, Note, PH, ScreenHeader, Section, Split, Table, Tabs } from '../components/ui'
+import { ReportPrint, SummaryBlockTable } from '../components/Report'
 import { Tv } from '../components/trace'
 import { num } from '../lib/format'
+import { exportFile, exportJson, exportName, useReport } from '../lib/report'
 import { usePlanner } from '../store'
 
-const EXPORT_ITEMS = ['Rangkuman (format sheet Rangkuman)', 'Armada per flow per tahun', 'Biaya pelayaran dan terminal', 'Jadwal investasi', 'Daftar asumsi dan selisih vs Excel (A1–A34)']
+const BLOCK_TAB: Record<string, string> = { identitas: 'Identitas', tambatan: 'Tambatan', throughput: 'Muatan', penyimpanan: 'Lapangan', armada: 'Armada', pelayaran: 'Pelayaran', perairan: 'Perairan', investasi: 'Investasi', biaya: 'Biaya & NPV' }
+type ExportId = 'xlsx' | 'pdf' | 'json' | 'trace'
+const EXPORTS: { id: ExportId; title: string; desc: string; button: string; api: boolean }[] = [
+  { id: 'xlsx', title: 'Excel (.xlsx)', desc: 'Rangkuman per fase, Armada, Biaya, Investasi per tahun, Skenario & tornado, Asumsi & audit (A1–A34), Jejak — nilai, bukan rumus', button: 'Export Excel', api: true },
+  { id: 'pdf', title: 'PDF ringkas (±4 halaman)', desc: 'Cetak browser → "Save as PDF": rangkuman, KPI skenario, tornado, asumsi kunci', button: 'Cetak / PDF', api: true },
+  { id: 'json', title: 'File kasus JSON', desc: 'Kasus kerja dengan rencana manual (plans[0]) dan skenario; bisa di-import lagi di layar 0', button: 'Export JSON', api: false },
+  { id: 'trace', title: 'Jejak perhitungan (CSV)', desc: 'Semua variabel × kunci × tahun + satuan, §, ref Excel, audit (UTF-8, koma)', button: 'Export CSV', api: true },
+]
 const MODE_LABEL: Record<string, string> = { trestle: 'trestle penuh', mixed: 'trestle + keruk', dredge: 'keruk penuh' }
 const T = (v: number | undefined) => (v == null ? '–' : `Rp ${num(v / 1e12, 3)} T`)
 const M = (v: number | undefined) => (v == null ? '–' : Math.abs(v) >= 1e12 ? `Rp ${num(v / 1e12, 2)} T` : `Rp ${num(v / 1e9, 1)} M`)
@@ -57,6 +66,25 @@ export default function S11Skenario() {
   const baseId = baseCol ?? results.find((r) => r.id !== '__active__')?.id ?? results[0]?.id
   const baseRes = results.find((r) => r.id === baseId)
   const current = list.find((s) => s.id === sel)
+  const report = useReport()
+  const sum = report.summary
+  const [blockId, setBlockId] = useState('tambatan')
+  const block = sum?.blocks.find((b) => b.id === blockId) ?? sum?.blocks[0]
+  const [busy, setBusy] = useState<ExportId | null>(null)
+  const [expMsg, setExpMsg] = useState<string | null>(null)
+  const run = async (id: ExportId) => {
+    setExpMsg(null)
+    if (id === 'pdf') return window.print()
+    if (id === 'json') return exportJson()
+    setBusy(id)
+    try {
+      await exportFile(id)
+    } catch (e) {
+      setExpMsg(`Export gagal: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setBusy(null)
+    }
+  }
 
   const manualPlan = (): Plan | null => {
     const p = c.plans?.[0]
@@ -105,6 +133,7 @@ export default function S11Skenario() {
 
   return (
     <>
+      <div className="contents print:hidden">
       <ScreenHeader
         step={11}
         kind="hasil"
@@ -113,8 +142,8 @@ export default function S11Skenario() {
         badge={scen.status === 'ok' ? <Badge kind="dihitung">dihitung</Badge> : <PH>{scen.status === 'running' ? 'menghitung…' : 'belum dihitung'}</PH>}
         actions={
           <>
-            <Button disabled>Export PDF</Button>
-            <Button variant="utama" disabled>Export Excel</Button>
+            <Button disabled={!sum} onClick={() => void run('pdf')}>Export PDF</Button>
+            <Button variant="utama" disabled={!sum || busy !== null} onClick={() => void run('xlsx')}>{busy === 'xlsx' ? 'Menyiapkan…' : 'Export Excel'}</Button>
           </>
         }
       />
@@ -271,28 +300,47 @@ export default function S11Skenario() {
         )}
       </Section>
 
-      <Split
-        left={
-          <div className="flex flex-col gap-2">
-            <h2 className="m-0 pb-2 text-xl font-normal">Isi ekspor Excel</h2>
-            {EXPORT_ITEMS.map((t) => (
-              <span key={t} className="flex items-center gap-2 text-sm"><span className="h-1.5 w-1.5 bg-hitam" />{t}</span>
-            ))}
-            <PH>tahap 11</PH>
-          </div>
-        }
-        right={
-          <div className="flex flex-col gap-2">
-            <h2 className="m-0 pb-2 text-xl font-normal">Format lain</h2>
-            {['PDF ringkas, 4 halaman', 'File kasus JSON', 'Jejak perhitungan (CSV)'].map((t) => (
-              <span key={t} className="flex h-9 items-center rounded-kontrol border border-garis px-3 text-sm">
-                <span className="grow">{t}</span>
-                <span className="text-[13px] text-abu">tahap 11</span>
+      <Section
+        title="Rangkuman per fase"
+        aside={report.status === 'ok' ? <Badge kind="dihitung">dihitung</Badge> : <PH>{report.status === 'loading' ? 'memuat…' : report.status === 'offline' ? 'API mati' : 'placeholder'}</PH>}
+      >
+        {sum ? (
+          <>
+            <div className="w-full overflow-x-auto">
+              <Tabs items={sum.blocks.map((b) => ({ id: b.id, label: BLOCK_TAB[b.id] ?? b.title }))} value={block?.id ?? ''} onChange={setBlockId} />
+            </div>
+            {block && <div className="w-full overflow-x-auto"><SummaryBlockTable s={sum} block={block} /></div>}
+            {block?.note && <Note>{block.note}</Note>}
+            <Note>
+              Susunan blok mengikuti sheet Rangkuman K15, isi dari engine (<Tv v="rpt.summary">rangkuman per fase</Tv>): kolom = fase kasus; nilai keadaan (tambatan, muatan, lapangan, kapal) = tahun terakhir fase, arus biaya &amp; investasi = Σ dalam fase. Klik angka untuk jejaknya.
+              {sum.audit.length ? ` Selisih vs Excel: ${sum.audit.map((a) => a.id).join(', ')} (rincian di lembar Asumsi & audit).` : ''}
+            </Note>
+          </>
+        ) : (
+          <Note>{report.status === 'offline' ? 'API tidak aktif: rangkuman dihitung engine, jadi belum tersedia.' : report.status === 'error' ? `Engine menolak: ${report.error}` : 'Memuat rangkuman dari engine…'}</Note>
+        )}
+      </Section>
+
+      <Section title="Export" aside={<span className="font-mono text-[13px] text-abu">{exportName('…')}</span>}>
+        <div className="flex flex-col">
+          {EXPORTS.map((x) => (
+            <span key={x.id} className="flex items-center gap-3 border-b border-garis py-2.5">
+              <span className="flex grow flex-col">
+                <span className="text-sm">{x.title}</span>
+                <span className="text-[13px] text-abu">{x.desc}</span>
               </span>
-            ))}
-          </div>
-        }
-      />
+              <Button size="sm" variant={x.id === 'xlsx' ? 'utama' : 'garis'} disabled={(x.api && !sum) || busy !== null} onClick={() => void run(x.id)}>{busy === x.id ? 'Menyiapkan…' : x.button}</Button>
+            </span>
+          ))}
+        </div>
+        {expMsg && <Note>{expMsg}</Note>}
+        <Note>
+          {sum ? '' : 'Excel, PDF, dan jejak CSV dibuat dari hasil engine; aktif kembali saat API tersedia. '}
+          Lembar Skenario & tornado ikut bila sudah dihitung di atas{scen.status === 'ok' || sens.status === 'ok' ? ` (sekarang: ${[scen.status === 'ok' ? 'skenario' : '', sens.status === 'ok' ? 'tornado' : ''].filter(Boolean).join(' + ')})` : ' (belum)'}. Nama file: id kasus, skenario yang dimuat (atau "kasus"), tanggal.
+        </Note>
+      </Section>
+      </div>
+      {sum && <ReportPrint s={sum} />}
     </>
   )
 }

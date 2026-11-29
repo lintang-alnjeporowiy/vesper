@@ -1,29 +1,38 @@
 // Klien API FastAPI (Tahap 4). Dev: Vite mem-proxy /api → http://127.0.0.1:8000 (vite.config.ts).
-import type { CalcRequest, CalcResult, CaseSummary, CompareRequest, CompareResult, OptimizeRequest, OptimizeResult, ScenarioRequest, ScenarioResponse, SensRequest, SensResponse } from './case'
+import type { CalcRequest, CalcResult, Case, CaseSummary, CompareRequest, CompareResult, OptimizeRequest, OptimizeResult, ReportRequest, ScenarioRequest, ScenarioResponse, SensRequest, SensResponse, Summary } from './case'
 
 export const API_BASE = '/api'
 
 export class ApiError extends Error {
   readonly status: number
-  constructor(status: number, message: string) {
+  /** `detail` mentah dari FastAPI (mis. daftar galat per field /cases/validate). */
+  readonly detail: unknown
+  constructor(status: number, message: string, detail?: unknown) {
     super(message)
     this.status = status
+    this.detail = detail
   }
 }
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+async function send(path: string, init?: RequestInit): Promise<Response> {
   const res = await fetch(`${API_BASE}${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } })
   if (!res.ok) {
     let detail = res.statusText
+    let raw: unknown
     try {
       const body = (await res.json()) as { detail?: unknown }
+      raw = body.detail
       detail = typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail)
     } catch {
       /* respons bukan JSON (mis. proxy gagal karena API mati) */
     }
-    throw new ApiError(res.status, detail)
+    throw new ApiError(res.status, detail, raw)
   }
-  return (await res.json()) as T
+  return res
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  return (await (await send(path, init)).json()) as T
 }
 
 export const fetchCases = () => call<CaseSummary[]>('/cases')
@@ -41,6 +50,18 @@ export const postOptimize = (req: OptimizeRequest, signal?: AbortSignal) =>
 /** Tahap 10: KPI kasus aktif + skenario kasus (override, rencana, optimasi ulang bila diminta). */
 export const postScenarios = (req: ScenarioRequest, signal?: AbortSignal) =>
   call<ScenarioResponse>('/scenarios', { method: 'POST', body: JSON.stringify(req), signal })
+
+/** Tahap 11: import JSON divalidasi engine (422: `detail` = daftar galat per field). */
+export const postValidateCase = (body: unknown) => call<Case>('/cases/validate', { method: 'POST', body: JSON.stringify(body) })
+
+/** Tahap 11: rangkuman per fase ala sheet Rangkuman. */
+export const postReport = (req: ReportRequest, signal?: AbortSignal) =>
+  call<Summary>('/report', { method: 'POST', body: JSON.stringify(req), signal })
+
+/** Tahap 11: export Excel (.xlsx) atau jejak perhitungan (CSV) sebagai blob. */
+export async function postExport(kind: 'xlsx' | 'trace', req: ReportRequest): Promise<Blob> {
+  return (await send(`/export/${kind}`, { method: 'POST', body: JSON.stringify(req) })).blob()
+}
 
 /** Tahap 10: tornado, rencana skenario basis dikunci. */
 export const postSensitivity = (req: SensRequest, signal?: AbortSignal) =>
