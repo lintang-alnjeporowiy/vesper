@@ -114,6 +114,15 @@ TABLES: list[Table] = [
     Table("Asumsi", ("assumptions",), m.Assumption, "Asumsi & celah data kasus"),
 ]
 
+#: sheet opsional titik tarif charter (Tahap 12b): baris = satu titik `ship_types[tipe].tch_points`; tipe kapal yang
+#: muncul menggantikan titik acuan tipe itu, tipe lain tetap acuan; sheet tidak ada / kosong = acuan
+TCH = "TCH"
+TCH_COLS = [Col("ship_type", desc="kode tipe kapal (sheet Daftar)", ref="tipe_kapal", required=True),
+            Col("label", desc="kelas ukuran, mis. Handysize"),
+            Col("size", "num", desc="ukuran untuk regresi: DWT, atau TEU bila tipe berbasis TEU", required=True),
+            Col("usd_per_day", "num", "USD/hari", "tarif charter pasar", required=True),
+            Col("note")]
+
 
 # ─── metadata kolom dari model ──────────────────────────────────────────────────────────────────
 def _strip_optional(ann: Any) -> Any:
@@ -338,6 +347,11 @@ def lanjutan_rows(case: Case, base: Case) -> tuple[list[tuple[str, Any]], list[s
             _diff(ka, kb, sec, sub_rows, warn)
         elif sec == "equipment_rules":  # max_per_berth ada di sheet Terminal KEK
             _diff({"loa_bands": a[sec]["loa_bands"]}, {"loa_bands": b[sec]["loa_bands"]}, sec, sub_rows, warn)
+        elif sec == "ship_types":  # titik TCH ada di sheet TCH
+            def strip(xs: list[dict]) -> list[dict]:
+                return [{k: v for k, v in x.items() if k != "tch_points"} for x in xs]
+
+            _diff(strip(a[sec]), strip(b[sec]), sec, sub_rows, warn)
         else:
             _diff(a[sec], b[sec], sec, sub_rows, warn)
         rows += [(p, v) for p, v in sub_rows if p not in kasus and not isinstance(v, dict | list)]
@@ -384,7 +398,9 @@ def _petunjuk(ws: Worksheet, base: Case, warnings: list[str], filled: bool) -> N
         "Rute dibuat otomatis: bolak-balik KEK ↔ pelabuhan (jarak_nm di sheet Pelabuhan); bermuatan ke KEK untuk "
         "inbound, dari KEK untuk outbound.",
         "Sheet Kasus: kolom nilai saja yang diisi (jalur = field kasus). Kosong = tidak ada (hanya untuk field opsional).",
-        f"Bagian yang tidak ada di template diambil dari kasus acuan '{base.meta.name}': tipe kapal & TCH, BBM per pita "
+        "Sheet TCH (opsional): titik tarif charter per tipe kapal untuk regresi TCH; tipe kapal yang muncul di sheet "
+        "menggantikan titik acuan tipe itu, tipe lain (atau sheet kosong) memakai acuan.",
+        f"Bagian yang tidak ada di template diambil dari kasus acuan '{base.meta.name}': tipe kapal, BBM per pita "
         "daya, aturan alat, tarif pelabuhan, parameter penyimpanan per bentuk muatan & alat lapangan, harga satuan "
         "investasi. Ubah lewat sheet 'Parameter lanjutan' (jalur | nilai), mis. tariffs.classes[utama].labuh_domestic_"
         "rp_per_gt atau unit_prices[dermaga_mp].price_rp. Kode yang boleh dipakai ada di sheet Daftar.",
@@ -451,6 +467,23 @@ def write_template(base: Case, case: Case | None = None) -> tuple[bytes, list[st
                 else:
                     v = _get(item, c.key)
                 sh.cell(FIRST_ROW + i, j, _cell_out(v, c))
+
+    # sheet TCH (opsional) — sesudah Kapal
+    st = wb.create_sheet(TCH, wb.sheetnames.index("Kapal") + 1)
+    for j, c in enumerate(TCH_COLS, 1):
+        h = st.cell(1, j, c.key)
+        h.font, h.fill = Font(bold=True), HEAD
+        st.cell(2, j, " · ".join(x for x in (c.unit, c.desc) if x) or None).font = GREY
+        st.column_dimensions[get_column_letter(j)].width = 18
+        _validation(st, j, c, lists)
+    st.freeze_panes = f"B{FIRST_ROW}"
+    if case is not None:
+        r = FIRST_ROW
+        for t in data["ship_types"]:
+            for pt in t["tch_points"]:
+                for j, c in enumerate(TCH_COLS, 1):
+                    st.cell(r, j, t["code"] if c.key == "ship_type" else pt.get(c.key))
+                r += 1
 
     # sheet Kasus
     sk = wb.create_sheet(KASUS, 1)
@@ -655,6 +688,21 @@ def read_template(data: bytes, base: Case) -> tuple[Case, list[str]]:
                                                     zip(trow.items, trow.extra, strict=True)
                                                     if ex.get("alat_rencana") and "id" in it}
 
+    # TCH (opsional): tipe yang muncul menggantikan titik acuan
+    if TCH in wb.sheetnames:
+        trows = _read_table(wb[TCH], TCH_COLS, issues)
+        types_ = {t["code"]: t for t in out["ship_types"]}
+        points: dict[str, list[dict]] = {}
+        for it, r in zip(trows.items, trows.excel_rows, strict=True):
+            code = it.pop("ship_type", None)
+            if code not in types_:
+                issues.append(TemplateIssue(sheet=TCH, row=r, column="A", msg=(
+                    f"tipe kapal '{code}' tidak dikenal (sheet Daftar: {', '.join(types_)})")))
+                continue
+            points.setdefault(code, []).append(it)
+        for code, pts in points.items():
+            types_[code]["tch_points"] = pts
+
     # Kasus & Parameter lanjutan (jalur | nilai)
     nullable = {r.path: r for r in kasus_rows(base)}
     for sheet in (KASUS, LANJUTAN):
@@ -711,6 +759,8 @@ def _map_errors(e: ValidationError, tables: dict[str, tuple[Table, _Rows, list[C
                 break
         if hit:
             issues.append(hit)
+        elif len(loc) > 2 and loc[0] == "ship_types" and loc[2] == "tch_points":
+            issues.append(TemplateIssue(sheet=TCH, msg=f"{'.'.join(map(str, loc[3:])) or 'titik'}: {er['msg']}"))
         elif not loc and "Case tidak valid" in er["msg"]:  # integritas lintas sheet: satu baris per masalah
             for line in er["msg"].split("\n- ")[1:]:
                 issues.append(TemplateIssue(sheet=_sheet_of(line), msg=line.strip()))

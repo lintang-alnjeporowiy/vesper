@@ -279,9 +279,13 @@ export const usePlanner = create<PlannerState>((set, get) => ({
   workCase: () => withManualPlan(get()),
   openCase: (c) => {
     const p = c.plans?.[0]
+    const flow = c.flows[0]?.id ?? ''
     set({
       caseData: c, baseline: c, dirty: {}, shipByFlow: { ...(p?.ship_by_flow ?? {}) }, shipByFlowPhase: { ...(p?.ship_by_flow_phase ?? {}) },
-      flowId: c.flows[0]?.id ?? '', optim: { status: 'idle' }, scen: { status: 'idle' }, sens: { status: 'idle' }, activeScenario: null, scenarioPrev: undefined,
+      flowId: flow, optim: { status: 'idle' }, scen: { status: 'idle' }, sens: { status: 'idle' }, activeScenario: null, scenarioPrev: undefined,
+      // jejak lama menunjuk flow/kapal kasus sebelumnya → mulai lagi dari flow pertama kasus baru
+      trace: { id: 'voyage.rtd', ctx: { flow, ship: p?.ship_by_flow?.[flow] ?? p?.ship_by_flow_phase?.[flow]?.[0], year: get().year } },
+      traceHistory: [],
     })
   },
   restoreManual: () => {

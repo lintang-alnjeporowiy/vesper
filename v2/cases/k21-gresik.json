@@ -1,0 +1,5232 @@
+{
+  "refs": {},
+  "note": null,
+  "schema_version": "1",
+  "meta": {
+    "refs": {
+      "kek_port_name": "Rute!C13"
+    },
+    "note": null,
+    "id": "k21-gresik",
+    "name": "K21 — KEK Gresik",
+    "kek_name": "KEK Gresik",
+    "kek_port_name": "TERSUS KEK Gresik",
+    "location": "Gresik, Jawa Timur",
+    "description": "Tugas Perencanaan Transportasi Laut Kelompok 21 (Thoriq Akbar Maulana), Teknik Transportasi Laut ITS, 2023. Uji kedua v2 (Tahap 12b), masuk lewat template standar.",
+    "source_files": [
+      "KELOMPOK 21_…_Perhitungan.xlsx",
+      "KELOMPOK 21_…_Laporan.pdf",
+      "KELOMPOK 21_…_LAYOUT.pdf",
+      "KELOMPOK 21_…_PPT.pptx"
+    ],
+    "extracted_at": "2026-11-29"
+  },
+  "horizon": {
+    "refs": {
+      "years": "Proyeksi!C5:V5",
+      "construction_lead_years": "Investasi!C13",
+      "phases": "Laporan K15 §2.5 (PM 51/2015)",
+      "berth_lookahead_years": "Investasi!L9 = SUM(L8:R8) → 7 tahun",
+      "storage_lookahead_years": "Fasilitas Daratan!F196 = SUM(F193:J193) → 5 tahun"
+    },
+    "note": null,
+    "years": 20,
+    "phases": [
+      {
+        "refs": {},
+        "note": null,
+        "name": "pendek",
+        "start_year": 1,
+        "end_year": 5
+      },
+      {
+        "refs": {},
+        "note": null,
+        "name": "menengah",
+        "start_year": 6,
+        "end_year": 10
+      },
+      {
+        "refs": {},
+        "note": null,
+        "name": "panjang",
+        "start_year": 11,
+        "end_year": 20
+      }
+    ],
+    "construction_lead_years": 1,
+    "berth_lookahead_years": 7,
+    "storage_lookahead_years": 5
+  },
+  "params": {
+    "refs": {
+      "at_hours": "Model!AA33 (AT+WT+IT digabung, A39)",
+      "wt_hours": "Model!AA33 (AT+WT+IT digabung, A39)",
+      "it_hours": "Model!AA33 = AT+WT+IT 4 jam di tambatan",
+      "working_days_per_year": "Model!AA35",
+      "commission_days": "Model!AA35",
+      "bor_max": "Model!CA71",
+      "mcr": "Model!AA19",
+      "fuel_share_me_sea": "Model!AA26",
+      "fuel_share_me_port": "Model!AA27",
+      "fuel_share_ae_sea": "Model!AA28",
+      "fuel_share_ae_port": "Model!AA29",
+      "usd_rate": "Model!AA32",
+      "discount_rate": "Model!AE19 WACC (PV Excel memakai FZ3 = 2 %, A36)",
+      "escalation_infra": "Investasi!C15",
+      "escalation_equipment": "Investasi!C21",
+      "payload_dwt_ratio": "Data Kapal!V32",
+      "teu_capacity_dwt_ratio": "Data Kapal!V32",
+      "teu_nominal_weight_t": "Data Kapal!O53",
+      "working_hours_per_day": "Model (konstanta /24 di rumus port time)",
+      "me_fuel": "Model!AB13 (ME × L/ton MFO AA23)",
+      "ae_fuel": "Model!AB13 (AE × L/ton HSD AA25)",
+      "ae_me_power_ratio": "Data Kapal!Q4 = 50%*P4",
+      "ballast_speed_ratio": "Keputusan A5 (K15: Data Kapal!L4 = 130%*K4)",
+      "apply_escalation": "Investasi!C15/C21 tidak dirujuk sel mana pun (A27); keputusan 2026-11-27: opsi, default mati",
+      "teu_weight_dwt_ratio": "Muatan!AD5 = 90%*AC5",
+      "berth_loa_min_ratio": "Keputusan data K15 (2026-11-21): dermaga ≥ 85% LOA",
+      "cargo_per_call_mode": "Model!N41 = D/F",
+      "om_rate_infra": "Excel K15 tanpa O&M terminal; keputusan 2026-11-27: parameter, bawaan 0 (A31)",
+      "om_rate_equipment": "Excel K15 tanpa O&M terminal; keputusan 2026-11-27: parameter, bawaan 0 (A31)"
+    },
+    "note": null,
+    "at_hours": 0.0,
+    "wt_hours": 0.0,
+    "it_hours": 4.0,
+    "working_days_per_year": 365.0,
+    "working_hours_per_day": 24.0,
+    "commission_days": 365.0,
+    "bor_max": 0.7,
+    "mcr": 0.8,
+    "fuel_share_me_sea": 1.0,
+    "fuel_share_me_port": 0.2,
+    "fuel_share_ae_sea": 0.3,
+    "fuel_share_ae_port": 1.0,
+    "fuels": [
+      {
+        "refs": {
+          "price_rp_per_l": "Model!AA30",
+          "density_kg_m3": "Model!AA22"
+        },
+        "note": null,
+        "code": "MFO",
+        "name": "Marine Fuel Oil",
+        "price_rp_per_l": 20300.0,
+        "density_kg_m3": 890.0
+      },
+      {
+        "refs": {
+          "price_rp_per_l": "Model!AA31",
+          "density_kg_m3": "Model!AA24"
+        },
+        "note": null,
+        "code": "HSD",
+        "name": "High Speed Diesel",
+        "price_rp_per_l": 24100.0,
+        "density_kg_m3": 832.0
+      }
+    ],
+    "me_fuel": "MFO",
+    "ae_fuel": "HSD",
+    "sfoc_me_bands": [
+      {
+        "refs": {
+          "min_kw": "Data Kapal!V8",
+          "sfoc_g_kwh": "Data Kapal!Z8",
+          "max_kw": "Data Kapal!X8"
+        },
+        "note": "ME: Excel mulai dari 1 kW; g/kWh = g/HP·h × 1,359",
+        "min_kw": 0.0,
+        "max_kw": 1000.0,
+        "sfoc_g_kwh": 218.799
+      },
+      {
+        "refs": {
+          "min_kw": "Data Kapal!V9",
+          "sfoc_g_kwh": "Data Kapal!Z9",
+          "max_kw": "Data Kapal!X9"
+        },
+        "note": null,
+        "min_kw": 1001.0,
+        "max_kw": 2500.0,
+        "sfoc_g_kwh": 210.645
+      },
+      {
+        "refs": {
+          "min_kw": "Data Kapal!V10",
+          "sfoc_g_kwh": "Data Kapal!Z10",
+          "max_kw": "Data Kapal!X10"
+        },
+        "note": null,
+        "min_kw": 2501.0,
+        "max_kw": 4000.0,
+        "sfoc_g_kwh": 206.56799999999998
+      },
+      {
+        "refs": {
+          "min_kw": "Data Kapal!V11",
+          "sfoc_g_kwh": "Data Kapal!Z11",
+          "max_kw": "Data Kapal!X11"
+        },
+        "note": null,
+        "min_kw": 4001.0,
+        "max_kw": 5500.0,
+        "sfoc_g_kwh": 194.337
+      },
+      {
+        "refs": {
+          "min_kw": "Data Kapal!V12",
+          "sfoc_g_kwh": "Data Kapal!Z12",
+          "max_kw": "Data Kapal!X12"
+        },
+        "note": null,
+        "min_kw": 5501.0,
+        "max_kw": 7000.0,
+        "sfoc_g_kwh": 190.26
+      },
+      {
+        "refs": {
+          "min_kw": "Data Kapal!V13",
+          "sfoc_g_kwh": "Data Kapal!Z13",
+          "max_kw": "Data Kapal!X13"
+        },
+        "note": null,
+        "min_kw": 7001.0,
+        "max_kw": null,
+        "sfoc_g_kwh": 183.465
+      }
+    ],
+    "sfoc_ae_bands": [
+      {
+        "refs": {
+          "min_kw": "Data Kapal!V16",
+          "sfoc_g_kwh": "Data Kapal!Z16",
+          "max_kw": "Data Kapal!X16"
+        },
+        "note": "AE: Excel mulai dari 1 kW; g/kWh = g/HP·h × 1,359",
+        "min_kw": 0.0,
+        "max_kw": 300.0,
+        "sfoc_g_kwh": 218.799
+      },
+      {
+        "refs": {
+          "min_kw": "Data Kapal!V17",
+          "sfoc_g_kwh": "Data Kapal!Z17",
+          "max_kw": "Data Kapal!X17"
+        },
+        "note": null,
+        "min_kw": 301.0,
+        "max_kw": 800.0,
+        "sfoc_g_kwh": 216.081
+      },
+      {
+        "refs": {
+          "min_kw": "Data Kapal!V18",
+          "sfoc_g_kwh": "Data Kapal!Z18",
+          "max_kw": "Data Kapal!X18"
+        },
+        "note": null,
+        "min_kw": 801.0,
+        "max_kw": 1300.0,
+        "sfoc_g_kwh": 212.004
+      },
+      {
+        "refs": {
+          "min_kw": "Data Kapal!V19",
+          "sfoc_g_kwh": "Data Kapal!Z19",
+          "max_kw": "Data Kapal!X19"
+        },
+        "note": null,
+        "min_kw": 1301.0,
+        "max_kw": 1800.0,
+        "sfoc_g_kwh": 197.055
+      },
+      {
+        "refs": {
+          "min_kw": "Data Kapal!V20",
+          "sfoc_g_kwh": "Data Kapal!Z20",
+          "max_kw": "Data Kapal!X20"
+        },
+        "note": null,
+        "min_kw": 1801.0,
+        "max_kw": 2300.0,
+        "sfoc_g_kwh": 192.978
+      },
+      {
+        "refs": {
+          "min_kw": "Data Kapal!V21",
+          "sfoc_g_kwh": "Data Kapal!Z21",
+          "max_kw": "Data Kapal!X21"
+        },
+        "note": null,
+        "min_kw": 2301.0,
+        "max_kw": null,
+        "sfoc_g_kwh": 183.465
+      }
+    ],
+    "ae_me_power_ratio": 0.5,
+    "usd_rate": 12707.0,
+    "discount_rate": 0.1,
+    "escalation_infra": 0.01,
+    "escalation_equipment": 0.01,
+    "apply_escalation": false,
+    "economic_life": {
+      "refs": {
+        "berth": "Keputusan 2026-11-27: umur ekonomis bawaan per kategori (Excel K15 membagi investasi awal 20 th tanpa bunga, A31)",
+        "waterside": "Keputusan 2026-11-27: umur ekonomis bawaan per kategori (Excel K15 membagi investasi awal 20 th tanpa bunga, A31)",
+        "storage": "Keputusan 2026-11-27: umur ekonomis bawaan per kategori (Excel K15 membagi investasi awal 20 th tanpa bunga, A31)",
+        "pipeline": "Keputusan 2026-11-27: umur ekonomis bawaan per kategori (Excel K15 membagi investasi awal 20 th tanpa bunga, A31)",
+        "handling": "Keputusan 2026-11-27: umur ekonomis bawaan per kategori (Excel K15 membagi investasi awal 20 th tanpa bunga, A31)",
+        "yard_equipment": "Keputusan 2026-11-27: umur ekonomis bawaan per kategori (Excel K15 membagi investasi awal 20 th tanpa bunga, A31)",
+        "trucks": "Keputusan 2026-11-27: umur ekonomis bawaan per kategori (Excel K15 membagi investasi awal 20 th tanpa bunga, A31)"
+      },
+      "note": null,
+      "berth": 50,
+      "waterside": 50,
+      "storage": 30,
+      "pipeline": 30,
+      "handling": 20,
+      "yard_equipment": 15,
+      "trucks": 10
+    },
+    "om_rate_infra": 0.0,
+    "om_rate_equipment": 0.0,
+    "ballast_speed_ratio": 1.0,
+    "payload_dwt_ratio": 0.85,
+    "teu_weight_dwt_ratio": 0.9,
+    "teu_capacity_dwt_ratio": 0.85,
+    "teu_nominal_weight_t": 20.0,
+    "berth_loa_min_ratio": 0.85,
+    "cargo_per_call_mode": "interval",
+    "container": {
+      "refs": {
+        "inner_length_m": "Muatan new!O14",
+        "inner_width_m": "Muatan new!O15",
+        "inner_height_m": "Muatan new!O16",
+        "tare_t": "Muatan!G84",
+        "max_gross_t": "Muatan!H84",
+        "max_net_t": "Muatan!I84",
+        "share_20ft": "Model!F50"
+      },
+      "note": null,
+      "inner_length_m": 5.758,
+      "inner_width_m": 2.325,
+      "inner_height_m": 2.385,
+      "tare_t": 1.9,
+      "max_gross_t": 24.0,
+      "max_net_t": 22.1,
+      "share_20ft": 1.0
+    }
+  },
+  "cargo_forms": [
+    {
+      "refs": {},
+      "note": null,
+      "code": "CC",
+      "name": "Curah cair",
+      "default_unit": "ton"
+    },
+    {
+      "refs": {},
+      "note": null,
+      "code": "CK",
+      "name": "Curah kering",
+      "default_unit": "ton"
+    },
+    {
+      "refs": {},
+      "note": null,
+      "code": "PK",
+      "name": "Petikemas",
+      "default_unit": "TEU"
+    },
+    {
+      "refs": {},
+      "note": null,
+      "code": "GC",
+      "name": "General cargo",
+      "default_unit": "ton"
+    }
+  ],
+  "ship_types": [
+    {
+      "refs": {},
+      "note": null,
+      "code": "tanker",
+      "name": "Tanker (curah cair)",
+      "size_basis": "dwt",
+      "tch_points": [
+        {
+          "refs": {
+            "size": "TCH!C80",
+            "usd_per_day": "TCH!D80"
+          },
+          "note": null,
+          "label": "Handy",
+          "size": 37000.0,
+          "usd_per_day": 20500.0
+        },
+        {
+          "refs": {
+            "size": "TCH!C81",
+            "usd_per_day": "TCH!D81"
+          },
+          "note": null,
+          "label": "MR IMO 3",
+          "size": 50000.0,
+          "usd_per_day": 25250.0
+        },
+        {
+          "refs": {
+            "size": "TCH!C82",
+            "usd_per_day": "TCH!D82"
+          },
+          "note": null,
+          "label": "AFRA",
+          "size": 120000.0,
+          "usd_per_day": 36500.0
+        },
+        {
+          "refs": {
+            "size": "TCH!C83",
+            "usd_per_day": "TCH!D83"
+          },
+          "note": null,
+          "label": "SUEZ",
+          "size": 160000.0,
+          "usd_per_day": 42500.0
+        },
+        {
+          "refs": {
+            "size": "TCH!C84",
+            "usd_per_day": "TCH!D84"
+          },
+          "note": null,
+          "label": "VLCC",
+          "size": 320000.0,
+          "usd_per_day": 41500.0
+        }
+      ]
+    },
+    {
+      "refs": {},
+      "note": null,
+      "code": "bulk_carrier",
+      "name": "Bulk carrier (curah kering)",
+      "size_basis": "dwt",
+      "tch_points": [
+        {
+          "refs": {
+            "size": "TCH!C56",
+            "usd_per_day": "TCH!D56"
+          },
+          "note": null,
+          "label": "Handysize",
+          "size": 28000.0,
+          "usd_per_day": 21100.0
+        },
+        {
+          "refs": {
+            "size": "TCH!C57",
+            "usd_per_day": "TCH!D57"
+          },
+          "note": null,
+          "label": null,
+          "size": 35000.0,
+          "usd_per_day": 21900.0
+        },
+        {
+          "refs": {
+            "size": "TCH!C58",
+            "usd_per_day": "TCH!D58"
+          },
+          "note": null,
+          "label": "Supramax",
+          "size": 58000.0,
+          "usd_per_day": 24400.0
+        },
+        {
+          "refs": {
+            "size": "TCH!C59",
+            "usd_per_day": "TCH!D59"
+          },
+          "note": null,
+          "label": null,
+          "size": 62000.0,
+          "usd_per_day": 25800.0
+        },
+        {
+          "refs": {
+            "size": "TCH!C60",
+            "usd_per_day": "TCH!D60"
+          },
+          "note": null,
+          "label": "Panamax",
+          "size": 74000.0,
+          "usd_per_day": 25200.0
+        },
+        {
+          "refs": {
+            "size": "TCH!C61",
+            "usd_per_day": "TCH!D61"
+          },
+          "note": null,
+          "label": null,
+          "size": 82000.0,
+          "usd_per_day": 27200.0
+        },
+        {
+          "refs": {
+            "size": "TCH!C62",
+            "usd_per_day": "TCH!D62"
+          },
+          "note": null,
+          "label": "Capesize",
+          "size": 180000.0,
+          "usd_per_day": 26900.0
+        },
+        {
+          "refs": {
+            "size": "TCH!C63",
+            "usd_per_day": "TCH!D63"
+          },
+          "note": null,
+          "label": null,
+          "size": 180000.0,
+          "usd_per_day": 28000.0
+        },
+        {
+          "refs": {
+            "size": "TCH!C64",
+            "usd_per_day": "TCH!D64"
+          },
+          "note": null,
+          "label": null,
+          "size": 220000.0,
+          "usd_per_day": 32500.0
+        }
+      ]
+    },
+    {
+      "refs": {},
+      "note": null,
+      "code": "container_ship",
+      "name": "Kapal petikemas",
+      "size_basis": "teu",
+      "tch_points": [
+        {
+          "refs": {
+            "size": "TCH!B30",
+            "usd_per_day": "TCH!C30"
+          },
+          "note": null,
+          "label": null,
+          "size": 700.0,
+          "usd_per_day": 23850.0
+        },
+        {
+          "refs": {
+            "size": "TCH!B31",
+            "usd_per_day": "TCH!C31"
+          },
+          "note": null,
+          "label": null,
+          "size": 1110.0,
+          "usd_per_day": 38100.0
+        },
+        {
+          "refs": {
+            "size": "TCH!B32",
+            "usd_per_day": "TCH!C32"
+          },
+          "note": null,
+          "label": null,
+          "size": 1700.0,
+          "usd_per_day": 61200.0
+        },
+        {
+          "refs": {
+            "size": "TCH!B33",
+            "usd_per_day": "TCH!C33"
+          },
+          "note": null,
+          "label": null,
+          "size": 2500.0,
+          "usd_per_day": 75050.0
+        },
+        {
+          "refs": {
+            "size": "TCH!B34",
+            "usd_per_day": "TCH!C34"
+          },
+          "note": null,
+          "label": null,
+          "size": 3500.0,
+          "usd_per_day": 104100.0
+        },
+        {
+          "refs": {
+            "size": "TCH!B35",
+            "usd_per_day": "TCH!C35"
+          },
+          "note": null,
+          "label": null,
+          "size": 4250.0,
+          "usd_per_day": 114800.0
+        },
+        {
+          "refs": {
+            "size": "TCH!B36",
+            "usd_per_day": "TCH!C36"
+          },
+          "note": null,
+          "label": null,
+          "size": 5500.0,
+          "usd_per_day": 119300.0
+        },
+        {
+          "refs": {
+            "size": "TCH!B37",
+            "usd_per_day": "TCH!C37"
+          },
+          "note": null,
+          "label": null,
+          "size": 8500.0,
+          "usd_per_day": 149900.0
+        }
+      ]
+    },
+    {
+      "refs": {},
+      "note": null,
+      "code": "general_cargo_ship",
+      "name": "Kapal general cargo",
+      "size_basis": "dwt",
+      "tch_points": [
+        {
+          "refs": {
+            "size": "TCH!B6",
+            "usd_per_day": "TCH!D6"
+          },
+          "note": null,
+          "label": null,
+          "size": 5000.0,
+          "usd_per_day": 7650.0
+        },
+        {
+          "refs": {
+            "size": "TCH!B7",
+            "usd_per_day": "TCH!D7"
+          },
+          "note": null,
+          "label": null,
+          "size": 7500.0,
+          "usd_per_day": 8050.0
+        },
+        {
+          "refs": {
+            "size": "TCH!B8",
+            "usd_per_day": "TCH!D8"
+          },
+          "note": null,
+          "label": null,
+          "size": 10000.0,
+          "usd_per_day": 14500.0
+        },
+        {
+          "refs": {
+            "size": "TCH!B9",
+            "usd_per_day": "TCH!D9"
+          },
+          "note": null,
+          "label": null,
+          "size": 15000.0,
+          "usd_per_day": 15150.0
+        },
+        {
+          "refs": {
+            "size": "TCH!B10",
+            "usd_per_day": "TCH!D10"
+          },
+          "note": null,
+          "label": null,
+          "size": 20000.0,
+          "usd_per_day": 15200.0
+        }
+      ]
+    },
+    {
+      "refs": {},
+      "note": "Ditambahkan v2 (keputusan §13 no.7); belum ada kandidat kapal & tarif charter di K15.",
+      "code": "lct",
+      "name": "LCT / tongkang",
+      "size_basis": "dwt",
+      "tch_points": []
+    }
+  ],
+  "compatibility": {
+    "CC": [
+      "tanker"
+    ],
+    "CK": [
+      "bulk_carrier"
+    ],
+    "PK": [
+      "container_ship"
+    ],
+    "GC": [
+      "general_cargo_ship",
+      "lct"
+    ]
+  },
+  "commodities": [
+    {
+      "refs": {
+        "density_t_m3": "Model!AA24 (832 kg/m³)"
+      },
+      "note": null,
+      "id": "hsd",
+      "name": "High speed diesel (HSD)",
+      "cargo_form": "CC",
+      "density_t_m3": 0.832,
+      "stowage_factor_m3_t": null,
+      "packaging": null
+    },
+    {
+      "refs": {
+        "name": "Data Awal!F6"
+      },
+      "note": "Volume inbound didefinisikan dalam TEU (Data Awal!H6:J6); data massa jenis kosong.",
+      "id": "aluminium",
+      "name": "Aluminium",
+      "cargo_form": "PK",
+      "density_t_m3": null,
+      "stowage_factor_m3_t": null,
+      "packaging": null
+    },
+    {
+      "refs": {
+        "stowage_factor_m3_t": "Muatan new!D42",
+        "density_t_m3": "1 / Muatan new!D42"
+      },
+      "note": null,
+      "id": "bijih_nikel",
+      "name": "Bijih nikel",
+      "cargo_form": "CK",
+      "density_t_m3": 1.666666666666667,
+      "stowage_factor_m3_t": 0.6,
+      "packaging": null
+    },
+    {
+      "refs": {
+        "stowage_factor_m3_t": "Muatan new!D48",
+        "density_t_m3": "1 / Muatan new!D48"
+      },
+      "note": null,
+      "id": "gandum",
+      "name": "Gandum",
+      "cargo_form": "CK",
+      "density_t_m3": 0.7847691993784628,
+      "stowage_factor_m3_t": 1.27426,
+      "packaging": null
+    },
+    {
+      "refs": {
+        "density_t_m3": "asumsi v2 (Muatan new!C53:E61 kosong)"
+      },
+      "note": "Karung 90 × 56 cm, 50 kg (Muatan new!D57:D61), tinggi & massa jenis kosong; massa jenis 0,75 t/m³ = asumsi v2 (perlu konfirmasi).",
+      "id": "pupuk_karung",
+      "name": "Pupuk dalam karung",
+      "cargo_form": "GC",
+      "density_t_m3": 0.75,
+      "stowage_factor_m3_t": null,
+      "packaging": null
+    },
+    {
+      "refs": {
+        "name": "Data Awal!D15"
+      },
+      "note": "Volume outbound dalam TEU: 1 TEU aluminium = 2 TEU baja ringan (Data Awal!F15).",
+      "id": "baja_ringan",
+      "name": "Baja ringan",
+      "cargo_form": "PK",
+      "density_t_m3": null,
+      "stowage_factor_m3_t": null,
+      "packaging": null
+    },
+    {
+      "refs": {
+        "stowage_factor_m3_t": "Muatan new!J42",
+        "density_t_m3": "1 / Muatan new!J42"
+      },
+      "note": "Jumbo bag 1 × 1 × 1,1 m (Muatan new!J44:J47); 'kapasitas 1 karung' J48 = SF / volume (satuan tidak konsisten, tidak dipakai).",
+      "id": "nickel_pig_iron",
+      "name": "Nickel pig iron (jumbo bag)",
+      "cargo_form": "GC",
+      "density_t_m3": 3.03030303030303,
+      "stowage_factor_m3_t": 0.33,
+      "packaging": null
+    },
+    {
+      "refs": {
+        "density_t_m3": "Muatan new!J60:J61 (500 kg / 1 m³)"
+      },
+      "note": null,
+      "id": "makanan_ringan",
+      "name": "Makanan ringan (kardus)",
+      "cargo_form": "PK",
+      "density_t_m3": 0.5,
+      "stowage_factor_m3_t": null,
+      "packaging": {
+        "refs": {
+          "length_m": "Muatan new!J57",
+          "width_m": "Muatan new!J58",
+          "height_m": "Muatan new!J59",
+          "weight_kg": "Muatan new!J61"
+        },
+        "note": null,
+        "kind": "kardus",
+        "length_m": 1.0,
+        "width_m": 1.0,
+        "height_m": 1.0,
+        "weight_kg": 500.0,
+        "pieces_per_pack": null
+      }
+    }
+  ],
+  "tenants": [
+    {
+      "refs": {
+        "name": "Data Awal!B5",
+        "sector": "Data Awal!C5"
+      },
+      "note": null,
+      "id": "jasa",
+      "name": "PT Jasa Indo",
+      "sector": "energi"
+    },
+    {
+      "refs": {
+        "name": "Data Awal!B6",
+        "sector": "Data Awal!C6"
+      },
+      "note": null,
+      "id": "fantasi",
+      "name": "PT Fantasi Berkah",
+      "sector": "elektronik"
+    },
+    {
+      "refs": {
+        "name": "Data Awal!B7",
+        "sector": "Data Awal!C7"
+      },
+      "note": null,
+      "id": "bumi",
+      "name": "PT Bumi Energi",
+      "sector": "pertambangan"
+    },
+    {
+      "refs": {
+        "name": "Data Awal!B8",
+        "sector": "Data Awal!C8"
+      },
+      "note": null,
+      "id": "baru",
+      "name": "PT Baru Sentosa",
+      "sector": "makanan"
+    },
+    {
+      "refs": {
+        "name": "Data Awal!B9",
+        "sector": "Data Awal!C9"
+      },
+      "note": null,
+      "id": "hasta",
+      "name": "PT Hasta Karya",
+      "sector": "pertanian"
+    }
+  ],
+  "flows": [
+    {
+      "refs": {},
+      "note": null,
+      "id": "in.jasa",
+      "tenant_id": "jasa",
+      "direction": "inbound",
+      "commodity_id": "hsd",
+      "cargo_form": "CC",
+      "unit": "ton",
+      "route_id": "rt.yanbu",
+      "volume": {
+        "refs": {
+          "start_year": "Data Awal!D5",
+          "initial": "Data Awal!H5",
+          "maximum": "Data Awal!I5",
+          "growth_rate": "Data Awal!K5"
+        },
+        "note": null,
+        "mode": "independent",
+        "start_year": 1,
+        "initial": 6750000.0,
+        "maximum": 10000000.0,
+        "growth_rate": 0.03
+      }
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "in.fantasi",
+      "tenant_id": "fantasi",
+      "direction": "inbound",
+      "commodity_id": "aluminium",
+      "cargo_form": "PK",
+      "unit": "TEU",
+      "route_id": "rt.malili",
+      "volume": {
+        "refs": {
+          "start_year": "Data Awal!D6",
+          "initial": "Data Awal!H6",
+          "maximum": "Data Awal!I6",
+          "growth_rate": "Data Awal!K6"
+        },
+        "note": null,
+        "mode": "independent",
+        "start_year": 4,
+        "initial": 100000.0,
+        "maximum": 150000.0,
+        "growth_rate": 0.04
+      }
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "in.bumi",
+      "tenant_id": "bumi",
+      "direction": "inbound",
+      "commodity_id": "bijih_nikel",
+      "cargo_form": "CK",
+      "unit": "ton",
+      "route_id": "rt.kendari",
+      "volume": {
+        "refs": {
+          "start_year": "Data Awal!D7",
+          "initial": "Data Awal!H7",
+          "maximum": "Data Awal!I7",
+          "growth_rate": "Data Awal!K7"
+        },
+        "note": null,
+        "mode": "independent",
+        "start_year": 10,
+        "initial": 8500000.0,
+        "maximum": 9900000.0,
+        "growth_rate": 0.03
+      }
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "in.baru",
+      "tenant_id": "baru",
+      "direction": "inbound",
+      "commodity_id": "gandum",
+      "cargo_form": "CK",
+      "unit": "ton",
+      "route_id": "rt.mundra",
+      "volume": {
+        "refs": {
+          "start_year": "Data Awal!D8",
+          "initial": "Data Awal!H8",
+          "maximum": "Data Awal!I8",
+          "growth_rate": "Data Awal!K8"
+        },
+        "note": null,
+        "mode": "independent",
+        "start_year": 7,
+        "initial": 5500000.0,
+        "maximum": 7500000.0,
+        "growth_rate": 0.04
+      }
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "in.hasta",
+      "tenant_id": "hasta",
+      "direction": "inbound",
+      "commodity_id": "pupuk_karung",
+      "cargo_form": "GC",
+      "unit": "ton",
+      "route_id": "rt.loktuan",
+      "volume": {
+        "refs": {
+          "start_year": "Data Awal!D9",
+          "initial": "Data Awal!H9",
+          "maximum": "Data Awal!I9",
+          "growth_rate": "Data Awal!K9"
+        },
+        "note": null,
+        "mode": "independent",
+        "start_year": 11,
+        "initial": 3500000.0,
+        "maximum": 4100000.0,
+        "growth_rate": 0.04
+      }
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "out.jasa",
+      "tenant_id": "jasa",
+      "direction": "outbound",
+      "commodity_id": "hsd",
+      "cargo_form": "CC",
+      "unit": "ton",
+      "route_id": "rt.bitung",
+      "volume": {
+        "refs": {
+          "ratio": "Proyeksi!C34 = 55%*C6"
+        },
+        "note": null,
+        "mode": "ratio",
+        "basis_flow_id": "in.jasa",
+        "ratio": 0.55
+      }
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "out.fantasi",
+      "tenant_id": "fantasi",
+      "direction": "outbound",
+      "commodity_id": "baja_ringan",
+      "cargo_form": "PK",
+      "unit": "TEU",
+      "route_id": "rt.tokyo",
+      "volume": {
+        "refs": {
+          "ratio": "Proyeksi!C35 = C7*2 (Data Awal!F15)"
+        },
+        "note": null,
+        "mode": "ratio",
+        "basis_flow_id": "in.fantasi",
+        "ratio": 2.0
+      }
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "out.bumi",
+      "tenant_id": "bumi",
+      "direction": "outbound",
+      "commodity_id": "nickel_pig_iron",
+      "cargo_form": "GC",
+      "unit": "ton",
+      "route_id": "rt.shanghai",
+      "volume": {
+        "refs": {
+          "ratio": "Proyeksi!C36 = 0.3*C8 (Data Awal!F16)"
+        },
+        "note": null,
+        "mode": "ratio",
+        "basis_flow_id": "in.bumi",
+        "ratio": 0.3
+      }
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "out.baru",
+      "tenant_id": "baru",
+      "direction": "outbound",
+      "commodity_id": "makanan_ringan",
+      "cargo_form": "PK",
+      "unit": "ton",
+      "route_id": "rt.singapura",
+      "volume": {
+        "refs": {
+          "ratio": "Proyeksi!I37 = 0.5*I9/'Muatan new'!J66 (TEU; v2: ton, konversi TEU oleh engine, A46)"
+        },
+        "note": null,
+        "mode": "ratio",
+        "basis_flow_id": "in.baru",
+        "ratio": 0.5
+      }
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "out.hasta",
+      "tenant_id": "hasta",
+      "direction": "outbound",
+      "commodity_id": "pupuk_karung",
+      "cargo_form": "GC",
+      "unit": "ton",
+      "route_id": "rt.ambon",
+      "volume": {
+        "refs": {
+          "ratio": "Proyeksi!C38 = 45%*C10 (Data Awal!F18)"
+        },
+        "note": null,
+        "mode": "ratio",
+        "basis_flow_id": "in.hasta",
+        "ratio": 0.45
+      }
+    }
+  ],
+  "ports": [
+    {
+      "refs": {
+        "jarak_nm": "Rute!X4",
+        "name": "Pelabuhan Inbound New!C4",
+        "terminal_type": "Pelabuhan Inbound New!C5",
+        "max_draft_m": "Pelabuhan Inbound New!C6",
+        "longest_berth_m": "Pelabuhan Inbound New!C7",
+        "max_loa_m": "Pelabuhan Inbound New!C8",
+        "productivity": "Pelabuhan Inbound New!C9 × C10 (Excel: payload / (prod × jumlah alat) + AT+WT+IT)",
+        "tariff_class": "Tarif Pelabuhan Baru!E7"
+      },
+      "note": null,
+      "id": "yanbu",
+      "name": "King Fahad Industrial Port Yanbu",
+      "country": "Arab Saudi",
+      "kind": "foreign",
+      "terminal_type": "Curah Cair",
+      "max_draft_m": 32.0,
+      "max_loa_m": 420.0,
+      "longest_berth_m": 1420.0,
+      "productivity": {
+        "refs": {},
+        "note": null,
+        "mode": "per_equipment",
+        "value": 3000.0,
+        "unit": "t/h",
+        "equipment_count": 1
+      },
+      "tariff_class": "utama",
+      "berth_type": "beton"
+    },
+    {
+      "refs": {
+        "jarak_nm": "Rute!X5",
+        "name": "Pelabuhan Inbound New!D4",
+        "terminal_type": "Pelabuhan Inbound New!D5",
+        "max_draft_m": "Pelabuhan Inbound New!D6",
+        "longest_berth_m": "Pelabuhan Inbound New!D7",
+        "max_loa_m": "Pelabuhan Inbound New!D8",
+        "productivity": "Pelabuhan Inbound New!D9 × D10 (Excel: payload / (prod × jumlah alat) + AT+WT+IT)",
+        "tariff_class": "Tarif Pelabuhan Baru!E8"
+      },
+      "note": "LOA Max 80 m di Pelabuhan Inbound New!D8 bukan batas eksplisit (= panjang dermaga / 0,85·dermaga / data salah); kelayakan memakai dermaga ≥ 0,85·LOA (A45).",
+      "id": "malili",
+      "name": "Pelabuhan Lampia Malili",
+      "country": "Indonesia",
+      "kind": "domestic",
+      "terminal_type": "Petikemas",
+      "max_draft_m": 11.5,
+      "max_loa_m": null,
+      "longest_berth_m": 80.0,
+      "productivity": {
+        "refs": {},
+        "note": null,
+        "mode": "per_equipment",
+        "value": 40.0,
+        "unit": "TEU/h",
+        "equipment_count": 1
+      },
+      "tariff_class": "3",
+      "berth_type": "beton"
+    },
+    {
+      "refs": {
+        "jarak_nm": "Rute!X6",
+        "name": "Pelabuhan Inbound New!E4",
+        "terminal_type": "Pelabuhan Inbound New!E5",
+        "max_draft_m": "Pelabuhan Inbound New!E6",
+        "longest_berth_m": "Pelabuhan Inbound New!E7",
+        "max_loa_m": "Pelabuhan Inbound New!E8",
+        "productivity": "Pelabuhan Inbound New!E9 × E10 (Excel: payload / (prod × jumlah alat) + AT+WT+IT)",
+        "tariff_class": "Tarif Pelabuhan Baru!E9"
+      },
+      "note": "LOA Max 188 m di Pelabuhan Inbound New!E8 bukan batas eksplisit (= panjang dermaga / 0,85·dermaga / data salah); kelayakan memakai dermaga ≥ 0,85·LOA (A45).",
+      "id": "kendari",
+      "name": "Pelabuhan Bungkutoko",
+      "country": "Indonesia",
+      "kind": "domestic",
+      "terminal_type": "Curah Kering",
+      "max_draft_m": 10.0,
+      "max_loa_m": null,
+      "longest_berth_m": 188.0,
+      "productivity": {
+        "refs": {},
+        "note": null,
+        "mode": "per_equipment",
+        "value": 1000.0,
+        "unit": "t/h",
+        "equipment_count": 1
+      },
+      "tariff_class": "utama",
+      "berth_type": "beton"
+    },
+    {
+      "refs": {
+        "jarak_nm": "Rute!X7",
+        "name": "Pelabuhan Inbound New!F4",
+        "terminal_type": "Pelabuhan Inbound New!F5",
+        "max_draft_m": "Pelabuhan Inbound New!F6",
+        "longest_berth_m": "Pelabuhan Inbound New!F7",
+        "max_loa_m": "Pelabuhan Inbound New!F8",
+        "productivity": "Pelabuhan Inbound New!F9 × F10 (Excel: payload / (prod × jumlah alat) + AT+WT+IT)",
+        "tariff_class": "Tarif Pelabuhan Baru!E10"
+      },
+      "note": null,
+      "id": "mundra",
+      "name": "Mundra Port",
+      "country": "India",
+      "kind": "foreign",
+      "terminal_type": "Curah Kering",
+      "max_draft_m": 12.0,
+      "max_loa_m": 325.0,
+      "longest_berth_m": 1511.3,
+      "productivity": {
+        "refs": {},
+        "note": null,
+        "mode": "per_equipment",
+        "value": 6000.0,
+        "unit": "t/h",
+        "equipment_count": 2
+      },
+      "tariff_class": "utama",
+      "berth_type": "beton"
+    },
+    {
+      "refs": {
+        "jarak_nm": "Rute!X8",
+        "name": "Pelabuhan Inbound New!G4",
+        "terminal_type": "Pelabuhan Inbound New!G5",
+        "max_draft_m": "Pelabuhan Inbound New!G6",
+        "longest_berth_m": "Pelabuhan Inbound New!G7",
+        "max_loa_m": "Pelabuhan Inbound New!G8",
+        "productivity": "Pelabuhan Inbound New!G9 × G10 (Excel: payload / (prod × jumlah alat) + AT+WT+IT)",
+        "tariff_class": "Tarif Pelabuhan Baru!E11"
+      },
+      "note": "LOA Max 105 m di Pelabuhan Inbound New!G8 bukan batas eksplisit (= panjang dermaga / 0,85·dermaga / data salah); kelayakan memakai dermaga ≥ 0,85·LOA (A45).",
+      "id": "loktuan",
+      "name": "Pelabuhan Lok Tuan",
+      "country": "Indonesia",
+      "kind": "domestic",
+      "terminal_type": "General Cargo",
+      "max_draft_m": 7.0,
+      "max_loa_m": null,
+      "longest_berth_m": 105.0,
+      "productivity": {
+        "refs": {},
+        "note": null,
+        "mode": "per_equipment",
+        "value": 2000.0,
+        "unit": "t/h",
+        "equipment_count": 1
+      },
+      "tariff_class": "3",
+      "berth_type": "beton"
+    },
+    {
+      "refs": {
+        "jarak_nm": "Rute!X12",
+        "name": "Pelabuhan Outbound New!C4",
+        "terminal_type": "Pelabuhan Outbound New!C5",
+        "max_draft_m": "Pelabuhan Outbound New!C6",
+        "longest_berth_m": "Pelabuhan Outbound New!C7",
+        "max_loa_m": "Pelabuhan Outbound New!C8",
+        "productivity": "Pelabuhan Outbound New!C9 × C10 (Excel: payload / (prod × jumlah alat) + AT+WT+IT)",
+        "tariff_class": "Tarif Pelabuhan Baru!E12"
+      },
+      "note": null,
+      "id": "bitung",
+      "name": "Pertamina TBBM Bitung",
+      "country": "Indonesia",
+      "kind": "domestic",
+      "terminal_type": "Curah Cair",
+      "max_draft_m": 10.0,
+      "max_loa_m": 150.0,
+      "longest_berth_m": 1420.0,
+      "productivity": {
+        "refs": {},
+        "note": null,
+        "mode": "per_equipment",
+        "value": 1200.0,
+        "unit": "t/h",
+        "equipment_count": 1
+      },
+      "tariff_class": "utama",
+      "berth_type": "beton"
+    },
+    {
+      "refs": {
+        "jarak_nm": "Rute!X13",
+        "name": "Pelabuhan Outbound New!D4",
+        "terminal_type": "Pelabuhan Outbound New!D5",
+        "max_draft_m": "Pelabuhan Outbound New!D6",
+        "longest_berth_m": "Pelabuhan Outbound New!D7",
+        "max_loa_m": "Pelabuhan Outbound New!D8",
+        "productivity": "Pelabuhan Outbound New!D9 × D10 (Excel: payload / (prod × jumlah alat) + AT+WT+IT)",
+        "tariff_class": "Tarif Pelabuhan Baru!E13"
+      },
+      "note": "LOA Max 40 m di Pelabuhan Outbound New!D8 bukan batas eksplisit (= panjang dermaga / 0,85·dermaga / data salah); kelayakan memakai dermaga ≥ 0,85·LOA (A45).",
+      "id": "tokyo",
+      "name": "Port of Tokyo Shinagawa Container Terminal",
+      "country": "Jepang",
+      "kind": "foreign",
+      "terminal_type": "Petikemas",
+      "max_draft_m": 13.0,
+      "max_loa_m": null,
+      "longest_berth_m": 1600.0,
+      "productivity": {
+        "refs": {},
+        "note": null,
+        "mode": "per_equipment",
+        "value": 50.0,
+        "unit": "TEU/h",
+        "equipment_count": 2
+      },
+      "tariff_class": "utama",
+      "berth_type": "beton"
+    },
+    {
+      "refs": {
+        "jarak_nm": "Rute!X14",
+        "name": "Pelabuhan Outbound New!E4",
+        "terminal_type": "Pelabuhan Outbound New!E5",
+        "max_draft_m": "Pelabuhan Outbound New!E6",
+        "longest_berth_m": "Pelabuhan Outbound New!E7",
+        "max_loa_m": "Pelabuhan Outbound New!E8",
+        "productivity": "Pelabuhan Outbound New!E9 × E10 (Excel: payload / (prod × jumlah alat) + AT+WT+IT)",
+        "tariff_class": "Tarif Pelabuhan Baru!E14"
+      },
+      "note": null,
+      "id": "shanghai",
+      "name": "Port of Shanghai Waigaoqiao Terminal",
+      "country": "China",
+      "kind": "foreign",
+      "terminal_type": "General Cargo",
+      "max_draft_m": 14.2,
+      "max_loa_m": 320.0,
+      "longest_berth_m": 1250.0,
+      "productivity": {
+        "refs": {},
+        "note": null,
+        "mode": "per_equipment",
+        "value": 2000.0,
+        "unit": "t/h",
+        "equipment_count": 2
+      },
+      "tariff_class": "3",
+      "berth_type": "beton"
+    },
+    {
+      "refs": {
+        "jarak_nm": "Rute!X15",
+        "name": "Pelabuhan Outbound New!F4",
+        "terminal_type": "Pelabuhan Outbound New!F5",
+        "max_draft_m": "Pelabuhan Outbound New!F6",
+        "longest_berth_m": "Pelabuhan Outbound New!F7",
+        "max_loa_m": "Pelabuhan Outbound New!F8",
+        "productivity": "Pelabuhan Outbound New!F9 × F10 (Excel: payload / (prod × jumlah alat) + AT+WT+IT)",
+        "tariff_class": "Tarif Pelabuhan Baru!E15"
+      },
+      "note": "LOA Max 40 m di Pelabuhan Outbound New!F8 bukan batas eksplisit (= panjang dermaga / 0,85·dermaga / data salah); kelayakan memakai dermaga ≥ 0,85·LOA (A45).",
+      "id": "singapura",
+      "name": "Pasir Panjang Terminal",
+      "country": "Singapura",
+      "kind": "foreign",
+      "terminal_type": "Petikemas",
+      "max_draft_m": 18.0,
+      "max_loa_m": null,
+      "longest_berth_m": 13450.0,
+      "productivity": {
+        "refs": {},
+        "note": null,
+        "mode": "per_equipment",
+        "value": 40.0,
+        "unit": "TEU/h",
+        "equipment_count": 2
+      },
+      "tariff_class": "utama",
+      "berth_type": "beton"
+    },
+    {
+      "refs": {
+        "jarak_nm": "Rute!X16",
+        "name": "Pelabuhan Outbound New!G4",
+        "terminal_type": "Pelabuhan Outbound New!G5",
+        "max_draft_m": "Pelabuhan Outbound New!G6",
+        "longest_berth_m": "Pelabuhan Outbound New!G7",
+        "max_loa_m": "Pelabuhan Outbound New!G8",
+        "productivity": "Pelabuhan Outbound New!G9 × G10 (Excel: payload / (prod × jumlah alat) + AT+WT+IT)",
+        "tariff_class": "Tarif Pelabuhan Baru!E16"
+      },
+      "note": "LOA Max 85 m di Pelabuhan Outbound New!G8 bukan batas eksplisit (= panjang dermaga / 0,85·dermaga / data salah); kelayakan memakai dermaga ≥ 0,85·LOA (A45).",
+      "id": "ambon",
+      "name": "Pelabuhan Ambon Dermaga Yos Sudarso",
+      "country": "Indonesia",
+      "kind": "domestic",
+      "terminal_type": "General Cargo",
+      "max_draft_m": 8.0,
+      "max_loa_m": null,
+      "longest_berth_m": 100.0,
+      "productivity": {
+        "refs": {},
+        "note": null,
+        "mode": "per_equipment",
+        "value": 1500.0,
+        "unit": "t/h",
+        "equipment_count": 1
+      },
+      "tariff_class": "utama",
+      "berth_type": "beton"
+    }
+  ],
+  "routes": [
+    {
+      "refs": {},
+      "note": null,
+      "id": "rt.yanbu",
+      "name": "King Fahad Industrial Port Yanbu – KEK",
+      "pattern": "round_trip",
+      "legs": [
+        {
+          "refs": {},
+          "note": null,
+          "origin": "yanbu",
+          "destination": "KEK",
+          "distance_nm": 4403.5,
+          "laden": true
+        },
+        {
+          "refs": {},
+          "note": null,
+          "origin": "KEK",
+          "destination": "yanbu",
+          "distance_nm": 4403.5,
+          "laden": false
+        }
+      ]
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "rt.malili",
+      "name": "Pelabuhan Lampia Malili – KEK",
+      "pattern": "round_trip",
+      "legs": [
+        {
+          "refs": {},
+          "note": null,
+          "origin": "malili",
+          "destination": "KEK",
+          "distance_nm": 642.6,
+          "laden": true
+        },
+        {
+          "refs": {},
+          "note": null,
+          "origin": "KEK",
+          "destination": "malili",
+          "distance_nm": 642.6,
+          "laden": false
+        }
+      ]
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "rt.kendari",
+      "name": "Pelabuhan Bungkutoko – KEK",
+      "pattern": "round_trip",
+      "legs": [
+        {
+          "refs": {},
+          "note": null,
+          "origin": "kendari",
+          "destination": "KEK",
+          "distance_nm": 683.6,
+          "laden": true
+        },
+        {
+          "refs": {},
+          "note": null,
+          "origin": "KEK",
+          "destination": "kendari",
+          "distance_nm": 683.6,
+          "laden": false
+        }
+      ]
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "rt.mundra",
+      "name": "Mundra Port – KEK",
+      "pattern": "round_trip",
+      "legs": [
+        {
+          "refs": {},
+          "note": null,
+          "origin": "mundra",
+          "destination": "KEK",
+          "distance_nm": 3460.9,
+          "laden": true
+        },
+        {
+          "refs": {},
+          "note": null,
+          "origin": "KEK",
+          "destination": "mundra",
+          "distance_nm": 3460.9,
+          "laden": false
+        }
+      ]
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "rt.loktuan",
+      "name": "Pelabuhan Lok Tuan – KEK",
+      "pattern": "round_trip",
+      "legs": [
+        {
+          "refs": {},
+          "note": null,
+          "origin": "loktuan",
+          "destination": "KEK",
+          "distance_nm": 602.6,
+          "laden": true
+        },
+        {
+          "refs": {},
+          "note": null,
+          "origin": "KEK",
+          "destination": "loktuan",
+          "distance_nm": 602.6,
+          "laden": false
+        }
+      ]
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "rt.bitung",
+      "name": "Pertamina TBBM Bitung – KEK",
+      "pattern": "round_trip",
+      "legs": [
+        {
+          "refs": {},
+          "note": null,
+          "origin": "KEK",
+          "destination": "bitung",
+          "distance_nm": 1103.4,
+          "laden": true
+        },
+        {
+          "refs": {},
+          "note": null,
+          "origin": "bitung",
+          "destination": "KEK",
+          "distance_nm": 1103.4,
+          "laden": false
+        }
+      ]
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "rt.tokyo",
+      "name": "Port of Tokyo Shinagawa Container Terminal – KEK",
+      "pattern": "round_trip",
+      "legs": [
+        {
+          "refs": {},
+          "note": null,
+          "origin": "KEK",
+          "destination": "tokyo",
+          "distance_nm": 3279.0,
+          "laden": true
+        },
+        {
+          "refs": {},
+          "note": null,
+          "origin": "tokyo",
+          "destination": "KEK",
+          "distance_nm": 3279.0,
+          "laden": false
+        }
+      ]
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "rt.shanghai",
+      "name": "Port of Shanghai Waigaoqiao Terminal – KEK",
+      "pattern": "round_trip",
+      "legs": [
+        {
+          "refs": {},
+          "note": null,
+          "origin": "KEK",
+          "destination": "shanghai",
+          "distance_nm": 2583.9,
+          "laden": true
+        },
+        {
+          "refs": {},
+          "note": null,
+          "origin": "shanghai",
+          "destination": "KEK",
+          "distance_nm": 2583.9,
+          "laden": false
+        }
+      ]
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "rt.singapura",
+      "name": "Pasir Panjang Terminal – KEK",
+      "pattern": "round_trip",
+      "legs": [
+        {
+          "refs": {},
+          "note": null,
+          "origin": "KEK",
+          "destination": "singapura",
+          "distance_nm": 784.1,
+          "laden": true
+        },
+        {
+          "refs": {},
+          "note": null,
+          "origin": "singapura",
+          "destination": "KEK",
+          "distance_nm": 784.1,
+          "laden": false
+        }
+      ]
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "rt.ambon",
+      "name": "Pelabuhan Ambon Dermaga Yos Sudarso – KEK",
+      "pattern": "round_trip",
+      "legs": [
+        {
+          "refs": {},
+          "note": null,
+          "origin": "KEK",
+          "destination": "ambon",
+          "distance_nm": 964.9,
+          "laden": true
+        },
+        {
+          "refs": {},
+          "note": null,
+          "origin": "ambon",
+          "destination": "KEK",
+          "distance_nm": 964.9,
+          "laden": false
+        }
+      ]
+    }
+  ],
+  "kek_site": {
+    "refs": {
+      "name": "Fasilitas Perairan!W3"
+    },
+    "note": null,
+    "name": "TERSUS KEK Gresik",
+    "terminals": [
+      {
+        "refs": {
+          "berth_unit_length_m": "Model!AA34",
+          "berth_width_m": "Model!AE18",
+          "trestle_width_m": "Model!IH43",
+          "berth_price_key": "Model!GB19 = n × AE18 × AA34 × AE20 (Rp/m²)",
+          "max_per_berth": "Model!HL13:HL21 (maks 3 per rentang LOA)"
+        },
+        "note": null,
+        "id": "MP",
+        "name": "Dermaga multipurpose",
+        "cargo_forms": [
+          "PK",
+          "GC",
+          "CK"
+        ],
+        "berth_unit_length_m": 200.0,
+        "berth_width_m": 50.0,
+        "equipment_kind": "HMC",
+        "berth_layout": "quay",
+        "trestle_width_m": 20.0,
+        "berth_price_key": "dermaga_multipurpose"
+      },
+      {
+        "refs": {
+          "berth_unit_length_m": "Model!AA34",
+          "berth_width_m": "Model!AE18",
+          "trestle_width_m": "Model!IH38",
+          "berth_price_key": "Model!GB18 = n × AE21 (Rp/jetty)",
+          "max_per_berth": "Model!HJ5:HJ7"
+        },
+        "note": null,
+        "id": "CC",
+        "name": "Jetty curah cair",
+        "cargo_forms": [
+          "CC"
+        ],
+        "berth_unit_length_m": 200.0,
+        "berth_width_m": 50.0,
+        "equipment_kind": "MLA",
+        "berth_layout": "jetty",
+        "trestle_width_m": 5.0,
+        "berth_price_key": "jetty_curah_cair"
+      }
+    ],
+    "bathymetry": [
+      {
+        "refs": {
+          "distance_m": "asumsi",
+          "depth_m": "asumsi"
+        },
+        "note": "asumsi v2: garis pantai (titik pertama K21 185 m)",
+        "distance_m": 0.0,
+        "depth_m": 0.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC20",
+          "depth_m": "Model!ID20"
+        },
+        "note": null,
+        "distance_m": 185.0,
+        "depth_m": 1.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC21",
+          "depth_m": "Model!ID21"
+        },
+        "note": null,
+        "distance_m": 310.0,
+        "depth_m": 2.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC22",
+          "depth_m": "Model!ID22"
+        },
+        "note": null,
+        "distance_m": 330.0,
+        "depth_m": 3.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC23",
+          "depth_m": "Model!ID23"
+        },
+        "note": null,
+        "distance_m": 348.0,
+        "depth_m": 4.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC24",
+          "depth_m": "Model!ID24"
+        },
+        "note": null,
+        "distance_m": 368.0,
+        "depth_m": 5.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC25",
+          "depth_m": "Model!ID25"
+        },
+        "note": null,
+        "distance_m": 410.0,
+        "depth_m": 6.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC26",
+          "depth_m": "Model!ID26"
+        },
+        "note": null,
+        "distance_m": 450.0,
+        "depth_m": 7.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC27",
+          "depth_m": "Model!ID27"
+        },
+        "note": null,
+        "distance_m": 480.0,
+        "depth_m": 8.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC28",
+          "depth_m": "Model!ID28"
+        },
+        "note": null,
+        "distance_m": 520.0,
+        "depth_m": 9.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC29",
+          "depth_m": "Model!ID29"
+        },
+        "note": null,
+        "distance_m": 580.0,
+        "depth_m": 10.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC30",
+          "depth_m": "Model!ID30"
+        },
+        "note": null,
+        "distance_m": 635.0,
+        "depth_m": 11.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC31",
+          "depth_m": "Model!ID31"
+        },
+        "note": null,
+        "distance_m": 650.0,
+        "depth_m": 12.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC32",
+          "depth_m": "Model!ID32"
+        },
+        "note": null,
+        "distance_m": 675.0,
+        "depth_m": 13.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC33",
+          "depth_m": "Model!ID33"
+        },
+        "note": null,
+        "distance_m": 700.0,
+        "depth_m": 14.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC34",
+          "depth_m": "Model!ID34"
+        },
+        "note": null,
+        "distance_m": 720.0,
+        "depth_m": 15.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC35",
+          "depth_m": "Model!ID35"
+        },
+        "note": null,
+        "distance_m": 750.0,
+        "depth_m": 16.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC36",
+          "depth_m": "Model!ID36"
+        },
+        "note": null,
+        "distance_m": 770.0,
+        "depth_m": 17.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC37",
+          "depth_m": "Model!ID37"
+        },
+        "note": null,
+        "distance_m": 805.0,
+        "depth_m": 18.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC38",
+          "depth_m": "Model!ID38"
+        },
+        "note": null,
+        "distance_m": 840.0,
+        "depth_m": 19.0
+      },
+      {
+        "refs": {
+          "distance_m": "Model!IC39",
+          "depth_m": "Model!ID39"
+        },
+        "note": null,
+        "distance_m": 880.0,
+        "depth_m": 20.0
+      }
+    ],
+    "bathymetry_source": "peta_navigasi",
+    "trestle": {
+      "refs": {
+        "height_m": "Trestle!C52",
+        "max_length_m": "kosong: Trestle!C50 = 500 m adalah panjang trestle penuh (= x* batimetri dummy), bukan batas",
+        "unit_price_key": "Investasi!F11 (Trestle, Rp/m²)"
+      },
+      "note": null,
+      "max_length_m": null,
+      "height_m": 3.3,
+      "unit_price_key": "trestle"
+    },
+    "trestle_dredge": {
+      "refs": {
+        "trestle_length_m": "Trestle!C69",
+        "unit_price_key": "Investasi!F17 (Dredging, Rp/m³)",
+        "note": "lebar trestle (C70, C79 = 50 m) & kedalaman eksisting (C73, C82) tidak dipakai: lebar per terminal, kedalaman di ujung trestle dibaca dari batimetri (A24)"
+      },
+      "note": null,
+      "trestle_length_m": 250.0,
+      "unit_price_key": "dredging"
+    },
+    "waterside": {
+      "refs": {
+        "wind_kn": "Fasilitas Perairan!J3",
+        "cross_current_kn": "Fasilitas Perairan!D16",
+        "longitudinal_current_kn": "Fasilitas Perairan!J5",
+        "wave_height_m": "Fasilitas Perairan!J6",
+        "exposure": "Fasilitas Perairan!X4",
+        "maneuverability": "Fasilitas Perairan!J8",
+        "nav_aids": "Fasilitas Perairan!L3",
+        "seabed": "Fasilitas Perairan!L4",
+        "ship_speed_class": "Fasilitas Perairan!L6",
+        "channel_slope": "Fasilitas Perairan!L5",
+        "lanes": "Fasilitas Perairan!K16 (2 jalur)",
+        "long_channel": "Trestle!C40 = Fasilitas Perairan!L23 (alur relatif pendek, frekuensi tinggi)",
+        "tug_assisted": "Fasilitas Perairan!K35/J37",
+        "depth_factor_of_draft": "Model!IG33 = T·(1+20%) (Note!K6)",
+        "depth_margin_m": "Tidak ada di Excel; keputusan Tahap 9a (2026-11-28): aturan kedalaman bisa dipilih (depth_rule), margin bawaan 1 m di atas draft terdalam; K15 tetap faktor 1,5 T",
+        "depth_rule": "Model!IG33"
+      },
+      "note": null,
+      "wind_kn": 15.0,
+      "cross_current_kn": 0.267,
+      "longitudinal_current_kn": 1.5,
+      "wave_height_m": 1.25,
+      "exposure": "terlindungi",
+      "maneuverability": "sedang",
+      "nav_aids": "baik",
+      "seabed": "tanah_lunak",
+      "channel_slope": "sedang",
+      "ship_speed_class": "sedang",
+      "lanes": 2,
+      "long_channel": false,
+      "high_frequency": true,
+      "tug_assisted": true,
+      "depth_rule": "factor",
+      "depth_factor_of_draft": 1.2,
+      "depth_margin_m": 1.0,
+      "max_depth_m": null
+    },
+    "port_charges": "none",
+    "tariff_class": null
+  },
+  "ships": [
+    {
+      "refs": {
+        "name": "Data Kapal!C4",
+        "imo": "Data Kapal!E4",
+        "classification": "Data Kapal!F4",
+        "loa_m": "Data Kapal!G4",
+        "beam_m": "Data Kapal!H4",
+        "depth_m": "Data Kapal!I4",
+        "draft_m": "Data Kapal!J4",
+        "dwt_t": "Data Kapal!L4",
+        "gt": "Data Kapal!M4",
+        "speed_kn": "Data Kapal!N4",
+        "me_kw": "Data Kapal!O4 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P4 HP ÷ 1,341",
+        "payload_t": "Data Kapal!K4"
+      },
+      "note": "Opsi GC1 (Model!D3:W3).",
+      "id": "ship.vlistborg",
+      "name": "VLISTBORG",
+      "ship_type": "general_cargo_ship",
+      "imo": "9160346",
+      "classification": "BV",
+      "lpp_m": null,
+      "loa_m": 132.2,
+      "beam_m": 15.87,
+      "draft_m": 7.5,
+      "depth_m": 9.65,
+      "speed_kn": 15.0,
+      "ballast_speed_kn": null,
+      "dwt_t": 9567.0,
+      "payload_t": 5740.2,
+      "teu_capacity": null,
+      "gt": 6130.0,
+      "me_kw": 4011.93139448173,
+      "ae_kw": 526.4727815063386,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C5",
+        "imo": "Data Kapal!E5",
+        "classification": "Data Kapal!F5",
+        "loa_m": "Data Kapal!G5",
+        "beam_m": "Data Kapal!H5",
+        "depth_m": "Data Kapal!I5",
+        "draft_m": "Data Kapal!J5",
+        "dwt_t": "Data Kapal!L5",
+        "gt": "Data Kapal!M5",
+        "speed_kn": "Data Kapal!N5",
+        "me_kw": "Data Kapal!O5 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P5 HP ÷ 1,341",
+        "payload_t": "Data Kapal!K5"
+      },
+      "note": "Opsi GC2 (Model!D3:W3).",
+      "id": "ship.zw_shanghai",
+      "name": "ZW SHANGHAI",
+      "ship_type": "general_cargo_ship",
+      "imo": "9133422",
+      "classification": "BV",
+      "lpp_m": null,
+      "loa_m": 169.82,
+      "beam_m": 27.49,
+      "draft_m": 9.3,
+      "depth_m": 13.8,
+      "speed_kn": 14.8,
+      "ballast_speed_kn": null,
+      "dwt_t": 21980.0,
+      "payload_t": 13188.0,
+      "teu_capacity": null,
+      "gt": 18202.0,
+      "me_kw": 9625.65249813572,
+      "ae_kw": 2644.295302013423,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C6",
+        "imo": "Data Kapal!E6",
+        "classification": "Data Kapal!F6",
+        "loa_m": "Data Kapal!G6",
+        "beam_m": "Data Kapal!H6",
+        "depth_m": "Data Kapal!I6",
+        "draft_m": "Data Kapal!J6",
+        "dwt_t": "Data Kapal!L6",
+        "gt": "Data Kapal!M6",
+        "speed_kn": "Data Kapal!N6",
+        "me_kw": "Data Kapal!O6 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P6 HP ÷ 1,341",
+        "payload_t": "Data Kapal!K6"
+      },
+      "note": "Opsi GC3 (Model!D3:W3).",
+      "id": "ship.meratus_sibolga",
+      "name": "Meratus Sibolga",
+      "ship_type": "general_cargo_ship",
+      "imo": "9018244",
+      "classification": "BKI",
+      "lpp_m": null,
+      "loa_m": 98.0,
+      "beam_m": 16.5,
+      "draft_m": 5.4,
+      "depth_m": 7.8,
+      "speed_kn": 14.3,
+      "ballast_speed_kn": null,
+      "dwt_t": 3650.0,
+      "payload_t": 2190.0,
+      "teu_capacity": null,
+      "gt": 3256.0,
+      "me_kw": 1528.709917971663,
+      "ae_kw": 1360.178970917226,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C7",
+        "imo": "Data Kapal!E7",
+        "classification": "Data Kapal!F7",
+        "loa_m": "Data Kapal!G7",
+        "beam_m": "Data Kapal!H7",
+        "depth_m": "Data Kapal!I7",
+        "draft_m": "Data Kapal!J7",
+        "dwt_t": "Data Kapal!L7",
+        "gt": "Data Kapal!M7",
+        "speed_kn": "Data Kapal!N7",
+        "me_kw": "Data Kapal!O7 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P7 HP ÷ 1,341",
+        "payload_t": "Data Kapal!K7"
+      },
+      "note": "Opsi GC4 (Model!D3:W3).",
+      "id": "ship.derya_aytekin",
+      "name": "Derya Aytekin",
+      "ship_type": "general_cargo_ship",
+      "imo": "9136864",
+      "classification": "ClassNk",
+      "lpp_m": null,
+      "loa_m": 105.5,
+      "beam_m": 16.8,
+      "draft_m": 6.9,
+      "depth_m": 8.8,
+      "speed_kn": 16.0,
+      "ballast_speed_kn": null,
+      "dwt_t": 6830.0,
+      "payload_t": 4098.0,
+      "teu_capacity": null,
+      "gt": 4358.0,
+      "me_kw": 2806.860551826995,
+      "ae_kw": 671.1409395973154,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C8",
+        "imo": "Data Kapal!E8",
+        "classification": "Data Kapal!F8",
+        "loa_m": "Data Kapal!G8",
+        "beam_m": "Data Kapal!H8",
+        "depth_m": "Data Kapal!I8",
+        "draft_m": "Data Kapal!J8",
+        "dwt_t": "Data Kapal!L8",
+        "gt": "Data Kapal!M8",
+        "speed_kn": "Data Kapal!N8",
+        "me_kw": "Data Kapal!O8 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P8 HP ÷ 1,341",
+        "payload_t": "Data Kapal!K8"
+      },
+      "note": "Opsi GC5 (Model!D3:W3).",
+      "id": "ship.baltica_hav",
+      "name": "BALTICA HAV",
+      "ship_type": "general_cargo_ship",
+      "imo": "8415665",
+      "classification": "BV",
+      "lpp_m": null,
+      "loa_m": 82.45,
+      "beam_m": 11.3,
+      "draft_m": 4.22,
+      "depth_m": 5.4,
+      "speed_kn": 10.0,
+      "ballast_speed_kn": null,
+      "dwt_t": 1762.0,
+      "payload_t": 1057.2,
+      "teu_capacity": null,
+      "gt": 1530.0,
+      "me_kw": 446.6815809097689,
+      "ae_kw": 222.2222222222222,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C9",
+        "imo": "Data Kapal!E9",
+        "classification": "Data Kapal!F9",
+        "loa_m": "Data Kapal!G9",
+        "beam_m": "Data Kapal!H9",
+        "depth_m": "Data Kapal!I9",
+        "draft_m": "Data Kapal!J9",
+        "dwt_t": "Data Kapal!L9",
+        "gt": "Data Kapal!M9",
+        "speed_kn": "Data Kapal!N9",
+        "me_kw": "Data Kapal!O9 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P9 HP ÷ 1,341"
+      },
+      "note": "Opsi PK1 (Model!D3:W3). Payload Data Kapal!K9 = 60 % DWT dalam ton dipakai Excel sebagai kapasitas TEU (A37); kapasitas TEU v2 = bawaan ⌊0,85·DWT/20⌋.",
+      "id": "ship.sjw_trans",
+      "name": "SJW Trans",
+      "ship_type": "container_ship",
+      "imo": "8913875",
+      "classification": "BV",
+      "lpp_m": null,
+      "loa_m": 88.4,
+      "beam_m": 15.0,
+      "draft_m": 6.01,
+      "depth_m": 7.5,
+      "speed_kn": 13.5,
+      "ballast_speed_kn": null,
+      "dwt_t": 4110.0,
+      "payload_t": null,
+      "teu_capacity": null,
+      "gt": 2815.0,
+      "me_kw": 2228.933631618195,
+      "ae_kw": 530.9470544369873,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C10",
+        "imo": "Data Kapal!E10",
+        "classification": "Data Kapal!F10",
+        "loa_m": "Data Kapal!G10",
+        "beam_m": "Data Kapal!H10",
+        "depth_m": "Data Kapal!I10",
+        "draft_m": "Data Kapal!J10",
+        "dwt_t": "Data Kapal!L10",
+        "gt": "Data Kapal!M10",
+        "speed_kn": "Data Kapal!N10",
+        "me_kw": "Data Kapal!O10 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P10 HP ÷ 1,341",
+        "teu_capacity": "Data Kapal!K10 (kolom Payload berisi TEU)"
+      },
+      "note": "Opsi PK2 (Model!D3:W3).",
+      "id": "ship.meratus_karimata",
+      "name": "Meratus Karimata",
+      "ship_type": "container_ship",
+      "imo": "9810082",
+      "classification": "BKI",
+      "lpp_m": null,
+      "loa_m": 119.9,
+      "beam_m": 21.8,
+      "draft_m": 5.2,
+      "depth_m": 7.3,
+      "speed_kn": 8.5,
+      "ballast_speed_kn": null,
+      "dwt_t": 8351.0,
+      "payload_t": null,
+      "teu_capacity": 550,
+      "gt": 6691.0,
+      "me_kw": 1909.023117076808,
+      "ae_kw": 534.675615212528,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C11",
+        "imo": "Data Kapal!E11",
+        "classification": "Data Kapal!F11",
+        "loa_m": "Data Kapal!G11",
+        "beam_m": "Data Kapal!H11",
+        "depth_m": "Data Kapal!I11",
+        "draft_m": "Data Kapal!J11",
+        "dwt_t": "Data Kapal!L11",
+        "gt": "Data Kapal!M11",
+        "speed_kn": "Data Kapal!N11",
+        "me_kw": "Data Kapal!O11 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P11 HP ÷ 1,341",
+        "teu_capacity": "Data Kapal!K11 (kolom Payload berisi TEU)"
+      },
+      "note": "Opsi PK3 (Model!D3:W3).",
+      "id": "ship.tanto_terang",
+      "name": "Tanto Terang",
+      "ship_type": "container_ship",
+      "imo": "9169653",
+      "classification": "BKI",
+      "lpp_m": null,
+      "loa_m": 144.83,
+      "beam_m": 22.4,
+      "draft_m": 8.21,
+      "depth_m": 11.0,
+      "speed_kn": 7.7,
+      "ballast_speed_kn": null,
+      "dwt_t": 12250.0,
+      "payload_t": null,
+      "teu_capacity": 736,
+      "gt": 9280.0,
+      "me_kw": 8098.434004474273,
+      "ae_kw": 2013.422818791946,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C12",
+        "imo": "Data Kapal!E12",
+        "classification": "Data Kapal!F12",
+        "loa_m": "Data Kapal!G12",
+        "beam_m": "Data Kapal!H12",
+        "depth_m": "Data Kapal!I12",
+        "draft_m": "Data Kapal!J12",
+        "dwt_t": "Data Kapal!L12",
+        "gt": "Data Kapal!M12",
+        "speed_kn": "Data Kapal!N12",
+        "me_kw": "Data Kapal!O12 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P12 HP ÷ 1,341",
+        "teu_capacity": "Data Kapal!K12 (kolom Payload berisi TEU)"
+      },
+      "note": "Opsi PK4 (Model!D3:W3).",
+      "id": "ship.ym_inventive",
+      "name": "YM INVENTIVE",
+      "ship_type": "container_ship",
+      "imo": "9319105",
+      "classification": "ABS",
+      "lpp_m": null,
+      "loa_m": 172.7,
+      "beam_m": 27.3,
+      "draft_m": 9.5,
+      "depth_m": 13.5,
+      "speed_kn": 14.0,
+      "ballast_speed_kn": null,
+      "dwt_t": 22027.0,
+      "payload_t": null,
+      "teu_capacity": 1805,
+      "gt": 17243.0,
+      "me_kw": 15804.62341536167,
+      "ae_kw": 3599.552572706935,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C13",
+        "imo": "Data Kapal!E13",
+        "classification": "Data Kapal!F13",
+        "loa_m": "Data Kapal!G13",
+        "beam_m": "Data Kapal!H13",
+        "depth_m": "Data Kapal!I13",
+        "draft_m": "Data Kapal!J13",
+        "dwt_t": "Data Kapal!L13",
+        "gt": "Data Kapal!M13",
+        "speed_kn": "Data Kapal!N13",
+        "me_kw": "Data Kapal!O13 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P13 HP ÷ 1,341",
+        "teu_capacity": "Data Kapal!K13 (kolom Payload berisi TEU)"
+      },
+      "note": "Opsi PK5 (Model!D3:W3).",
+      "id": "ship.oocl_australia",
+      "name": "OOCL AUSTRALIA",
+      "ship_type": "container_ship",
+      "imo": "9332200",
+      "classification": "ABS",
+      "lpp_m": null,
+      "loa_m": 263.23,
+      "beam_m": 32.2,
+      "draft_m": 11.0,
+      "depth_m": 19.3,
+      "speed_kn": 12.0,
+      "ballast_speed_kn": null,
+      "dwt_t": 52217.0,
+      "payload_t": null,
+      "teu_capacity": 4583,
+      "gt": 42932.59,
+      "me_kw": 36560.02982848621,
+      "ae_kw": 6134.228187919463,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C14",
+        "imo": "Data Kapal!E14",
+        "classification": "Data Kapal!F14",
+        "loa_m": "Data Kapal!G14",
+        "beam_m": "Data Kapal!H14",
+        "depth_m": "Data Kapal!I14",
+        "draft_m": "Data Kapal!J14",
+        "dwt_t": "Data Kapal!L14",
+        "gt": "Data Kapal!M14",
+        "speed_kn": "Data Kapal!N14",
+        "me_kw": "Data Kapal!O14 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P14 HP ÷ 1,341",
+        "payload_t": "Data Kapal!K14"
+      },
+      "note": "Opsi CK1 (Model!D3:W3).",
+      "id": "ship.advantage",
+      "name": "Advantage",
+      "ship_type": "bulk_carrier",
+      "imo": "9161833",
+      "classification": "ClassNk",
+      "lpp_m": null,
+      "loa_m": 120.0,
+      "beam_m": 20.6,
+      "draft_m": 7.16,
+      "depth_m": 10.1,
+      "speed_kn": 15.1,
+      "ballast_speed_kn": null,
+      "dwt_t": 10645.0,
+      "payload_t": 9048.25,
+      "teu_capacity": null,
+      "gt": 7816.0,
+      "me_kw": 3602.535421327368,
+      "ae_kw": 2324.384787472036,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C15",
+        "imo": "Data Kapal!E15",
+        "classification": "Data Kapal!F15",
+        "loa_m": "Data Kapal!G15",
+        "beam_m": "Data Kapal!H15",
+        "depth_m": "Data Kapal!I15",
+        "draft_m": "Data Kapal!J15",
+        "dwt_t": "Data Kapal!L15",
+        "gt": "Data Kapal!M15",
+        "speed_kn": "Data Kapal!N15",
+        "me_kw": "Data Kapal!O15 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P15 HP ÷ 1,341",
+        "payload_t": "Data Kapal!K15"
+      },
+      "note": "Opsi CK2 (Model!D3:W3).",
+      "id": "ship.antheia",
+      "name": "Antheia",
+      "ship_type": "bulk_carrier",
+      "imo": "9473078",
+      "classification": "DNV GL",
+      "lpp_m": null,
+      "loa_m": 168.0,
+      "beam_m": 24.0,
+      "draft_m": 6.0,
+      "depth_m": 8.0,
+      "speed_kn": 10.0,
+      "ballast_speed_kn": null,
+      "dwt_t": 13965.0,
+      "payload_t": 11870.25,
+      "teu_capacity": null,
+      "gt": 21163.0,
+      "me_kw": 5883.668903803132,
+      "ae_kw": 1364.653243847875,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C16",
+        "imo": "Data Kapal!E16",
+        "classification": "Data Kapal!F16",
+        "loa_m": "Data Kapal!G16",
+        "beam_m": "Data Kapal!H16",
+        "depth_m": "Data Kapal!I16",
+        "draft_m": "Data Kapal!J16",
+        "dwt_t": "Data Kapal!L16",
+        "gt": "Data Kapal!M16",
+        "speed_kn": "Data Kapal!N16",
+        "me_kw": "Data Kapal!O16 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P16 HP ÷ 1,341",
+        "payload_t": "Data Kapal!K16"
+      },
+      "note": "Opsi CK3 (Model!D3:W3).",
+      "id": "ship.fairy_island",
+      "name": "Fairy Island",
+      "ship_type": "bulk_carrier",
+      "imo": "9628879",
+      "classification": "BV",
+      "lpp_m": null,
+      "loa_m": 140.0,
+      "beam_m": 25.0,
+      "draft_m": 8.75,
+      "depth_m": 12.0,
+      "speed_kn": 15.0,
+      "ballast_speed_kn": null,
+      "dwt_t": 19700.0,
+      "payload_t": 16745.0,
+      "teu_capacity": null,
+      "gt": 12327.0,
+      "me_kw": 5248.322147651007,
+      "ae_kw": 460.8501118568233,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C17",
+        "imo": "Data Kapal!E17",
+        "classification": "Data Kapal!F17",
+        "loa_m": "Data Kapal!G17",
+        "beam_m": "Data Kapal!H17",
+        "depth_m": "Data Kapal!I17",
+        "draft_m": "Data Kapal!J17",
+        "dwt_t": "Data Kapal!L17",
+        "gt": "Data Kapal!M17",
+        "speed_kn": "Data Kapal!N17",
+        "me_kw": "Data Kapal!O17 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P17 HP ÷ 1,341",
+        "payload_t": "Data Kapal!K17"
+      },
+      "note": "Opsi CK4 (Model!D3:W3).",
+      "id": "ship.african_condor",
+      "name": "African Condor",
+      "ship_type": "bulk_carrier",
+      "imo": "9646900",
+      "classification": "BV",
+      "lpp_m": null,
+      "loa_m": 179.99,
+      "beam_m": 30.0,
+      "draft_m": 10.7,
+      "depth_m": 15.0,
+      "speed_kn": 14.0,
+      "ballast_speed_kn": null,
+      "dwt_t": 40000.0,
+      "payload_t": 34000.0,
+      "teu_capacity": null,
+      "gt": 24725.0,
+      "me_kw": 6129.753914988814,
+      "ae_kw": 2263.982102908277,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C18",
+        "imo": "Data Kapal!E18",
+        "classification": "Data Kapal!F18",
+        "loa_m": "Data Kapal!G18",
+        "beam_m": "Data Kapal!H18",
+        "depth_m": "Data Kapal!I18",
+        "draft_m": "Data Kapal!J18",
+        "dwt_t": "Data Kapal!L18",
+        "gt": "Data Kapal!M18",
+        "speed_kn": "Data Kapal!N18",
+        "me_kw": "Data Kapal!O18 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P18 HP ÷ 1,341",
+        "payload_t": "Data Kapal!K18"
+      },
+      "note": "Opsi CK5 (Model!D3:W3).",
+      "id": "ship.ae_saturn",
+      "name": "Ae Saturn",
+      "ship_type": "bulk_carrier",
+      "imo": "9324667",
+      "classification": "BV",
+      "lpp_m": null,
+      "loa_m": 189.99,
+      "beam_m": 32.26,
+      "draft_m": 12.0,
+      "depth_m": 17.0,
+      "speed_kn": 14.5,
+      "ballast_speed_kn": null,
+      "dwt_t": 52385.0,
+      "payload_t": 44527.25,
+      "teu_capacity": null,
+      "gt": 30046.0,
+      "me_kw": 7896.34601043997,
+      "ae_kw": 1458.612975391499,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C19",
+        "imo": "Data Kapal!E19",
+        "classification": "Data Kapal!F19",
+        "loa_m": "Data Kapal!G19",
+        "beam_m": "Data Kapal!H19",
+        "depth_m": "Data Kapal!I19",
+        "draft_m": "Data Kapal!J19",
+        "dwt_t": "Data Kapal!L19",
+        "gt": "Data Kapal!M19",
+        "speed_kn": "Data Kapal!N19",
+        "me_kw": "Data Kapal!O19 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "payload_t": "Data Kapal!K19"
+      },
+      "note": "Opsi CC1 (Model!D3:W3). Daya AE kosong → 50 % daya ME (params.ae_me_power_ratio).",
+      "id": "ship.ym_pluto",
+      "name": "YM Pluto",
+      "ship_type": "tanker",
+      "imo": "9464118",
+      "classification": "BV",
+      "lpp_m": null,
+      "loa_m": 119.1,
+      "beam_m": 16.9,
+      "draft_m": 6.8,
+      "depth_m": 8.4,
+      "speed_kn": 14.0,
+      "ballast_speed_kn": null,
+      "dwt_t": 6970.0,
+      "payload_t": 5924.5,
+      "teu_capacity": null,
+      "gt": 4829.0,
+      "me_kw": 3039.522744220731,
+      "ae_kw": null,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C20",
+        "imo": "Data Kapal!E20",
+        "classification": "Data Kapal!F20",
+        "loa_m": "Data Kapal!G20",
+        "beam_m": "Data Kapal!H20",
+        "depth_m": "Data Kapal!I20",
+        "draft_m": "Data Kapal!J20",
+        "dwt_t": "Data Kapal!L20",
+        "gt": "Data Kapal!M20",
+        "speed_kn": "Data Kapal!N20",
+        "me_kw": "Data Kapal!O20 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P20 HP ÷ 1,341",
+        "payload_t": "Data Kapal!K20"
+      },
+      "note": "Opsi CC2 (Model!D3:W3).",
+      "id": "ship.baghdad",
+      "name": "Baghdad",
+      "ship_type": "tanker",
+      "imo": "9345221",
+      "classification": "BV",
+      "lpp_m": null,
+      "loa_m": 128.6,
+      "beam_m": 20.4,
+      "draft_m": 8.7,
+      "depth_m": 11.5,
+      "speed_kn": 12.0,
+      "ballast_speed_kn": null,
+      "dwt_t": 13059.0,
+      "payload_t": 11100.15,
+      "teu_capacity": null,
+      "gt": 8539.0,
+      "me_kw": 4498.881431767338,
+      "ae_kw": 1671.140939597316,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C21",
+        "imo": "Data Kapal!E21",
+        "classification": "Data Kapal!F21",
+        "loa_m": "Data Kapal!G21",
+        "beam_m": "Data Kapal!H21",
+        "depth_m": "Data Kapal!I21",
+        "draft_m": "Data Kapal!J21",
+        "dwt_t": "Data Kapal!L21",
+        "gt": "Data Kapal!M21",
+        "speed_kn": "Data Kapal!N21",
+        "me_kw": "Data Kapal!O21 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P21 HP ÷ 1,341",
+        "payload_t": "Data Kapal!K21"
+      },
+      "note": "Opsi CC3 (Model!D3:W3).",
+      "id": "ship.acamar",
+      "name": "Acamar",
+      "ship_type": "tanker",
+      "imo": "9587817",
+      "classification": "BV",
+      "lpp_m": null,
+      "loa_m": 184.0,
+      "beam_m": 27.4,
+      "draft_m": 11.5,
+      "depth_m": 17.2,
+      "speed_kn": 15.0,
+      "ballast_speed_kn": null,
+      "dwt_t": 37583.0,
+      "payload_t": 31945.55,
+      "teu_capacity": null,
+      "gt": 23261.0,
+      "me_kw": 7963.460104399702,
+      "ae_kw": 2400.447427293065,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C22",
+        "imo": "Data Kapal!E22",
+        "classification": "Data Kapal!F22",
+        "loa_m": "Data Kapal!G22",
+        "beam_m": "Data Kapal!H22",
+        "depth_m": "Data Kapal!I22",
+        "draft_m": "Data Kapal!J22",
+        "dwt_t": "Data Kapal!L22",
+        "gt": "Data Kapal!M22",
+        "speed_kn": "Data Kapal!N22",
+        "me_kw": "Data Kapal!O22 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P22 HP ÷ 1,341",
+        "payload_t": "Data Kapal!K22"
+      },
+      "note": "Opsi CC4 (Model!D3:W3).",
+      "id": "ship.abc_trader",
+      "name": "ABC TRADER",
+      "ship_type": "tanker",
+      "imo": "9340922",
+      "classification": "BV",
+      "lpp_m": null,
+      "loa_m": 116.5,
+      "beam_m": 20.0,
+      "draft_m": 8.4,
+      "depth_m": 11.7,
+      "speed_kn": 13.5,
+      "ballast_speed_kn": null,
+      "dwt_t": 11255.0,
+      "payload_t": 9566.75,
+      "teu_capacity": null,
+      "gt": 7687.0,
+      "me_kw": 4498.881431767338,
+      "ae_kw": 1366.890380313199,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    },
+    {
+      "refs": {
+        "name": "Data Kapal!C23",
+        "imo": "Data Kapal!E23",
+        "classification": "Data Kapal!F23",
+        "loa_m": "Data Kapal!G23",
+        "beam_m": "Data Kapal!H23",
+        "depth_m": "Data Kapal!I23",
+        "draft_m": "Data Kapal!J23",
+        "dwt_t": "Data Kapal!L23",
+        "gt": "Data Kapal!M23",
+        "speed_kn": "Data Kapal!N23",
+        "me_kw": "Data Kapal!O23 HP ÷ 1,341 (Model!AA18)",
+        "sfoc_me_g_kwh": "Model!AA20 kg/HP/jam × 1,341",
+        "sfoc_ae_g_kwh": "Model!AA21 kg/HP/jam × 1,341",
+        "ae_kw": "Data Kapal!P23 HP ÷ 1,341",
+        "payload_t": "Data Kapal!K23"
+      },
+      "note": "Opsi CC5 (Model!D3:W3).",
+      "id": "ship.adelaide",
+      "name": "ADELAIDE",
+      "ship_type": "tanker",
+      "imo": "9597721",
+      "classification": "BV",
+      "lpp_m": null,
+      "loa_m": 149.0,
+      "beam_m": 24.0,
+      "draft_m": 9.72,
+      "depth_m": 12.82,
+      "speed_kn": 14.5,
+      "ballast_speed_kn": null,
+      "dwt_t": 21280.0,
+      "payload_t": 18088.0,
+      "teu_capacity": null,
+      "gt": 12196.0,
+      "me_kw": 6231.17076808352,
+      "ae_kw": 1870.246085011186,
+      "sfoc_me_g_kwh": 241.38,
+      "sfoc_ae_g_kwh": 60.345
+    }
+  ],
+  "equipment": [
+    {
+      "refs": {
+        "name": "Model!HB5",
+        "price_usd": "Model!HC5",
+        "productivity": "Model!HE5"
+      },
+      "note": "Harga Rp 10,000,000,000 (Model!HC5) ÷ kurs Model!AA32.",
+      "id": "eq.mla_1",
+      "name": "MLA-1",
+      "kind": "MLA",
+      "terminal_id": "CC",
+      "price_usd": 786967.8130164476,
+      "productivity": {
+        "CC": {
+          "refs": {},
+          "note": null,
+          "unload": 300.0,
+          "load": 300.0,
+          "unit": "t/h"
+        }
+      },
+      "reach_m": null,
+      "lift_t": null,
+      "in_reference_model": true
+    },
+    {
+      "refs": {
+        "name": "Model!HB6",
+        "price_usd": "Model!HC6",
+        "productivity": "Model!HE6"
+      },
+      "note": "Harga Rp 13,000,000,000 (Model!HC6) ÷ kurs Model!AA32.",
+      "id": "eq.mla_2",
+      "name": "MLA-2",
+      "kind": "MLA",
+      "terminal_id": "CC",
+      "price_usd": 1023058.156921382,
+      "productivity": {
+        "CC": {
+          "refs": {},
+          "note": null,
+          "unload": 800.0,
+          "load": 800.0,
+          "unit": "t/h"
+        }
+      },
+      "reach_m": null,
+      "lift_t": null,
+      "in_reference_model": true
+    },
+    {
+      "refs": {
+        "name": "Model!HB7",
+        "price_usd": "Model!HC7",
+        "productivity": "Model!HE7"
+      },
+      "note": "Harga Rp 15,000,000,000 (Model!HC7) ÷ kurs Model!AA32.",
+      "id": "eq.mla_3",
+      "name": "MLA-3",
+      "kind": "MLA",
+      "terminal_id": "CC",
+      "price_usd": 1180451.719524672,
+      "productivity": {
+        "CC": {
+          "refs": {},
+          "note": null,
+          "unload": 1000.0,
+          "load": 1000.0,
+          "unit": "t/h"
+        }
+      },
+      "reach_m": null,
+      "lift_t": null,
+      "in_reference_model": true
+    },
+    {
+      "refs": {
+        "name": "Model!HB13",
+        "price_usd": "Model!HC13",
+        "productivity": "Model!HE13:HG13 (CK t/j, GC t/j, PK box/j)"
+      },
+      "note": "Harga Rp 5,000,000,000 (Model!HC13) ÷ kurs Model!AA32.",
+      "id": "eq.hmc_1",
+      "name": "HMC-1",
+      "kind": "HMC",
+      "terminal_id": "MP",
+      "price_usd": 393483.9065082238,
+      "productivity": {
+        "CK": {
+          "refs": {},
+          "note": null,
+          "unload": 600.0,
+          "load": 600.0,
+          "unit": "t/h"
+        },
+        "PK": {
+          "refs": {},
+          "note": null,
+          "unload": 20.0,
+          "load": 20.0,
+          "unit": "box/h"
+        },
+        "GC": {
+          "refs": {},
+          "note": null,
+          "unload": 800.0,
+          "load": 800.0,
+          "unit": "t/h"
+        }
+      },
+      "reach_m": null,
+      "lift_t": null,
+      "in_reference_model": true
+    },
+    {
+      "refs": {
+        "name": "Model!HB14",
+        "price_usd": "Model!HC14",
+        "productivity": "Model!HE14:HG14 (CK t/j, GC t/j, PK box/j)"
+      },
+      "note": "Harga Rp 8,000,000,000 (Model!HC14) ÷ kurs Model!AA32.",
+      "id": "eq.hmc_2",
+      "name": "HMC-2",
+      "kind": "HMC",
+      "terminal_id": "MP",
+      "price_usd": 629574.2504131581,
+      "productivity": {
+        "CK": {
+          "refs": {},
+          "note": null,
+          "unload": 1200.0,
+          "load": 1200.0,
+          "unit": "t/h"
+        },
+        "PK": {
+          "refs": {},
+          "note": null,
+          "unload": 30.0,
+          "load": 30.0,
+          "unit": "box/h"
+        },
+        "GC": {
+          "refs": {},
+          "note": null,
+          "unload": 1500.0,
+          "load": 1500.0,
+          "unit": "t/h"
+        }
+      },
+      "reach_m": null,
+      "lift_t": null,
+      "in_reference_model": true
+    },
+    {
+      "refs": {
+        "name": "Model!HB15",
+        "price_usd": "Model!HC15",
+        "productivity": "Model!HE15:HG15 (CK t/j, GC t/j, PK box/j)"
+      },
+      "note": "Harga Rp 10,000,000,000 (Model!HC15) ÷ kurs Model!AA32.",
+      "id": "eq.hmc_3",
+      "name": "HMC-3",
+      "kind": "HMC",
+      "terminal_id": "MP",
+      "price_usd": 786967.8130164476,
+      "productivity": {
+        "CK": {
+          "refs": {},
+          "note": null,
+          "unload": 1500.0,
+          "load": 1500.0,
+          "unit": "t/h"
+        },
+        "PK": {
+          "refs": {},
+          "note": null,
+          "unload": 35.0,
+          "load": 35.0,
+          "unit": "box/h"
+        },
+        "GC": {
+          "refs": {},
+          "note": null,
+          "unload": 1800.0,
+          "load": 1800.0,
+          "unit": "t/h"
+        }
+      },
+      "reach_m": null,
+      "lift_t": null,
+      "in_reference_model": true
+    }
+  ],
+  "equipment_rules": {
+    "refs": {
+      "MP": "Model!CH37",
+      "CC": "Model!CC22"
+    },
+    "note": "K15 Model!CC23 memakai ⌈LOA_maks / radius alat⌉ (maks 4) untuk jumlah alat per tambatan; keputusan A10 memakai tabel rentang LOA.",
+    "loa_bands": [
+      {
+        "refs": {
+          "loa_min_m": "Model!HJ13:HJ15",
+          "loa_max_m": "Model!HK13:HK15",
+          "per_berth": "Model!HL13:HL15"
+        },
+        "note": null,
+        "loa_min_m": 0.0,
+        "loa_max_m": 150.0,
+        "per_berth": 1
+      },
+      {
+        "refs": {
+          "loa_min_m": "Model!HJ13:HJ15",
+          "loa_max_m": "Model!HK13:HK15",
+          "per_berth": "Model!HL13:HL15"
+        },
+        "note": null,
+        "loa_min_m": 150.0,
+        "loa_max_m": 225.0,
+        "per_berth": 2
+      },
+      {
+        "refs": {
+          "loa_min_m": "Model!HJ13:HJ15",
+          "loa_max_m": "Model!HK13:HK15",
+          "per_berth": "Model!HL13:HL15"
+        },
+        "note": null,
+        "loa_min_m": 225.0,
+        "loa_max_m": 500.0,
+        "per_berth": 3
+      },
+      {
+        "refs": {
+          "loa_min_m": "Model!HJ13:HJ15",
+          "loa_max_m": "Model!HK13:HK15",
+          "per_berth": "Model!HL13:HL15"
+        },
+        "note": null,
+        "loa_min_m": 500.0,
+        "loa_max_m": 350.0,
+        "per_berth": 3
+      }
+    ],
+    "max_per_berth": {
+      "MP": 3,
+      "CC": 3
+    }
+  },
+  "tariffs": {
+    "refs": {},
+    "note": "Nilai 'foreign' dalam USD (dikonversi dengan params.usd_rate), 'domestic' dalam Rp; tarif B/M sudah dalam Rp.",
+    "classes": [
+      {
+        "refs": {
+          "labuh_foreign_usd_per_gt": "Biaya Pelabuhan!C20",
+          "labuh_domestic_rp_per_gt": "Biaya Pelabuhan!D20",
+          "pandu_foreign_fixed_usd": "Biaya Pelabuhan!E20",
+          "pandu_foreign_var_usd_per_gt": "Biaya Pelabuhan!F20",
+          "pandu_domestic_fixed_rp": "Biaya Pelabuhan!G20",
+          "pandu_domestic_var_rp_per_gt": "Biaya Pelabuhan!H20",
+          "tambat_foreign_beton": "Biaya Pelabuhan!I20",
+          "tambat_foreign_dolphin": "Biaya Pelabuhan!J20",
+          "tambat_domestic_beton": "Biaya Pelabuhan!K20",
+          "tambat_domestic_dolphin": "Biaya Pelabuhan!L20",
+          "bm_foreign_rp_per_ton": "Biaya Pelabuhan!M20",
+          "bm_domestic_rp_per_ton": "Biaya Pelabuhan!P20",
+          "bm_foreign_rp_per_teu": "Biaya Pelabuhan!N20",
+          "bm_domestic_rp_per_teu": "Biaya Pelabuhan!O20"
+        },
+        "note": null,
+        "tariff_class": "utama",
+        "labuh_foreign_usd_per_gt": 0.115,
+        "labuh_domestic_rp_per_gt": 90.0,
+        "pandu_foreign_fixed_usd": 109.0,
+        "pandu_foreign_var_usd_per_gt": 0.04,
+        "pandu_domestic_fixed_rp": 107000.0,
+        "pandu_domestic_var_rp_per_gt": 30.0,
+        "tambat_foreign_usd_per_gt_etmal": {
+          "beton": 0.11,
+          "dolphin": 0.09
+        },
+        "tambat_domestic_rp_per_gt_etmal": {
+          "beton": 90.0,
+          "dolphin": 60.0
+        },
+        "bm_foreign_rp_per_ton": 1500.0,
+        "bm_foreign_rp_per_teu": 2350000.0,
+        "bm_domestic_rp_per_ton": 750.0,
+        "bm_domestic_rp_per_teu": 1155000.0,
+        "tug": [
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!Q20",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!R20",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AI33",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AR33"
+            },
+            "note": null,
+            "fixed_foreign_usd": 200.0,
+            "var_foreign_usd_per_gt": 0.01,
+            "fixed_domestic_rp": 367500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!S20",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!T20",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AJ33",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AS33"
+            },
+            "note": null,
+            "fixed_foreign_usd": 232.0,
+            "var_foreign_usd_per_gt": 0.01,
+            "fixed_domestic_rp": 486500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!U20",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!V20",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AK33",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AT33"
+            },
+            "note": null,
+            "fixed_foreign_usd": 563.0,
+            "var_foreign_usd_per_gt": 0.01,
+            "fixed_domestic_rp": 755000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!W20",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!X20",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AL33",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AU33"
+            },
+            "note": null,
+            "fixed_foreign_usd": 851.0,
+            "var_foreign_usd_per_gt": 0.01,
+            "fixed_domestic_rp": 1171000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!Y20",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!Z20",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AM33",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AV33"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1144.0,
+            "var_foreign_usd_per_gt": 0.01,
+            "fixed_domestic_rp": 1585000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AA20",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AB20",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AN33",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AW33"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1746.0,
+            "var_foreign_usd_per_gt": 0.01,
+            "fixed_domestic_rp": 2343000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AC20",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AD20",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AO33",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AX33"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1855.0,
+            "var_foreign_usd_per_gt": 0.01,
+            "fixed_domestic_rp": 2672000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AE20",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AF20",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AP33",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AY33"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1952.0,
+            "var_foreign_usd_per_gt": 0.01,
+            "fixed_domestic_rp": 3031000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AG20",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AH20",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AQ33",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AZ33"
+            },
+            "note": null,
+            "fixed_foreign_usd": 2343.0,
+            "var_foreign_usd_per_gt": 0.01,
+            "fixed_domestic_rp": 3629000.0,
+            "var_domestic_rp_per_gt": 10.0
+          }
+        ]
+      },
+      {
+        "refs": {
+          "labuh_foreign_usd_per_gt": "Biaya Pelabuhan!C21",
+          "labuh_domestic_rp_per_gt": "Biaya Pelabuhan!D21",
+          "pandu_foreign_fixed_usd": "Biaya Pelabuhan!E21",
+          "pandu_foreign_var_usd_per_gt": "Biaya Pelabuhan!F21",
+          "pandu_domestic_fixed_rp": "Biaya Pelabuhan!G21",
+          "pandu_domestic_var_rp_per_gt": "Biaya Pelabuhan!H21",
+          "tambat_foreign_beton": "Biaya Pelabuhan!I21",
+          "tambat_foreign_dolphin": "Biaya Pelabuhan!J21",
+          "tambat_domestic_beton": "Biaya Pelabuhan!K21",
+          "tambat_domestic_dolphin": "Biaya Pelabuhan!L21",
+          "bm_foreign_rp_per_ton": "Biaya Pelabuhan!M21",
+          "bm_domestic_rp_per_ton": "Biaya Pelabuhan!P21",
+          "bm_foreign_rp_per_teu": "Biaya Pelabuhan!N21",
+          "bm_domestic_rp_per_teu": "Biaya Pelabuhan!O21"
+        },
+        "note": null,
+        "tariff_class": "1",
+        "labuh_foreign_usd_per_gt": 0.11,
+        "labuh_domestic_rp_per_gt": 87.0,
+        "pandu_foreign_fixed_usd": 106.0,
+        "pandu_foreign_var_usd_per_gt": 0.037,
+        "pandu_domestic_fixed_rp": 104000.0,
+        "pandu_domestic_var_rp_per_gt": 29.0,
+        "tambat_foreign_usd_per_gt_etmal": {
+          "beton": 0.1,
+          "dolphin": 0.08
+        },
+        "tambat_domestic_rp_per_gt_etmal": {
+          "beton": 80.0,
+          "dolphin": 54.0
+        },
+        "bm_foreign_rp_per_ton": 1400.0,
+        "bm_foreign_rp_per_teu": null,
+        "bm_domestic_rp_per_ton": 700.0,
+        "bm_domestic_rp_per_teu": 1043000.0,
+        "tug": [
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!Q21",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!R21",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AI34",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AR34"
+            },
+            "note": null,
+            "fixed_foreign_usd": 197.0,
+            "var_foreign_usd_per_gt": 0.009,
+            "fixed_domestic_rp": 362500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!S21",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!T21",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AJ34",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AS34"
+            },
+            "note": null,
+            "fixed_foreign_usd": 227.0,
+            "var_foreign_usd_per_gt": 0.009,
+            "fixed_domestic_rp": 481500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!U21",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!V21",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AK34",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AT34"
+            },
+            "note": null,
+            "fixed_foreign_usd": 553.0,
+            "var_foreign_usd_per_gt": 0.009,
+            "fixed_domestic_rp": 750000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!W21",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!X21",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AL34",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AU34"
+            },
+            "note": null,
+            "fixed_foreign_usd": 841.0,
+            "var_foreign_usd_per_gt": 0.009,
+            "fixed_domestic_rp": 1166000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!Y21",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!Z21",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AM34",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AV34"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1129.0,
+            "var_foreign_usd_per_gt": 0.009,
+            "fixed_domestic_rp": 1577500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AA21",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AB21",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AN34",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AW34"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1731.0,
+            "var_foreign_usd_per_gt": 0.009,
+            "fixed_domestic_rp": 2333000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AC21",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AD21",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AO34",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AX34"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1840.0,
+            "var_foreign_usd_per_gt": 0.009,
+            "fixed_domestic_rp": 2660500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AE21",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AF21",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AP34",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AY34"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1937.0,
+            "var_foreign_usd_per_gt": 0.009,
+            "fixed_domestic_rp": 3018500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AG21",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AH21",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AQ34",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AZ34"
+            },
+            "note": null,
+            "fixed_foreign_usd": 2328.0,
+            "var_foreign_usd_per_gt": 0.009,
+            "fixed_domestic_rp": 3616500.0,
+            "var_domestic_rp_per_gt": 10.0
+          }
+        ]
+      },
+      {
+        "refs": {
+          "labuh_foreign_usd_per_gt": "Biaya Pelabuhan!C22",
+          "labuh_domestic_rp_per_gt": "Biaya Pelabuhan!D22",
+          "pandu_foreign_fixed_usd": "Biaya Pelabuhan!E22",
+          "pandu_foreign_var_usd_per_gt": "Biaya Pelabuhan!F22",
+          "pandu_domestic_fixed_rp": "Biaya Pelabuhan!G22",
+          "pandu_domestic_var_rp_per_gt": "Biaya Pelabuhan!H22",
+          "tambat_foreign_beton": "Biaya Pelabuhan!I22",
+          "tambat_foreign_dolphin": "Biaya Pelabuhan!J22",
+          "tambat_domestic_beton": "Biaya Pelabuhan!K22",
+          "tambat_domestic_dolphin": "Biaya Pelabuhan!L22",
+          "bm_foreign_rp_per_ton": "Biaya Pelabuhan!M22",
+          "bm_domestic_rp_per_ton": "Biaya Pelabuhan!P22",
+          "bm_foreign_rp_per_teu": "Biaya Pelabuhan!N22",
+          "bm_domestic_rp_per_teu": "Biaya Pelabuhan!O22"
+        },
+        "note": null,
+        "tariff_class": "2",
+        "labuh_foreign_usd_per_gt": 0.105,
+        "labuh_domestic_rp_per_gt": 84.0,
+        "pandu_foreign_fixed_usd": 103.0,
+        "pandu_foreign_var_usd_per_gt": 0.034,
+        "pandu_domestic_fixed_rp": 101000.0,
+        "pandu_domestic_var_rp_per_gt": 28.0,
+        "tambat_foreign_usd_per_gt_etmal": {
+          "beton": 0.09,
+          "dolphin": 0.07
+        },
+        "tambat_domestic_rp_per_gt_etmal": {
+          "beton": 70.0,
+          "dolphin": 48.0
+        },
+        "bm_foreign_rp_per_ton": 1300.0,
+        "bm_foreign_rp_per_teu": null,
+        "bm_domestic_rp_per_ton": 650.0,
+        "bm_domestic_rp_per_teu": null,
+        "tug": [
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!Q22",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!R22",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AI35",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AR35"
+            },
+            "note": null,
+            "fixed_foreign_usd": 194.0,
+            "var_foreign_usd_per_gt": 0.008,
+            "fixed_domestic_rp": 357500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!S22",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!T22",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AJ35",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AS35"
+            },
+            "note": null,
+            "fixed_foreign_usd": 222.0,
+            "var_foreign_usd_per_gt": 0.008,
+            "fixed_domestic_rp": 476500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!U22",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!V22",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AK35",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AT35"
+            },
+            "note": null,
+            "fixed_foreign_usd": 543.0,
+            "var_foreign_usd_per_gt": 0.008,
+            "fixed_domestic_rp": 745000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!W22",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!X22",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AL35",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AU35"
+            },
+            "note": null,
+            "fixed_foreign_usd": 831.0,
+            "var_foreign_usd_per_gt": 0.008,
+            "fixed_domestic_rp": 1161000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!Y22",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!Z22",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AM35",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AV35"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1114.0,
+            "var_foreign_usd_per_gt": 0.008,
+            "fixed_domestic_rp": 1570000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AA22",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AB22",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AN35",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AW35"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1716.0,
+            "var_foreign_usd_per_gt": 0.008,
+            "fixed_domestic_rp": 2323000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AC22",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AD22",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AO35",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AX35"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1825.0,
+            "var_foreign_usd_per_gt": 0.008,
+            "fixed_domestic_rp": 2649000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AE22",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AF22",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AP35",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AY35"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1922.0,
+            "var_foreign_usd_per_gt": 0.008,
+            "fixed_domestic_rp": 3006000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AG22",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AH22",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AQ35",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AZ35"
+            },
+            "note": null,
+            "fixed_foreign_usd": 2313.0,
+            "var_foreign_usd_per_gt": 0.008,
+            "fixed_domestic_rp": 3604000.0,
+            "var_domestic_rp_per_gt": 10.0
+          }
+        ]
+      },
+      {
+        "refs": {
+          "labuh_foreign_usd_per_gt": "Biaya Pelabuhan!C23",
+          "labuh_domestic_rp_per_gt": "Biaya Pelabuhan!D23",
+          "pandu_foreign_fixed_usd": "Biaya Pelabuhan!E23",
+          "pandu_foreign_var_usd_per_gt": "Biaya Pelabuhan!F23",
+          "pandu_domestic_fixed_rp": "Biaya Pelabuhan!G23",
+          "pandu_domestic_var_rp_per_gt": "Biaya Pelabuhan!H23",
+          "tambat_foreign_beton": "Biaya Pelabuhan!I23",
+          "tambat_foreign_dolphin": "Biaya Pelabuhan!J23",
+          "tambat_domestic_beton": "Biaya Pelabuhan!K23",
+          "tambat_domestic_dolphin": "Biaya Pelabuhan!L23",
+          "bm_foreign_rp_per_ton": "Biaya Pelabuhan!M23",
+          "bm_domestic_rp_per_ton": "Biaya Pelabuhan!P23",
+          "bm_foreign_rp_per_teu": "Biaya Pelabuhan!N23",
+          "bm_domestic_rp_per_teu": "Tarif Pelabuhan Baru!N8 (Malili, kelas III, Rp/box)"
+        },
+        "note": null,
+        "tariff_class": "3",
+        "labuh_foreign_usd_per_gt": 0.1,
+        "labuh_domestic_rp_per_gt": 81.0,
+        "pandu_foreign_fixed_usd": 100.0,
+        "pandu_foreign_var_usd_per_gt": 0.031,
+        "pandu_domestic_fixed_rp": 98000.0,
+        "pandu_domestic_var_rp_per_gt": 27.0,
+        "tambat_foreign_usd_per_gt_etmal": {
+          "beton": 0.08,
+          "dolphin": 0.06
+        },
+        "tambat_domestic_rp_per_gt_etmal": {
+          "beton": 60.0,
+          "dolphin": 42.0
+        },
+        "bm_foreign_rp_per_ton": 1200.0,
+        "bm_foreign_rp_per_teu": null,
+        "bm_domestic_rp_per_ton": 600.0,
+        "bm_domestic_rp_per_teu": 630000.0,
+        "tug": [
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!Q23",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!R23",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AI36",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AR36"
+            },
+            "note": null,
+            "fixed_foreign_usd": 191.0,
+            "var_foreign_usd_per_gt": 0.007,
+            "fixed_domestic_rp": 352500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!S23",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!T23",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AJ36",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AS36"
+            },
+            "note": null,
+            "fixed_foreign_usd": 217.0,
+            "var_foreign_usd_per_gt": 0.007,
+            "fixed_domestic_rp": 471500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!U23",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!V23",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AK36",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AT36"
+            },
+            "note": null,
+            "fixed_foreign_usd": 533.0,
+            "var_foreign_usd_per_gt": 0.007,
+            "fixed_domestic_rp": 740000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!W23",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!X23",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AL36",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AU36"
+            },
+            "note": null,
+            "fixed_foreign_usd": 821.0,
+            "var_foreign_usd_per_gt": 0.007,
+            "fixed_domestic_rp": 1156000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!Y23",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!Z23",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AM36",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AV36"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1099.0,
+            "var_foreign_usd_per_gt": 0.007,
+            "fixed_domestic_rp": 1562500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AA23",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AB23",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AN36",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AW36"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1701.0,
+            "var_foreign_usd_per_gt": 0.007,
+            "fixed_domestic_rp": 2313000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AC23",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AD23",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AO36",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AX36"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1810.0,
+            "var_foreign_usd_per_gt": 0.007,
+            "fixed_domestic_rp": 2637500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AE23",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AF23",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AP36",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AY36"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1907.0,
+            "var_foreign_usd_per_gt": 0.007,
+            "fixed_domestic_rp": 2993500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AG23",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AH23",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AQ36",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AZ36"
+            },
+            "note": null,
+            "fixed_foreign_usd": 2298.0,
+            "var_foreign_usd_per_gt": 0.007,
+            "fixed_domestic_rp": 3591500.0,
+            "var_domestic_rp_per_gt": 10.0
+          }
+        ]
+      },
+      {
+        "refs": {
+          "labuh_foreign_usd_per_gt": "Biaya Pelabuhan!C24",
+          "labuh_domestic_rp_per_gt": "Biaya Pelabuhan!D24",
+          "pandu_foreign_fixed_usd": "Biaya Pelabuhan!E24",
+          "pandu_foreign_var_usd_per_gt": "Biaya Pelabuhan!F24",
+          "pandu_domestic_fixed_rp": "Biaya Pelabuhan!G24",
+          "pandu_domestic_var_rp_per_gt": "Biaya Pelabuhan!H24",
+          "tambat_foreign_beton": "Biaya Pelabuhan!I24",
+          "tambat_foreign_dolphin": "Biaya Pelabuhan!J24",
+          "tambat_domestic_beton": "Biaya Pelabuhan!K24",
+          "tambat_domestic_dolphin": "Biaya Pelabuhan!L24",
+          "bm_foreign_rp_per_ton": "Biaya Pelabuhan!M24",
+          "bm_domestic_rp_per_ton": "Biaya Pelabuhan!P24",
+          "bm_foreign_rp_per_teu": "Biaya Pelabuhan!N24",
+          "bm_domestic_rp_per_teu": "Biaya Pelabuhan!O24"
+        },
+        "note": null,
+        "tariff_class": "4",
+        "labuh_foreign_usd_per_gt": 0.095,
+        "labuh_domestic_rp_per_gt": 79.0,
+        "pandu_foreign_fixed_usd": 97.0,
+        "pandu_foreign_var_usd_per_gt": 0.028,
+        "pandu_domestic_fixed_rp": 95000.0,
+        "pandu_domestic_var_rp_per_gt": 26.0,
+        "tambat_foreign_usd_per_gt_etmal": {
+          "beton": 0.07,
+          "dolphin": 0.05
+        },
+        "tambat_domestic_rp_per_gt_etmal": {
+          "beton": 50.0,
+          "dolphin": 36.0
+        },
+        "bm_foreign_rp_per_ton": 1100.0,
+        "bm_foreign_rp_per_teu": null,
+        "bm_domestic_rp_per_ton": 550.0,
+        "bm_domestic_rp_per_teu": null,
+        "tug": [
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!Q24",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!R24",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AI37",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AR37"
+            },
+            "note": null,
+            "fixed_foreign_usd": 188.0,
+            "var_foreign_usd_per_gt": 0.006,
+            "fixed_domestic_rp": 347500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!S24",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!T24",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AJ37",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AS37"
+            },
+            "note": null,
+            "fixed_foreign_usd": 212.0,
+            "var_foreign_usd_per_gt": 0.006,
+            "fixed_domestic_rp": 466500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!U24",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!V24",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AK37",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AT37"
+            },
+            "note": null,
+            "fixed_foreign_usd": 523.0,
+            "var_foreign_usd_per_gt": 0.006,
+            "fixed_domestic_rp": 735000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!W24",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!X24",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AL37",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AU37"
+            },
+            "note": null,
+            "fixed_foreign_usd": 811.0,
+            "var_foreign_usd_per_gt": 0.006,
+            "fixed_domestic_rp": 1151000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!Y24",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!Z24",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AM37",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AV37"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1084.0,
+            "var_foreign_usd_per_gt": 0.006,
+            "fixed_domestic_rp": 1555000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AA24",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AB24",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AN37",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AW37"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1686.0,
+            "var_foreign_usd_per_gt": 0.006,
+            "fixed_domestic_rp": 2303000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AC24",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AD24",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AO37",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AX37"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1795.0,
+            "var_foreign_usd_per_gt": 0.006,
+            "fixed_domestic_rp": 2626000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AE24",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AF24",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AP37",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AY37"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1892.0,
+            "var_foreign_usd_per_gt": 0.006,
+            "fixed_domestic_rp": 2981000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AG24",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AH24",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AQ37",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AZ37"
+            },
+            "note": null,
+            "fixed_foreign_usd": 2283.0,
+            "var_foreign_usd_per_gt": 0.006,
+            "fixed_domestic_rp": 3578000.0,
+            "var_domestic_rp_per_gt": 10.0
+          }
+        ]
+      },
+      {
+        "refs": {
+          "labuh_foreign_usd_per_gt": "Biaya Pelabuhan!C25",
+          "labuh_domestic_rp_per_gt": "Biaya Pelabuhan!D25",
+          "pandu_foreign_fixed_usd": "Biaya Pelabuhan!E25",
+          "pandu_foreign_var_usd_per_gt": "Biaya Pelabuhan!F25",
+          "pandu_domestic_fixed_rp": "Biaya Pelabuhan!G25",
+          "pandu_domestic_var_rp_per_gt": "Biaya Pelabuhan!H25",
+          "tambat_foreign_beton": "Biaya Pelabuhan!I25",
+          "tambat_foreign_dolphin": "Biaya Pelabuhan!J25",
+          "tambat_domestic_beton": "Biaya Pelabuhan!K25",
+          "tambat_domestic_dolphin": "Biaya Pelabuhan!L25",
+          "bm_foreign_rp_per_ton": "Biaya Pelabuhan!M25",
+          "bm_domestic_rp_per_ton": "Biaya Pelabuhan!P25",
+          "bm_foreign_rp_per_teu": "Biaya Pelabuhan!N25",
+          "bm_domestic_rp_per_teu": "Biaya Pelabuhan!O25"
+        },
+        "note": null,
+        "tariff_class": "5",
+        "labuh_foreign_usd_per_gt": 0.09,
+        "labuh_domestic_rp_per_gt": 76.0,
+        "pandu_foreign_fixed_usd": 94.0,
+        "pandu_foreign_var_usd_per_gt": 0.025,
+        "pandu_domestic_fixed_rp": 92000.0,
+        "pandu_domestic_var_rp_per_gt": 25.0,
+        "tambat_foreign_usd_per_gt_etmal": {
+          "beton": 0.06,
+          "dolphin": 0.04
+        },
+        "tambat_domestic_rp_per_gt_etmal": {
+          "beton": 40.0,
+          "dolphin": 30.0
+        },
+        "bm_foreign_rp_per_ton": 1000.0,
+        "bm_foreign_rp_per_teu": null,
+        "bm_domestic_rp_per_ton": 500.0,
+        "bm_domestic_rp_per_teu": null,
+        "tug": [
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!Q25",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!R25",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AI38",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AR38"
+            },
+            "note": null,
+            "fixed_foreign_usd": 185.0,
+            "var_foreign_usd_per_gt": 0.006,
+            "fixed_domestic_rp": 342500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!S25",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!T25",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AJ38",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AS38"
+            },
+            "note": null,
+            "fixed_foreign_usd": 207.0,
+            "var_foreign_usd_per_gt": 0.005,
+            "fixed_domestic_rp": 461500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!U25",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!V25",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AK38",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AT38"
+            },
+            "note": null,
+            "fixed_foreign_usd": 513.0,
+            "var_foreign_usd_per_gt": 0.005,
+            "fixed_domestic_rp": 730000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!W25",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!X25",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AL38",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AU38"
+            },
+            "note": null,
+            "fixed_foreign_usd": 801.0,
+            "var_foreign_usd_per_gt": 0.005,
+            "fixed_domestic_rp": 1146000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!Y25",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!Z25",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AM38",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AV38"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1069.0,
+            "var_foreign_usd_per_gt": 0.005,
+            "fixed_domestic_rp": 1547500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AA25",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AB25",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AN38",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AW38"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1671.0,
+            "var_foreign_usd_per_gt": 0.005,
+            "fixed_domestic_rp": 2293000.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AC25",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AD25",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AO38",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AX38"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1780.0,
+            "var_foreign_usd_per_gt": 0.005,
+            "fixed_domestic_rp": 2614500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AE25",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AF25",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AP38",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AY38"
+            },
+            "note": null,
+            "fixed_foreign_usd": 1877.0,
+            "var_foreign_usd_per_gt": 0.005,
+            "fixed_domestic_rp": 2968500.0,
+            "var_domestic_rp_per_gt": 10.0
+          },
+          {
+            "refs": {
+              "fixed_foreign_usd": "Biaya Pelabuhan!AG25",
+              "var_foreign_usd_per_gt": "Biaya Pelabuhan!AH25",
+              "fixed_domestic_rp": "Biaya Pelabuhan!AQ38",
+              "var_domestic_rp_per_gt": "Biaya Pelabuhan!AZ38"
+            },
+            "note": null,
+            "fixed_foreign_usd": 2268.0,
+            "var_foreign_usd_per_gt": 0.005,
+            "fixed_domestic_rp": 3566500.0,
+            "var_domestic_rp_per_gt": 10.0
+          }
+        ]
+      }
+    ],
+    "tug_gt_bands": [
+      {
+        "refs": {
+          "gt_max": "Biaya Pelabuhan!K3",
+          "gt_min": "Biaya Pelabuhan!J3"
+        },
+        "note": null,
+        "gt_min": 0.0,
+        "gt_max": 2000.0
+      },
+      {
+        "refs": {
+          "gt_max": "Biaya Pelabuhan!K4",
+          "gt_min": "Biaya Pelabuhan!J4"
+        },
+        "note": null,
+        "gt_min": 2001.0,
+        "gt_max": 3500.0
+      },
+      {
+        "refs": {
+          "gt_max": "Biaya Pelabuhan!K5",
+          "gt_min": "Biaya Pelabuhan!J5"
+        },
+        "note": null,
+        "gt_min": 3501.0,
+        "gt_max": 8000.0
+      },
+      {
+        "refs": {
+          "gt_max": "Biaya Pelabuhan!K6",
+          "gt_min": "Biaya Pelabuhan!J6"
+        },
+        "note": null,
+        "gt_min": 8001.0,
+        "gt_max": 14000.0
+      },
+      {
+        "refs": {
+          "gt_max": "Biaya Pelabuhan!K7",
+          "gt_min": "Biaya Pelabuhan!J7"
+        },
+        "note": null,
+        "gt_min": 14001.0,
+        "gt_max": 18000.0
+      },
+      {
+        "refs": {
+          "gt_max": "Biaya Pelabuhan!K8",
+          "gt_min": "Biaya Pelabuhan!J8"
+        },
+        "note": null,
+        "gt_min": 18001.0,
+        "gt_max": 26000.0
+      },
+      {
+        "refs": {
+          "gt_max": "Biaya Pelabuhan!K9",
+          "gt_min": "Biaya Pelabuhan!J9"
+        },
+        "note": null,
+        "gt_min": 26001.0,
+        "gt_max": 40000.0
+      },
+      {
+        "refs": {
+          "gt_max": "Biaya Pelabuhan!K10",
+          "gt_min": "Biaya Pelabuhan!J10"
+        },
+        "note": null,
+        "gt_min": 40001.0,
+        "gt_max": 75000.0
+      },
+      {
+        "refs": {
+          "gt_max": "Biaya Pelabuhan!K11",
+          "gt_min": "Biaya Pelabuhan!J11"
+        },
+        "note": null,
+        "gt_min": 75001.0,
+        "gt_max": null
+      }
+    ]
+  },
+  "storage": {
+    "refs": {
+      "dwell_time_mode": "Model!M350:AF359 (lama konsumsi); Fasilitas Daratan merata-rata 20 th (F173 = AVERAGE(Model!M350:AF350)) → v2 per tahun (A18)",
+      "inbound_share": "Note!A11",
+      "outbound_share": "Note!A12"
+    },
+    "note": null,
+    "dwell_time_mode": "from_consumption",
+    "fixed_dwell_days": {},
+    "inbound_share": 0.5,
+    "outbound_share": 1.0,
+    "container_yard": {
+      "refs": {
+        "area_per_teu_m2": "Fasilitas Daratan!G22",
+        "height_ratio": "Fasilitas Daratan!F23",
+        "yor_max": "Fasilitas Daratan!F24",
+        "max_tiers": "Fasilitas Daratan!F46",
+        "empty_share": "Fasilitas Daratan!F37",
+        "unit_price_key": "Investasi!M70 = luas × H27"
+      },
+      "note": null,
+      "area_per_teu_m2": 15.0,
+      "height_ratio": 0.9,
+      "yor_max": 0.7,
+      "max_tiers": 6,
+      "empty_share": 1.0,
+      "unit_price_key": "lapangan_penumpukan_petikemas"
+    },
+    "general_cargo": {
+      "refs": {
+        "f_area": "Fasilitas Daratan!F171",
+        "f_bulk": "Fasilitas Daratan!F172",
+        "stack_height_m": "Fasilitas Daratan!F177",
+        "sor_max": "Fasilitas Daratan!F176",
+        "unit_price_key": "Investasi!M81 = luas × H26 (Lapangan Penumpukan GC, bukan Gudang H23)"
+      },
+      "note": null,
+      "f_area": 1.5,
+      "f_bulk": 1.2,
+      "stack_height_m": 5.0,
+      "sor_max": 0.7,
+      "unit_price_key": "lapangan_penumpukan_general_cargo"
+    },
+    "dry_bulk": {
+      "refs": {
+        "f_area": "Fasilitas Daratan!F130",
+        "capacity_ratio": "Fasilitas Daratan!F131",
+        "stack_height_m": "Fasilitas Daratan!F135",
+        "sor_max": "Fasilitas Daratan!F134",
+        "silo_capacity_m3": "Fasilitas Daratan!AC140",
+        "unit_price_key": "Investasi!M76 = silo × H39 (Tanki Curah Cair); harga silo Fasilitas Daratan!AC144 tersedia sebagai unit_prices 'silo'",
+        "gross_volume_factor": "Fasilitas Daratan!F138→F139: volume netto langsung dibagi kapasitas silo (faktor bruto 1,3 hanya di sheet Rata2 yang tidak dipakai)",
+        "silo_fill_ratio": "Fasilitas Daratan!F139 (×80%)"
+      },
+      "note": null,
+      "f_area": 1.5,
+      "capacity_ratio": 1.2,
+      "stack_height_m": 10.0,
+      "sor_max": 0.7,
+      "gross_volume_factor": 1.0,
+      "silo_capacity_m3": 23379.0,
+      "silo_fill_ratio": 0.8,
+      "unit_price_key": "tanki_curah_cair"
+    },
+    "liquid": {
+      "refs": {
+        "occupancy": "Fasilitas Daratan!F228",
+        "tank_capacity_m3": "Fasilitas Daratan!F231",
+        "unit_price_key": "Investasi!M90 = tangki × H39",
+        "pipe_price_key": "Investasi!M62 = panjang pipa × H70 (Rp/m)"
+      },
+      "note": null,
+      "occupancy": 0.65,
+      "tank_capacity_m3": 20000.0,
+      "unit_price_key": "tanki_curah_cair",
+      "pipe_price_key": "pipa"
+    },
+    "yard_equipment": [
+      {
+        "refs": {
+          "productivity": "Fasilitas Daratan!F93:F111 (5 TEU/jam, konstanta di rumus; in.fantasi 4, out.damai 8/12 → A19)",
+          "utilization": "Fasilitas Daratan!F71:F113"
+        },
+        "note": null,
+        "id": "rtg",
+        "name": "Rubber tyred gantry (RTG)",
+        "cargo_form": "PK",
+        "role": "yard",
+        "productivity": 5.0,
+        "productivity_unit": "TEU/jam",
+        "utilization": 0.75,
+        "unit_price_key": "rtg",
+        "params": {}
+      },
+      {
+        "refs": {
+          "speed_kmh": "Fasilitas Daratan!M118",
+          "productivity": "1 box per rit (Fasilitas Daratan!F121: satu kontainer per truk)",
+          "params.unload_min": "kosong → waktu RTG per box di lapangan (Fasilitas Daratan!F123, A25)",
+          "utilization": "tidak dipakai (truk per alat B/M, §5.6)"
+        },
+        "note": null,
+        "id": "truk_petikemas",
+        "name": "Truk petikemas",
+        "cargo_form": "PK",
+        "role": "transport",
+        "productivity": 1.0,
+        "productivity_unit": "box/rit",
+        "utilization": 1.0,
+        "unit_price_key": "headtruck",
+        "params": {
+          "speed_kmh": 15.0
+        }
+      },
+      {
+        "refs": {
+          "productivity": "Fasilitas Daratan!M146:Y146 (20 t/jam di tahun bermuatan curah; F146:L146 = 50 saat muatan 0)",
+          "utilization": "Fasilitas Daratan!F148"
+        },
+        "note": null,
+        "id": "dozer",
+        "name": "Bull dozer",
+        "cargo_form": "CK",
+        "role": "yard",
+        "productivity": 20.0,
+        "productivity_unit": "ton/jam",
+        "utilization": 0.7,
+        "unit_price_key": "bull_dozer",
+        "params": {}
+      },
+      {
+        "refs": {
+          "productivity": "Fasilitas Daratan!M154",
+          "speed_kmh": "Fasilitas Daratan!M158",
+          "unload_min": "Fasilitas Daratan!M160",
+          "utilization": "tidak dipakai (truk per alat B/M, §5.6)",
+          "note": "F162 (3 menit muat di dermaga) tidak dipakai: waktu muat = kapasitas / produktivitas alat B/M (F156); Excel menghitung keduanya (A25)"
+        },
+        "note": null,
+        "id": "truk_curah",
+        "name": "Truk curah",
+        "cargo_form": "CK",
+        "role": "transport",
+        "productivity": 25.0,
+        "productivity_unit": "ton/rit",
+        "utilization": 1.0,
+        "unit_price_key": "headtruck",
+        "params": {
+          "speed_kmh": 15.0,
+          "unload_min": 3.0
+        }
+      },
+      {
+        "refs": {
+          "productivity": "Fasilitas Daratan!F201",
+          "utilization": "Fasilitas Daratan!F203"
+        },
+        "note": null,
+        "id": "forklift",
+        "name": "Forklift",
+        "cargo_form": "GC",
+        "role": "yard",
+        "productivity": 20.0,
+        "productivity_unit": "ton/jam",
+        "utilization": 0.7,
+        "unit_price_key": "forklift",
+        "params": {}
+      },
+      {
+        "refs": {
+          "productivity": "Fasilitas Daratan!F208",
+          "speed_kmh": "Fasilitas Daratan!F211",
+          "unload_min": "Fasilitas Daratan!F213",
+          "utilization": "tidak dipakai (truk per alat B/M, §5.6)",
+          "unit_price_key": "asumsi: sheet Investasi tidak punya harga truk GC/curah → Headtruck (A25)"
+        },
+        "note": null,
+        "id": "truk_gc",
+        "name": "Truk general cargo",
+        "cargo_form": "GC",
+        "role": "transport",
+        "productivity": 25.0,
+        "productivity_unit": "ton/rit",
+        "utilization": 1.0,
+        "unit_price_key": "headtruck",
+        "params": {
+          "speed_kmh": 15.0,
+          "unload_min": 3.0
+        }
+      }
+    ]
+  },
+  "unit_prices": [
+    {
+      "refs": {
+        "price_rp": "Model!AE21",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "jetty_curah_cair",
+      "label": "Jetty Curah Cair",
+      "unit": "unit",
+      "price_rp": 8800000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Model!AE20",
+        "year": "Investasi!H2",
+        "unit": "Model!AE20 Rp/m²"
+      },
+      "note": null,
+      "key": "dermaga_multipurpose",
+      "label": "Dermaga Multipurpose",
+      "unit": "m²",
+      "price_rp": 35000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H5",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "dermaga_penumpang",
+      "label": "Dermaga Penumpang",
+      "unit": "m",
+      "price_rp": 25000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H6",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "dermaga_general_cargo",
+      "label": "Dermaga General Cargo",
+      "unit": "m",
+      "price_rp": 25000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H7",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "dermaga_curah_kering",
+      "label": "Dermaga Curah Kering",
+      "unit": "m",
+      "price_rp": 25000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H8",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "dermaga_lng",
+      "label": "Dermaga LNG",
+      "unit": "m",
+      "price_rp": 25000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H9",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "dermaga_curah_cair",
+      "label": "Dermaga Curah Cair",
+      "unit": "m",
+      "price_rp": 25000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H10",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "breakwater",
+      "label": "Breakwater",
+      "unit": "m3",
+      "price_rp": 3500000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Model!II10",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "trestle",
+      "label": "Trestle",
+      "unit": "m²",
+      "price_rp": 20000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H12",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "causeway",
+      "label": "Causeway",
+      "unit": "m",
+      "price_rp": 3500000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H13",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "pengerasan_bibir_sungai",
+      "label": "Pengerasan Bibir Sungai",
+      "unit": "m²",
+      "price_rp": 3500000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H14",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "perkerasan_causeway",
+      "label": "Perkerasan Causeway",
+      "unit": "m",
+      "price_rp": 5100000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H15",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "akses_jalan",
+      "label": "Akses Jalan",
+      "unit": "m",
+      "price_rp": 2300000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H16",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "reklamasi",
+      "label": "Reklamasi",
+      "unit": "m3",
+      "price_rp": 500000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Model!II11",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "dredging",
+      "label": "Dredging",
+      "unit": "m3",
+      "price_rp": 150000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H18",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "zona_petikemas",
+      "label": "Zona Petikemas",
+      "unit": "m²",
+      "price_rp": 3000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H19",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "zona_general_cargo",
+      "label": "Zona General Cargo",
+      "unit": "m²",
+      "price_rp": 3000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H20",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "terminal_penumpang",
+      "label": "Terminal Penumpang",
+      "unit": "m²",
+      "price_rp": 3000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H21",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "lapangan_penumpukan_multipurpose",
+      "label": "Lapangan Penumpukan Multipurpose",
+      "unit": "m²",
+      "price_rp": 2000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H22",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "cfs",
+      "label": "CFS",
+      "unit": "m²",
+      "price_rp": 5000000.0,
+      "category": "suprastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H23",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "gudang",
+      "label": "Gudang",
+      "unit": "m²",
+      "price_rp": 5000000.0,
+      "category": "suprastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H24",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "close_storage",
+      "label": "Close Storage",
+      "unit": "m²",
+      "price_rp": 3500000.0,
+      "category": "suprastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H25",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "zona_curah_cair",
+      "label": "Zona Curah Cair",
+      "unit": "m²",
+      "price_rp": 2000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H26",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "lapangan_penumpukan_general_cargo",
+      "label": "Lapangan Penumpukan General Cargo",
+      "unit": "m²",
+      "price_rp": 2000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H27",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "lapangan_penumpukan_petikemas",
+      "label": "Lapangan Penumpukan Petikemas",
+      "unit": "m²",
+      "price_rp": 2000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H28",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "lapangan_penumpukan_curah_kering",
+      "label": "Lapangan Penumpukan Curah Kering",
+      "unit": "m²",
+      "price_rp": 2000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H29",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "lapangan_penumpukan_curah_cair",
+      "label": "Lapangan Penumpukan Curah Cair",
+      "unit": "m²",
+      "price_rp": 2000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H30",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "lapangan_parkir_truk",
+      "label": "Lapangan Parkir Truk",
+      "unit": "m²",
+      "price_rp": 2000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H31",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "lapangan_parkir_umum",
+      "label": "Lapangan Parkir  Umum",
+      "unit": "m²",
+      "price_rp": 2000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H32",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "lapangan_parkir_truk_petikemas",
+      "label": "Lapangan Parkir Truk Petikemas",
+      "unit": "m²",
+      "price_rp": 2000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H33",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "area_parkir_kendaraan",
+      "label": "Area Parkir Kendaraan",
+      "unit": "m²",
+      "price_rp": 2000000.0,
+      "category": "suprastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H34",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "area_industri",
+      "label": "Area Industri",
+      "unit": "m²",
+      "price_rp": 2000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H35",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "area_konsolidasi_dan_distribusi_barang",
+      "label": "Area Konsolidasi dan Distribusi Barang",
+      "unit": "m²",
+      "price_rp": 2000000.0,
+      "category": "suprastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H36",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "area_perkantoran",
+      "label": "Area Perkantoran",
+      "unit": "m²",
+      "price_rp": 2000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H37",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "zona_bisnis_dan_perdagangan",
+      "label": "Zona Bisnis dan Perdagangan",
+      "unit": "m²",
+      "price_rp": 2000000.0,
+      "category": "suprastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H38",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "area_parkir_kendaraan_2",
+      "label": "Area Parkir Kendaraan",
+      "unit": "m²",
+      "price_rp": 2000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H39",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "tanki_curah_cair",
+      "label": "Tanki Curah Cair",
+      "unit": "Unit",
+      "price_rp": 7000000000.0,
+      "category": "suprastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H40",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "tanki_lng",
+      "label": "Tanki LNG",
+      "unit": "m²",
+      "price_rp": 15000000.0,
+      "category": "suprastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H41",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "catwalk",
+      "label": "Catwalk",
+      "unit": "m",
+      "price_rp": 30000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H42",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "mooring_dolphin",
+      "label": "Mooring Dolphin",
+      "unit": "unit",
+      "price_rp": 2000000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H43",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "breasthing_dolphin",
+      "label": "Breasthing Dolphin",
+      "unit": "unit",
+      "price_rp": 3000000000.0,
+      "category": "infrastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H44",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "zona_perkantoran",
+      "label": "Zona Perkantoran",
+      "unit": "m²",
+      "price_rp": 2000000.0,
+      "category": "suprastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H45",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "fasilitas_umum",
+      "label": "Fasilitas Umum",
+      "unit": "m²",
+      "price_rp": 3000000.0,
+      "category": "suprastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H46",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "pengolahan_limbah",
+      "label": "Pengolahan Limbah",
+      "unit": "m²",
+      "price_rp": 3000000.0,
+      "category": "suprastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H47",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "tangki_timbun",
+      "label": "Tangki Timbun",
+      "unit": "m²",
+      "price_rp": 3000000.0,
+      "category": "suprastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H48",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "rumah_pompa_dan_tandon_air_bersih",
+      "label": "Rumah Pompa dan Tandon Air Bersih",
+      "unit": "m²",
+      "price_rp": 3000000.0,
+      "category": "suprastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H49",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "pemadam_kebakaran",
+      "label": "Pemadam Kebakaran",
+      "unit": "m²",
+      "price_rp": 3000000.0,
+      "category": "suprastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H50",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "gardu_induk_listrik",
+      "label": "Gardu Induk Listrik",
+      "unit": "m²",
+      "price_rp": 3000000.0,
+      "category": "suprastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H51",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "gudang_perbaikan",
+      "label": "Gudang Perbaikan",
+      "unit": "m²",
+      "price_rp": 3000000.0,
+      "category": "suprastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H52",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "container_crane",
+      "label": "Container Crane",
+      "unit": "unit",
+      "price_rp": 130000000000.0,
+      "category": "alat",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H53",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "mobile_crane",
+      "label": "Mobile Crane",
+      "unit": "unit",
+      "price_rp": 48000000000.0,
+      "category": "alat",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H54",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "mla",
+      "label": "MLA",
+      "unit": "unit",
+      "price_rp": 7000000000.0,
+      "category": "alat",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H55",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "pompa_cpo",
+      "label": "Pompa CPO",
+      "unit": "unit",
+      "price_rp": 301500000.0,
+      "category": "alat",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H56",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "grab",
+      "label": "Grab",
+      "unit": "unit",
+      "price_rp": 500000000.0,
+      "category": "alat",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H57",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "sling",
+      "label": "Sling",
+      "unit": "unit",
+      "price_rp": 70000000.0,
+      "category": "alat",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H58",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "spreader",
+      "label": "Spreader",
+      "unit": "unit",
+      "price_rp": 420000000.0,
+      "category": "alat",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H59",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "tandon",
+      "label": "Tandon",
+      "unit": "unit",
+      "price_rp": 3000000.0,
+      "category": "alat",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H60",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "genset",
+      "label": "Genset",
+      "unit": "unit",
+      "price_rp": 3000000.0,
+      "category": "alat",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H61",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "mobil_pmk",
+      "label": "Mobil PMK",
+      "unit": "unit",
+      "price_rp": 3000000.0,
+      "category": "kendaraaan",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H62",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "jembatan_timbang",
+      "label": "Jembatan Timbang",
+      "unit": "unit",
+      "price_rp": 3000000.0,
+      "category": "suprastuktur",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H63",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "pompa_lng",
+      "label": "Pompa LNG",
+      "unit": "unit",
+      "price_rp": 490000000.0,
+      "category": "alat",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H64",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "headtruck",
+      "label": "Headtruck",
+      "unit": "unit",
+      "price_rp": 1200000000.0,
+      "category": "kendaraaan",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H65",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "rtg",
+      "label": "RTG",
+      "unit": "unit",
+      "price_rp": 14000000000.0,
+      "category": "alat",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H66",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "excavator",
+      "label": "Excavator",
+      "unit": "unit",
+      "price_rp": 1300000000.0,
+      "category": "alat",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H67",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "forklift",
+      "label": "Forklift",
+      "unit": "unit",
+      "price_rp": 750000000.0,
+      "category": "alat",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H68",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "reach_stacker",
+      "label": "Reach Stacker",
+      "unit": "unit",
+      "price_rp": 6000000000.0,
+      "category": "alat",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H69",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "bull_dozer",
+      "label": "Bull Dozer",
+      "unit": "unit",
+      "price_rp": 500000000.0,
+      "category": "alat",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Investasi!H70",
+        "year": "Investasi!H2"
+      },
+      "note": null,
+      "key": "pipa",
+      "label": "Pipa",
+      "unit": "M",
+      "price_rp": 5000000.0,
+      "category": "alat",
+      "year": 2024
+    },
+    {
+      "refs": {
+        "price_rp": "Fasilitas Daratan!AC144",
+        "year": "Investasi!H2",
+        "note": "AC143 = 31.950 USD × kurs (Alat BM!Q4); tidak dirujuk sheet Investasi"
+      },
+      "note": null,
+      "key": "silo",
+      "label": "Silo baja (spesifikasi Fasilitas Daratan)",
+      "unit": "unit",
+      "price_rp": 495908730.0,
+      "category": "suprastuktur",
+      "year": 2024
+    }
+  ],
+  "plans": [
+    {
+      "refs": {
+        "ship_by_flow": "Model!GB50:GC54 (= Model!D4:W13)",
+        "MP": "Model!GB57 (label tertukar, A42)",
+        "CC": "Model!GB58 (label tertukar, A42)",
+        "waterside_mode": "Model!GB60:GB61"
+      },
+      "note": null,
+      "id": "k21-excel",
+      "name": "Rencana K21 (Dec var HASIL 1)",
+      "description": "Kapal & alat terpilih di sheet Model K21 (Dec var HASIL 1, = isian Model!D4:W13). Dihitung ulang dengan engine v2 berbeda karena koreksi audit A35+.",
+      "ship_by_flow": {
+        "in.jasa": "ship.acamar",
+        "in.fantasi": "ship.sjw_trans",
+        "in.bumi": "ship.ae_saturn",
+        "in.baru": "ship.ae_saturn",
+        "in.hasta": "ship.derya_aytekin",
+        "out.jasa": "ship.adelaide",
+        "out.fantasi": "ship.sjw_trans",
+        "out.bumi": "ship.vlistborg",
+        "out.baru": "ship.sjw_trans",
+        "out.hasta": "ship.derya_aytekin"
+      },
+      "ship_by_flow_phase": {},
+      "equipment_by_terminal": {
+        "MP": "eq.hmc_3",
+        "CC": "eq.mla_2"
+      },
+      "waterside_mode": "trestle",
+      "trestle_fraction": null,
+      "staging": "phase"
+    }
+  ],
+  "scenarios": [],
+  "assumptions": [
+    {
+      "refs": {},
+      "note": null,
+      "id": "it_hours",
+      "topic": "AT + WT + IT",
+      "text": "K21 hanya memberi AT+WT+IT = 4 jam (Model!AA33) dan menambahkannya di pelabuhan asal/tujuan dan di KEK. v2: seluruhnya idle time di tambatan KEK (it_hours = 4, at = wt = 0), dihitung sekali per call (A39).",
+      "status": "asumsi"
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "port_loa",
+      "topic": "LOA maks pelabuhan",
+      "text": "LOA Max pelabuhan yang sama dengan panjang dermaga (Malili, Bungkutoko, Lok Tuan), 0,85 × dermaga (Ambon), atau 40 m (Tokyo, Pasir Panjang — tak masuk akal untuk terminal petikemas) tidak dipakai sebagai batas; kelayakan memakai dermaga terpanjang ≥ 0,85·LOA (A45).",
+      "status": "perlu_konfirmasi"
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "pk1_teu",
+      "topic": "Kapasitas TEU SJW Trans (PK1)",
+      "text": "Data Kapal!K9 berisi 60 % DWT (2.466 ton) sedangkan PK2–PK5 berisi kapasitas TEU; v2 memakai kapasitas TEU bawaan ⌊0,85·DWT/20⌋ = 174 TEU (A37).",
+      "status": "perlu_konfirmasi"
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "sfoc",
+      "topic": "SFOC",
+      "text": "SFOC tetap 0,18 kg/HP/jam ME dan 0,045 kg/HP/jam AE (Model!AA20:AA21) = 241,4 dan 60,3 g/kWh di semua kapal; SFOC AE jauh di bawah nilai umum (±200 g/kWh).",
+      "status": "perlu_konfirmasi"
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "pupuk_density",
+      "topic": "Massa jenis pupuk karung",
+      "text": "Muatan new!C53:E61 hanya berisi dimensi & berat karung; massa jenis 0,75 t/m³ diasumsikan untuk gudang GC.",
+      "status": "perlu_konfirmasi"
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "kek_port_charges",
+      "topic": "Jasa kepelabuhanan di KEK",
+      "text": "K21 mengenakan tarif labuh/tambat/pandu/tunda & B/M di pelabuhan KEK (Tarif Pelabuhan Baru!B17:N26). v2: TERSUS milik sendiri tanpa jasa kepelabuhanan (kek_site.port_charges = none, keputusan K15) (A43).",
+      "status": "asumsi"
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "acuan_k15",
+      "topic": "Data dari acuan K15",
+      "text": "Tidak ada di K21 sehingga diambil dari K15: tarif per kelas (sama dengan tabel Tarif Pelabuhan Baru!S6:AC11), rentang GT tunda, parameter penyimpanan & alat lapangan, harga satuan selain dermaga/jetty/trestle/keruk, umur ekonomis, eskalasi, kondisi perairan selain keterlindungan & arus melintang.",
+      "status": "asumsi"
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "bathymetry",
+      "topic": "Batimetri tapak",
+      "text": "Profil jarak–kedalaman Model!IC20:ID39 (peta navigasi, Note!K7) + titik garis pantai (0 m, 0 m) asumsi. Excel memakai regresi linier jarak = 33,826·D + 215,13 (Model!IH33); v2 interpolasi profil (A44).",
+      "status": "dari_excel"
+    },
+    {
+      "refs": {},
+      "note": null,
+      "id": "berth_types",
+      "topic": "Tipe tambatan pelabuhan",
+      "text": "Tarif tambat K21 tidak membedakan beton/dolphin; semua pelabuhan diisi beton.",
+      "status": "asumsi"
+    }
+  ]
+}

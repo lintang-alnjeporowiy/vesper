@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Case, FieldError, TemplateIssue } from '../api/case'
 import { Badge, Button, Note, ScreenHeader, Section, Table } from '../components/ui'
-import { ApiError, fetchCases, getTemplate, postTemplateImport, postValidateCase } from '../api/client'
+import { ApiError, fetchCase, fetchCases, getTemplate, postTemplateImport, postValidateCase } from '../api/client'
 import { exportJson, saveBlob, today } from '../lib/report'
 import { CASES, type CaseListItem } from '../mock/case'
 import { usePlanner } from '../store'
@@ -79,6 +79,21 @@ export default function S00Beranda() {
         setImportMsg({ ok: false, text: `Gagal import ${file.name}${errors ? ` (${errors.length} galat)` : `: ${e.message}`}. Kasus aktif tidak berubah.`, errors })
       } else {
         setImportMsg({ ok: false, text: `Gagal import ${file.name}: template Excel dibaca engine, API tidak aktif.` })
+      }
+    }
+  }
+  // Tahap 12b: buka kasus dari daftar (API /cases/{id}; API mati → data mock bila ada)
+  const openListed = async (r: CaseListItem) => {
+    try {
+      const c = await fetchCase(r.id)
+      openCase(c)
+      setImportMsg({ ok: true, text: `Terbuka: ${c.meta.name} (cases/${r.id}.json).` })
+    } catch (e) {
+      if (r.data) {
+        openCase(r.data)
+        setImportMsg({ ok: true, text: `Terbuka: ${r.data.meta.name} — API tidak aktif, dari data bawaan web.` })
+      } else {
+        setImportMsg({ ok: false, text: `Kasus ${r.id} tidak bisa dibuka: ${e instanceof Error ? e.message : String(e)}` })
       }
     }
   }
@@ -161,22 +176,34 @@ export default function S00Beranda() {
             { key: 'l', head: 'Lokasi', width: 180, render: (r) => r.location },
             { key: 'f', head: 'Tenant/flow', width: 100, mono: true, render: (r) => (r.data ? `${r.data.tenants.length} / ${r.data.flows.length}` : '–') },
             { key: 's', head: 'Status', width: 160, render: (r) => (r.status === 'siap' ? <Badge kind="input">input lengkap</Badge> : <Badge kind="asumsi">belum diekstrak</Badge>) },
-            { key: 'd', head: 'Diekstrak', mono: true, render: (r) => <span className="text-[13px] text-abu">{r.data?.meta.extracted_at ?? '–'}</span> },
+            { key: 'd', head: 'Diekstrak', width: 120, mono: true, render: (r) => <span className="text-[13px] text-abu">{r.data?.meta.extracted_at ?? '–'}</span> },
+            {
+              key: 'o',
+              head: '',
+              render: (r) =>
+                r.id === caseData.meta.id ? (
+                  <span className="text-[13px] text-abu">terbuka</span>
+                ) : r.status === 'siap' ? (
+                  <Button size="sm" onClick={() => void openListed(r)}>
+                    Buka
+                  </Button>
+                ) : null,
+            },
           ]}
         />
-        <Note>{apiCases ? 'Kasus berstatus siap dibaca dari API /cases (folder v2/cases).' : 'API tidak aktif: daftar kasus dari mock.'} K21 dan K24 menjadi uji lanjutan di tahap 12. K7 (hub-spoke) di luar cakupan.</Note>
+        <Note>{apiCases ? 'Kasus berstatus siap dibaca dari API /cases (folder v2/cases).' : 'API tidak aktif: daftar kasus dari mock.'} K21 diekstrak lewat template standar (Tahap 12b); K24 menyusul di Tahap 12c. K7 (hub-spoke) di luar cakupan.</Note>
       </Section>
 
       <div className="flex w-full gap-8">
         <div className="flex grow basis-0 flex-col gap-2 rounded-kontrol border border-garis p-6">
           <span className="text-base font-medium">Import dari JSON</span>
-          <Note>File kasus sesuai case.schema.json. Untuk sekarang hanya dicek bentuk dasarnya; validasi penuh lewat API menyusul.</Note>
-          <span className="font-mono text-[13px]">k15-batam.json</span>
+          <Note>File kasus sesuai case.schema.json (termasuk skenario), divalidasi engine lewat API /cases/validate; galat ditampilkan per field.</Note>
+          <span className="font-mono text-[13px]">k15-batam.json · k21-gresik.json</span>
         </div>
         <div className="flex grow basis-0 flex-col gap-2 rounded-kontrol border border-garis p-6">
-          <span className="text-base font-medium">Import dari Excel TPT</span>
-          <Note>Workbook dengan sheet Model, Muatan, Data Kapal. Pemetaan sel dibuat per kasus (tahap 11).</Note>
-          <span className="font-mono text-[13px] text-abu">belum tersedia</span>
+          <span className="text-base font-medium">Import dari Excel (template standar)</span>
+          <Note>Isi template Vesper (tenant, muatan, pelabuhan, kapal, TCH, alat, terminal, parameter); workbook kelompok berformat bebas dipindahkan ke template lebih dulu (K21: tools/extract_k21.py).</Note>
+          <span className="font-mono text-[13px]">vesper-template_*.xlsx</span>
         </div>
       </div>
     </>

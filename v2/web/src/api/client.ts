@@ -37,6 +37,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const fetchCases = () => call<CaseSummary[]>('/cases')
 
+/** Tahap 12b: buka kasus dari folder v2/cases (layar 0). */
+export const fetchCase = (id: string) => call<Case>(`/cases/${encodeURIComponent(id)}`)
+
 export const postCalculate = (req: CalcRequest, signal?: AbortSignal) =>
   call<CalcResult>('/calculate', { method: 'POST', body: JSON.stringify(req), signal })
 

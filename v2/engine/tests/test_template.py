@@ -21,6 +21,7 @@ from tpt_engine.template.workbook import (
     LANJUTAN,
     PETUNJUK,
     TABLES,
+    TCH,
     TEMPLATE_VERSION,
     TemplateError,
     read_template,
@@ -186,3 +187,27 @@ def test_api_template(k15, filled):
     assert {"sheet", "row", "column", "msg"} <= set(bad.json()["detail"][0])
     junk = client.post("/api/template/import", content=b"bukan excel", headers={"Content-Type": XLSX})
     assert junk.status_code == 422 and "bukan file Excel" in junk.json()["detail"][0]["msg"]
+
+
+def test_tch_sheet(k15, filled):
+    """Sheet TCH (Tahap 12b): tipe yang muncul menggantikan titik acuan, tipe lain tetap acuan; tipe tak dikenal → galat;
+    sheet dihapus (template lama) → acuan."""
+    def gc_only(wb):
+        ws = wb[TCH]
+        for r in range(FIRST_ROW, ws.max_row + 1):
+            for c in range(1, 6):
+                ws.cell(r, c).value = None
+        for i, (size, rate) in enumerate(((5000, 7650), (20000, 15200))):
+            ws.cell(FIRST_ROW + i, 1, "general_cargo_ship")
+            ws.cell(FIRST_ROW + i, 3, size)
+            ws.cell(FIRST_ROW + i, 4, rate)
+
+    c2, _ = read_template(edit(filled, gc_only), k15)
+    types = {t.code: t for t in c2.ship_types}
+    assert [(p.size, p.usd_per_day) for p in types["general_cargo_ship"].tch_points] == [(5000, 7650), (20000, 15200)]
+    assert types["tanker"].tch_points == next(t for t in k15.ship_types if t.code == "tanker").tch_points
+    with pytest.raises(TemplateError) as e:
+        read_template(edit(filled, lambda wb: wb[TCH].cell(FIRST_ROW, 1, "kapal_hantu")), k15)
+    assert any(i.sheet == TCH and "kapal_hantu" in i.msg for i in e.value.issues)
+    c3, _ = read_template(edit(filled, lambda wb: wb.remove(wb[TCH])), k15)
+    assert_same_results(k15, c3)
