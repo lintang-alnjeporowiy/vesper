@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Case, FieldError } from '../api/case'
+import type { Case, FieldError, TemplateIssue } from '../api/case'
 import { Badge, Button, Note, ScreenHeader, Section, Table } from '../components/ui'
-import { ApiError, fetchCases, postValidateCase } from '../api/client'
-import { exportJson } from '../lib/report'
+import { ApiError, fetchCases, getTemplate, postTemplateImport, postValidateCase } from '../api/client'
+import { exportJson, saveBlob, today } from '../lib/report'
 import { CASES, type CaseListItem } from '../mock/case'
 import { usePlanner } from '../store'
 
@@ -10,8 +10,11 @@ import { usePlanner } from '../store'
 interface ImportMsg {
   ok: boolean
   text: string
-  errors?: FieldError[]
+  errors?: { where: string; msg: string }[]
 }
+
+const fieldErrors = (list: FieldError[]) => list.map((e) => ({ where: e.loc.join('.'), msg: e.msg }))
+const sheetErrors = (list: TemplateIssue[]) => list.map((e) => ({ where: `${e.sheet}${e.row ? `!${e.column ?? ''}${e.row}` : ''}`, msg: e.msg }))
 
 export default function S00Beranda() {
   const caseData = usePlanner((s) => s.caseData)
@@ -37,6 +40,7 @@ export default function S00Beranda() {
 
   // Import JSON (Tahap 11): divalidasi engine (skema + integritas Case); API mati → cek bentuk dasar saja.
   const onImport = async (file: File) => {
+    if (/\.xlsx$/i.test(file.name)) return onImportXlsx(file)
     let data: Partial<Case>
     try {
       data = JSON.parse(await file.text()) as Partial<Case>
@@ -50,7 +54,7 @@ export default function S00Beranda() {
       setImportMsg({ ok: true, text: `Terbuka: ${valid.meta.name} (${file.name}) — lolos validasi engine.` })
     } catch (e) {
       if (e instanceof ApiError && e.status === 422) {
-        const errors = Array.isArray(e.detail) ? (e.detail as FieldError[]) : undefined
+        const errors = Array.isArray(e.detail) ? fieldErrors(e.detail as FieldError[]) : undefined
         setImportMsg({ ok: false, text: `Gagal import ${file.name}: file kasus tidak valid${errors ? ` (${errors.length} galat)` : `: ${e.message}`}. Kasus aktif tidak berubah.`, errors })
         return
       }
@@ -60,6 +64,33 @@ export default function S00Beranda() {
       }
       openCase(data as Case)
       setImportMsg({ ok: true, text: `Terbuka: ${data.meta.name} — API tidak aktif, belum divalidasi engine (galat muncul saat menghitung).` })
+    }
+  }
+
+  // Tahap 12a: template Excel standar (bukan workbook kelompok berformat bebas)
+  const onImportXlsx = async (file: File) => {
+    try {
+      const res = await postTemplateImport(file)
+      openCase(res.case)
+      setImportMsg({ ok: true, text: `Terbuka: ${res.case.meta.name} (${file.name}) — template lolos validasi engine.${res.warnings?.length ? ` Peringatan: ${res.warnings.join('; ')}` : ''}` })
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 422) {
+        const errors = Array.isArray(e.detail) ? sheetErrors(e.detail as TemplateIssue[]) : undefined
+        setImportMsg({ ok: false, text: `Gagal import ${file.name}${errors ? ` (${errors.length} galat)` : `: ${e.message}`}. Kasus aktif tidak berubah.`, errors })
+      } else {
+        setImportMsg({ ok: false, text: `Gagal import ${file.name}: template Excel dibaca engine, API tidak aktif.` })
+      }
+    }
+  }
+  const [tplBusy, setTplBusy] = useState(false)
+  const downloadTemplate = async () => {
+    setTplBusy(true)
+    try {
+      saveBlob(await getTemplate(), `vesper-template_${today()}.xlsx`)
+    } catch (e) {
+      setImportMsg({ ok: false, text: `Template tidak bisa diunduh: ${e instanceof Error ? e.message : String(e)}` })
+    } finally {
+      setTplBusy(false)
     }
   }
 
@@ -79,17 +110,18 @@ export default function S00Beranda() {
         lead="Satu kasus = satu kawasan industri dengan tenant, pelabuhan, kandidat kapal, dan alat. Buka kasus contoh untuk mulai."
         actions={
           <>
+            <Button variant="tipis" onClick={() => void downloadTemplate()} disabled={tplBusy}>{tplBusy ? 'Menyiapkan…' : 'Unduh template Excel'}</Button>
             <Button onClick={() => fileRef.current?.click()}>Import file</Button>
             <Button variant="utama" disabled>Kasus baru</Button>
           </>
         }
       />
-      <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && onImport(e.target.files[0])} />
+      <input ref={fileRef} type="file" accept="application/json,.json,.xlsx" hidden onChange={(e) => e.target.files?.[0] && onImport(e.target.files[0])} />
       {importMsg && (
         <div className="flex flex-col gap-1">
           <span className={`text-[13px] ${importMsg.ok ? 'text-abu' : 'text-merah'}`}>{importMsg.text}</span>
           {importMsg.errors?.slice(0, 12).map((er, i) => (
-            <span key={i} className="text-[13px]"><span className="font-mono">{er.loc.join('.')}</span> — {er.msg}</span>
+            <span key={i} className="text-[13px]"><span className="font-mono">{er.where}</span> — {er.msg}</span>
           ))}
           {(importMsg.errors?.length ?? 0) > 12 && <Note>… {(importMsg.errors?.length ?? 0) - 12} galat lain</Note>}
         </div>

@@ -75,6 +75,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Template
+         * @description Template Excel standar kosong (tabel kosong; sheet Kasus & Fase berisi nilai acuan K15).
+         */
+        get: operations["get_template_api_template_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/template/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Template Export
+         * @description Kasus kerja → template Excel (bisa diedit lalu di-import lagi); bagian yang berbeda dari acuan masuk sheet
+         *     'Parameter lanjutan', yang tidak terwakili dicatat di sheet Petunjuk.
+         */
+        post: operations["post_template_export_api_template_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/template/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Template Import
+         * @description Template Excel terisi (isi file sebagai body) → Case tervalidasi + peringatan.
+         */
+        post: operations["post_template_import_api_template_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/calculate": {
         parameters: {
             query?: never;
@@ -2809,6 +2870,42 @@ export interface components {
             /** Usd Per Day */
             usd_per_day: number;
         };
+        /** TemplateExport */
+        TemplateExport: {
+            /** @description kasus kerja (plans[0] = rencana manual UI) */
+            case: components["schemas"]["Case"];
+            /**
+             * Label
+             * @description bagian nama file: 'kasus' atau id skenario yang dimuat
+             * @default kasus
+             */
+            label: string;
+        };
+        /** TemplateImport */
+        TemplateImport: {
+            case: components["schemas"]["Case"];
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
+        /** TemplateInvalid */
+        TemplateInvalid: {
+            /** Detail */
+            detail: components["schemas"]["TemplateIssue"][];
+        };
+        /** TemplateIssue */
+        TemplateIssue: {
+            /** Sheet */
+            sheet: string;
+            /** Row */
+            row?: number | null;
+            /** Column */
+            column?: string | null;
+            /** Msg */
+            msg: string;
+        };
         /** Tenant */
         Tenant: {
             /**
@@ -3440,6 +3537,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CaseInvalid"];
+                };
+            };
+        };
+    };
+    get_template_api_template_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description template Excel kosong */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                };
+            };
+        };
+    };
+    post_template_export_api_template_export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateExport"];
+            };
+        };
+        responses: {
+            /** @description kasus kerja dalam template Excel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_template_import_api_template_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateImport"];
+                };
+            };
+            /** @description galat per sheet / baris / kolom */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateInvalid"];
                 };
             };
         };

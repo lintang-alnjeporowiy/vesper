@@ -12,7 +12,7 @@ from datetime import date
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import Body, FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
 
@@ -24,12 +24,15 @@ from tpt_engine.report.trace import to_csv, trace_rows
 from tpt_engine.report.xlsx import workbook
 from tpt_engine.scenario.compare import ScenarioRequest, ScenarioResponse, evaluate_scenarios
 from tpt_engine.scenario.sensitivity import SensRequest, SensResponse, sensitivity
+from tpt_engine.template.workbook import TemplateError, TemplateIssue, read_template, write_template
 
 CASES_DIR = Path(os.environ.get("TPT_CASES_DIR") or Path(__file__).resolve().parents[3] / "cases")
+#: kasus acuan template Excel (bagian yang tidak ada di template: tarif, TCH, aturan alat, penyimpanan, harga satuan)
+ACUAN = Path(os.environ.get("TPT_TEMPLATE_BASE") or CASES_DIR / "k15-batam.json")
 
 app = FastAPI(
     title="Vesper API",
-    version="0.8.0",
+    version="0.9.0",
     description="Engine perencanaan transportasi laut (TPT). Hasil /calculate berkunci id variabel registry.",
     separate_input_output_schemas=False,
 )
@@ -66,6 +69,20 @@ class ReportRequest(BaseModel):
     scenarios: ScenarioResponse | None = Field(None, description="hasil /scenarios terakhir layar 11 (lembar Skenario)")
     sensitivity: SensResponse | None = Field(None, description="hasil /sensitivity terakhir layar 11 (tornado)")
     label: str = Field("kasus", description="bagian nama file: 'kasus' atau id skenario yang dimuat")
+
+
+class TemplateExport(BaseModel):
+    case: Case = Field(description="kasus kerja (plans[0] = rencana manual UI)")
+    label: str = Field("kasus", description="bagian nama file: 'kasus' atau id skenario yang dimuat")
+
+
+class TemplateImport(BaseModel):
+    case: Case
+    warnings: list[str] = []
+
+
+class TemplateInvalid(BaseModel):
+    detail: list[TemplateIssue]
 
 
 class FieldError(BaseModel):
@@ -138,6 +155,44 @@ def validate_case(body: Annotated[dict[str, Any], Body(description="isi file kas
         errs = [FieldError(loc=[str(x) if not isinstance(x, int) else x for x in er["loc"]], msg=er["msg"])
                 for er in e.errors(include_url=False, include_input=False)]
         raise HTTPException(422, [x.model_dump() for x in errs]) from e
+
+
+def _acuan() -> Case:
+    return load_case(ACUAN)
+
+
+def _xlsx(data: bytes, name: str) -> Response:
+    return Response(data, media_type=XLSX, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@app.get("/api/template", tags=["template"], response_class=Response,
+         responses={200: {"content": {XLSX: {}}, "description": "template Excel kosong"}})
+def get_template() -> Response:
+    """Template Excel standar kosong (tabel kosong; sheet Kasus & Fase berisi nilai acuan K15)."""
+    data, _ = write_template(_acuan())
+    return _xlsx(data, f"vesper-template_{date.today().isoformat()}.xlsx")
+
+
+@app.post("/api/template/export", tags=["template"], response_class=Response,
+          responses={200: {"content": {XLSX: {}}, "description": "kasus kerja dalam template Excel"}})
+def post_template_export(req: TemplateExport) -> Response:
+    """Kasus kerja → template Excel (bisa diedit lalu di-import lagi); bagian yang berbeda dari acuan masuk sheet
+    'Parameter lanjutan', yang tidak terwakili dicatat di sheet Petunjuk."""
+    data, _ = write_template(_acuan(), req.case)
+    return _xlsx(data, _filename(req.case, f"{req.label}_template", "xlsx"))
+
+
+@app.post("/api/template/import", response_model=TemplateImport, tags=["template"],
+          openapi_extra={"requestBody": {"required": True, "content": {XLSX: {"schema": {"type": "string",
+                                                                                         "format": "binary"}}}}},
+          responses={422: {"model": TemplateInvalid, "description": "galat per sheet / baris / kolom"}})
+async def post_template_import(request: Request) -> TemplateImport:
+    """Template Excel terisi (isi file sebagai body) → Case tervalidasi + peringatan."""
+    try:
+        case, warnings = read_template(await request.body(), _acuan())
+    except TemplateError as e:
+        raise HTTPException(422, [i.model_dump() for i in e.issues]) from e
+    return TemplateImport(case=case, warnings=warnings)
 
 
 @app.post("/api/calculate", response_model=CalcResult, tags=["calc"])

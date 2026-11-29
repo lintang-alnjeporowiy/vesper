@@ -2,7 +2,7 @@
 // PDF = cetak browser (tampilan ReportPrint + @media print). Tidak ada perhitungan di web: angka dari engine.
 import { useEffect, useState } from 'react'
 import type { ReportRequest, Summary, SumRow } from '../api/case'
-import { ApiError, postExport, postReport } from '../api/client'
+import { ApiError, postExport, postReport, postTemplateExport } from '../api/client'
 import { usePlanner } from '../store'
 import { num } from './format'
 import type { TraceCtx } from './registry'
@@ -50,6 +50,12 @@ export function reportRequest(): ReportRequest {
 export async function exportFile(kind: 'xlsx' | 'trace'): Promise<void> {
   const blob = await postExport(kind, reportRequest())
   saveBlob(blob, exportName(kind === 'xlsx' ? 'xlsx' : 'csv'))
+}
+
+/** Tahap 12a: kasus kerja dalam template Excel standar (input yang bisa diedit lalu di-import lagi). */
+export async function exportTemplate(): Promise<void> {
+  const blob = await postTemplateExport({ case: usePlanner.getState().workCase(), label: exportLabel() })
+  saveBlob(blob, exportName('xlsx').replace(/_(\d{4}-\d{2}-\d{2})\.xlsx$/, '_template_$1.xlsx'))
 }
 
 /** File kasus JSON: kasus kerja (plans[0] dengan pilihan manual UI, skenario ikut). */

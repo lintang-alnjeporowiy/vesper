@@ -3,7 +3,7 @@
   "info": {
     "title": "Vesper API",
     "description": "Engine perencanaan transportasi laut (TPT). Hasil /calculate berkunci id variabel registry.",
-    "version": "0.8.0"
+    "version": "0.9.0"
   },
   "paths": {
     "/api/health": {
@@ -132,6 +132,105 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CaseInvalid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/template": {
+      "get": {
+        "tags": [
+          "template"
+        ],
+        "summary": "Get Template",
+        "description": "Template Excel standar kosong (tabel kosong; sheet Kasus & Fase berisi nilai acuan K15).",
+        "operationId": "get_template_api_template_get",
+        "responses": {
+          "200": {
+            "description": "template Excel kosong",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/template/export": {
+      "post": {
+        "tags": [
+          "template"
+        ],
+        "summary": "Post Template Export",
+        "description": "Kasus kerja → template Excel (bisa diedit lalu di-import lagi); bagian yang berbeda dari acuan masuk sheet\n'Parameter lanjutan', yang tidak terwakili dicatat di sheet Petunjuk.",
+        "operationId": "post_template_export_api_template_export_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateExport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "kasus kerja dalam template Excel",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/template/import": {
+      "post": {
+        "tags": [
+          "template"
+        ],
+        "summary": "Post Template Import",
+        "description": "Template Excel terisi (isi file sebagai body) → Case tervalidasi + peringatan.",
+        "operationId": "post_template_import_api_template_import_post",
+        "requestBody": {
+          "content": {
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateImport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "galat per sheet / baris / kolom",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateInvalid"
                 }
               }
             }
@@ -6166,6 +6265,101 @@
           "usd_per_day"
         ],
         "title": "TchPoint"
+      },
+      "TemplateExport": {
+        "properties": {
+          "case": {
+            "$ref": "#/components/schemas/Case",
+            "description": "kasus kerja (plans[0] = rencana manual UI)"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "bagian nama file: 'kasus' atau id skenario yang dimuat",
+            "default": "kasus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case"
+        ],
+        "title": "TemplateExport"
+      },
+      "TemplateImport": {
+        "properties": {
+          "case": {
+            "$ref": "#/components/schemas/Case"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "case"
+        ],
+        "title": "TemplateImport"
+      },
+      "TemplateInvalid": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateIssue"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "TemplateInvalid"
+      },
+      "TemplateIssue": {
+        "properties": {
+          "sheet": {
+            "type": "string",
+            "title": "Sheet"
+          },
+          "row": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row"
+          },
+          "column": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sheet",
+          "msg"
+        ],
+        "title": "TemplateIssue"
       },
       "Tenant": {
         "properties": {

@@ -1,5 +1,5 @@
 // Klien API FastAPI (Tahap 4). Dev: Vite mem-proxy /api → http://127.0.0.1:8000 (vite.config.ts).
-import type { CalcRequest, CalcResult, Case, CaseSummary, CompareRequest, CompareResult, OptimizeRequest, OptimizeResult, ReportRequest, ScenarioRequest, ScenarioResponse, SensRequest, SensResponse, Summary } from './case'
+import type { CalcRequest, CalcResult, Case, CaseSummary, CompareRequest, CompareResult, OptimizeRequest, OptimizeResult, ReportRequest, ScenarioRequest, ScenarioResponse, SensRequest, SensResponse, Summary, TemplateImport } from './case'
 
 export const API_BASE = '/api'
 
@@ -62,6 +62,22 @@ export const postReport = (req: ReportRequest, signal?: AbortSignal) =>
 export async function postExport(kind: 'xlsx' | 'trace', req: ReportRequest): Promise<Blob> {
   return (await send(`/export/${kind}`, { method: 'POST', body: JSON.stringify(req) })).blob()
 }
+
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+/** Tahap 12a: template Excel standar kosong (tabel kosong; Kasus & Fase dari acuan). */
+export async function getTemplate(): Promise<Blob> {
+  return (await send('/template')).blob()
+}
+
+/** Tahap 12a: kasus kerja → template Excel (bisa diedit lalu di-import lagi). */
+export async function postTemplateExport(req: { case: Case; label: string }): Promise<Blob> {
+  return (await send('/template/export', { method: 'POST', body: JSON.stringify(req) })).blob()
+}
+
+/** Tahap 12a: template terisi → Case (422: `detail` = galat per sheet / baris / kolom). */
+export const postTemplateImport = (file: Blob) =>
+  call<TemplateImport>('/template/import', { method: 'POST', body: file, headers: { 'Content-Type': XLSX } })
 
 /** Tahap 10: tornado, rencana skenario basis dikunci. */
 export const postSensitivity = (req: SensRequest, signal?: AbortSignal) =>

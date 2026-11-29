@@ -5,14 +5,15 @@ import { Badge, Button, EditText, Legend, Note, PH, ScreenHeader, Section, Split
 import { ReportPrint, SummaryBlockTable } from '../components/Report'
 import { Tv } from '../components/trace'
 import { num } from '../lib/format'
-import { exportFile, exportJson, exportName, useReport } from '../lib/report'
+import { exportFile, exportJson, exportName, exportTemplate, useReport } from '../lib/report'
 import { usePlanner } from '../store'
 
 const BLOCK_TAB: Record<string, string> = { identitas: 'Identitas', tambatan: 'Tambatan', throughput: 'Muatan', penyimpanan: 'Lapangan', armada: 'Armada', pelayaran: 'Pelayaran', perairan: 'Perairan', investasi: 'Investasi', biaya: 'Biaya & NPV' }
-type ExportId = 'xlsx' | 'pdf' | 'json' | 'trace'
+type ExportId = 'xlsx' | 'pdf' | 'json' | 'trace' | 'template'
 const EXPORTS: { id: ExportId; title: string; desc: string; button: string; api: boolean }[] = [
   { id: 'xlsx', title: 'Excel (.xlsx)', desc: 'Rangkuman per fase, Armada, Biaya, Investasi per tahun, Skenario & tornado, Asumsi & audit (A1–A34), Jejak — nilai, bukan rumus', button: 'Export Excel', api: true },
   { id: 'pdf', title: 'PDF ringkas (±4 halaman)', desc: 'Cetak browser → "Save as PDF": rangkuman, KPI skenario, tornado, asumsi kunci', button: 'Cetak / PDF', api: true },
+  { id: 'template', title: 'Template input Excel', desc: 'Data kasus kerja dalam template standar Vesper (tenant, muatan, pelabuhan, kapal, alat, terminal, parameter) — edit di Excel lalu import lagi di layar 0', button: 'Export template', api: false },
   { id: 'json', title: 'File kasus JSON', desc: 'Kasus kerja dengan rencana manual (plans[0]) dan skenario; bisa di-import lagi di layar 0', button: 'Export JSON', api: false },
   { id: 'trace', title: 'Jejak perhitungan (CSV)', desc: 'Semua variabel × kunci × tahun + satuan, §, ref Excel, audit (UTF-8, koma)', button: 'Export CSV', api: true },
 ]
@@ -78,7 +79,7 @@ export default function S11Skenario() {
     if (id === 'json') return exportJson()
     setBusy(id)
     try {
-      await exportFile(id)
+      await (id === 'template' ? exportTemplate() : exportFile(id))
     } catch (e) {
       setExpMsg(`Export gagal: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
