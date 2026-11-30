@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="logo/VESPER.png" alt="Vesper" width="360" />
+  <img src="logo/vesper-putih.png" alt="Vesper" width="360" />
 </p>
 
-<p align="center"><em>Akuntan yang duduk di samping perencana armada Anda: ia tidak ikut bertaruh, tapi tahu persis ke mana setiap rupiah pergi.</em></p>
+<p align="center"><em>Pendekatan baru untuk Tugas Perencanaan Transportasi Laut.</em></p>
 
 ---
 
@@ -10,7 +10,7 @@ Dalam *Casino Royale*, Vesper Lynd adalah akuntan Treasury yang dikirim untuk me
 
 **Vesper** mengambil peran yang sama untuk tugas mata kuliah **Perencanaan Transportasi Laut (TPT, MS234501)** di Departemen Teknik Transportasi Laut, Fakultas Teknologi Kelautan (FTK), Institut Teknologi Sepuluh Nopember (ITS) Surabaya. Anda yang memilih kapal, alat, dan tata letak terminal; Vesper yang mencatat biayanya, menelusuri asal setiap angka, dan menunjukkan rumus mana yang keliru.
 
-## Meja permainannya
+## Scope
 
 Tugas TPT meminta mahasiswa merencanakan angkutan laut untuk sebuah kawasan industri atau KEK:
 
