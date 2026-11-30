@@ -6,9 +6,9 @@
 
 ---
 
-Dalam *Casino Royale*, Vesper Lynd adalah akuntan Treasury yang dikirim untuk mengawasi dana taruhan James Bond. Ia tidak memegang kartu. Tugasnya memastikan setiap chip bisa dipertanggungjawabkan, dan ia tidak segan bertanya ketika ada angka yang tidak masuk akal.
+Dalam *Casino Royale*, Vesper Lynd adalah akuntan Treasury yang dikirim untuk mengawasi dana taruhan James Bond. Ia tidak memegang kartu. Tugasnya memastikan Bond dapat *perform* dengan maksimal tanpa harus memikirkan hal yang kurang penting.
 
-**Vesper** mengambil peran yang sama untuk tugas mata kuliah **Perencanaan Transportasi Laut (TPT, MS234501)** di Departemen Teknik Transportasi Laut, Fakultas Teknologi Kelautan (FTK), Institut Teknologi Sepuluh Nopember (ITS) Surabaya. Anda yang memilih kapal, alat, dan tata letak terminal; Vesper yang mencatat biayanya, menelusuri asal setiap angka, dan menunjukkan rumus mana yang keliru.
+**Vesper** mengambil peran yang sama untuk tugas mata kuliah **Perencanaan Transportasi Laut (TPT, MS234501)** di Departemen Teknik Transportasi Laut, Fakultas Teknologi Kelautan (FTK), Institut Teknologi Sepuluh Nopember (ITS) Surabaya. Anda cukup memasukkan data kapal, alat, dan asumsi kondisi terminal; Vesper yang mencatat biayanya, menelusuri asal setiap angka dan melakukan optimasi untuk mendapatkan pilihan mana yang paling optimum.
 
 ## Scope
 
@@ -19,7 +19,7 @@ Tugas TPT meminta mahasiswa merencanakan angkutan laut untuk sebuah kawasan indu
 - biaya angkutan (TCH, BBM, biaya pelabuhan);
 - perencanaan terminal khusus (TERSUS): fasilitas perairan dan daratan, alat bongkar muat, BOR, investasi, dan tata letak.
 
-Biasanya semua itu dikerjakan dalam satu workbook Excel besar dengan Solver. Taruhannya besar, sedangkan rumusnya tersebar di puluhan sheet.
+Biasanya semua itu dikerjakan dalam satu workbook Excel besar dengan Solver. Taruhannya besar, sedangkan rumusnya tersebar di belasan sheet.
 
 ## Cara Vesper bekerja
 
