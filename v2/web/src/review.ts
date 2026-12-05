@@ -61,6 +61,7 @@ export const useReview = create<ReviewState>((set, get) => {
       /* penyimpanan browser diblokir */
     }
     clearTimeout(timer)
+    if (!import.meta.env.DEV) return set({ sync: 'browser' }) // build (run.ps1): tanpa plugin Vite /__review
     timer = setTimeout(() => {
       fetch('/__review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(snapshot()) })
         .then((r) => set({ sync: r.ok ? 'file' : 'browser' }))
@@ -79,6 +80,7 @@ export const useReview = create<ReviewState>((set, get) => {
       persist({ reviewed: r.includes(screen) ? r.filter((x) => x !== screen) : [...r, screen].sort((a, b) => a - b) })
     },
     hydrate: async () => {
+      if (!import.meta.env.DEV) return // catatan review disinkronkan ke file hanya lewat dev server
       try {
         const r = await fetch('/__review')
         if (!r.ok) return

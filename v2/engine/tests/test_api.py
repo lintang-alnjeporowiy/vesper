@@ -69,3 +69,40 @@ def test_openapi_snapshot_in_sync():
     snap = V2 / "web" / "src" / "api" / "openapi.json"
     assert json.loads(snap.read_text(encoding="utf-8")) == json.loads(json.dumps(app.openapi())), \
         "openapi.json basi: jalankan `uv run --project engine python tools/export_openapi.py` lalu `npm --prefix web run gen:api`"
+
+
+def test_web_build_served(tmp_path):
+    """Tahap 13a: build web di `/` (aset berhash di-cache lama, index.html no-cache); rute API tetap didahulukan."""
+    from fastapi import FastAPI
+
+    from tpt_api.app import mount_web
+
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("<!doctype html><title>Vesper</title>", encoding="utf-8")
+    (tmp_path / "assets" / "index-abc.js").write_text("console.log(1)", encoding="utf-8")
+    web = FastAPI()
+
+    @web.get("/api/health")
+    def health() -> dict:
+        return {"status": "ok"}
+
+    assert mount_web(web, tmp_path)
+    c = TestClient(web)
+    r = c.get("/")
+    assert r.status_code == 200 and "Vesper" in r.text and r.headers["cache-control"] == "no-cache"
+    r = c.get("/assets/index-abc.js")
+    assert r.status_code == 200 and "immutable" in r.headers["cache-control"]
+    assert c.get("/api/health").json() == {"status": "ok"}
+    assert c.get("/__review").status_code == 404  # catatan review hanya di dev server Vite
+
+    bare = FastAPI()
+    assert not mount_web(bare, tmp_path / "tidak-ada")
+    r = TestClient(bare).get("/")
+    assert r.status_code == 503 and "run.ps1" in r.text
+
+
+def test_app_routes_before_web():
+    """Mount web (bila ada) adalah rute terakhir sehingga tidak menutupi /api, /docs, /openapi.json."""
+    paths = [getattr(r, "path", "") for r in app.routes]
+    assert "/api/health" in paths and "/openapi.json" in paths
+    assert paths.index("/api/health") < len(paths) - 1

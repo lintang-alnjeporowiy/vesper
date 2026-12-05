@@ -1,6 +1,7 @@
 """FastAPI Vesper (TPT Planner v2) — daftar kasus, kalkulasi per modul (demand, voyage), bandingkan kandidat kapal.
 
-Semua rute di bawah `/api` (dev: Vite mem-proxy `/api` → :8000; Tahap 13: FastAPI juga menyajikan build web).
+Semua rute di bawah `/api` (dev: Vite mem-proxy `/api` → :8000). Tahap 13a: FastAPI juga menyajikan build web
+`web/dist` di `/` (satu port, `tools/run.ps1`; env `TPT_WEB_DIST`).
 Skema OpenAPI → `web/src/api/openapi.ts` lewat `tools/export_openapi.py` + `npm run gen:api`.
 """
 
@@ -13,7 +14,8 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import Body, FastAPI, HTTPException, Request
-from fastapi.responses import Response
+from fastapi.responses import HTMLResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
 from tpt_engine.calc.run import MODULES, CalcResult, CompareResult, Module, calculate, compare
@@ -267,3 +269,42 @@ def post_sensitivity(req: SensRequest) -> SensResponse:
         return sensitivity(req.case, req.scenario_id, req.params, list(req.kpis), time_limit=req.time_limit)
     except (ValueError, KeyError) as e:
         raise HTTPException(422, str(e)) from e
+
+
+# ─── Tahap 13a: build web disajikan FastAPI (satu port, `tools/run.ps1`) ─────────────────────────
+#: hasil `npm --prefix web run build`; router UI memakai hash (#/7), jadi cukup berkas statis + index.html
+WEB_DIST = Path(os.environ.get("TPT_WEB_DIST") or Path(__file__).resolve().parents[3] / "web" / "dist")
+
+_NO_BUILD = """<!doctype html><html lang="id"><meta charset="utf-8"><title>Vesper</title>
+<body style="font-family:system-ui;max-width:40rem;margin:4rem auto;line-height:1.5">
+<h1>Vesper API berjalan, build web belum ada</h1>
+<p>Jalankan <code>v2/Vesper.cmd</code> atau <code>powershell -File v2/tools/run.ps1</code> (membangun web lalu menyajikannya di sini), atau
+<code>npm --prefix v2/web run build</code> lalu muat ulang halaman ini. Dokumentasi API: <a href="/docs">/docs</a>.</p>
+</body></html>"""
+
+
+class WebFiles(StaticFiles):
+    """Berkas build web: aset berhash disimpan lama di cache browser, index.html selalu diperiksa ulang."""
+
+    async def get_response(self, path: str, scope: Any) -> Response:
+        r = await super().get_response(path, scope)
+        hashed = path.replace("\\", "/").startswith("assets/")  # Windows: pemisah path "\\"
+        r.headers["Cache-Control"] = "public, max-age=31536000, immutable" if hashed else "no-cache"
+        return r
+
+
+def mount_web(target: FastAPI, dist: Path) -> bool:
+    """Pasang build web di `/` (didaftarkan terakhir, jadi `/api`, `/docs`, `/openapi.json` tetap didahulukan).
+    Build tidak ada → `/` menampilkan petunjuk (503)."""
+    if (dist / "index.html").is_file():
+        target.mount("/", WebFiles(directory=dist, html=True), name="web")
+        return True
+
+    @target.get("/", include_in_schema=False)
+    def no_build() -> HTMLResponse:
+        return HTMLResponse(_NO_BUILD, status_code=503)
+
+    return False
+
+
+WEB_MOUNTED = mount_web(app, WEB_DIST)
