@@ -270,7 +270,7 @@ export default function S11Skenario() {
       </Section>
 
       <Section title="Sensitivitas NPV biaya total" aside={<span className="flex items-center gap-3"><Legend items={[{ color: C.hijau, label: 'NPV turun' }, { color: C.merah, label: 'NPV naik' }]} />{sens.status === 'ok' ? <Badge kind="dihitung">dihitung · rencana dikunci</Badge> : <PH>{sens.status === 'running' ? 'menghitung…' : 'belum dihitung'}</PH>}</span>}>
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-2">
           <span className="text-[13px] text-abu">Basis</span>
           <select aria-label="Basis sensitivitas" value={sensBase} onChange={(e) => setSensBase(e.target.value)} className="h-8 rounded-kontrol border border-garis bg-white px-2 text-[13px]">
             <option value="">kasus aktif (rencana manual)</option>

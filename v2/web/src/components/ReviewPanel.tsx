@@ -55,7 +55,7 @@ function NoteItem({ n, showScreen }: { n: ReviewNote; showScreen?: boolean }) {
   const showTrace = usePlanner((s) => s.showTrace)
   const setScreen = usePlanner((s) => s.setScreen)
   return (
-    <li className={`flex gap-2 border-t border-garis py-2 ${n.done ? 'opacity-50' : ''}`}>
+    <li className={`flex gap-2 border-t border-garis py-2 ${n.done ? 'opacity-70' : ''}`}>
       <input type="checkbox" aria-label="Tandai selesai" checked={n.done} onChange={() => toggleDone(n.id)} className="mt-0.5" />
       <span className="flex min-w-0 grow flex-col gap-1">
         <span className="flex flex-wrap items-center gap-1.5 text-[13px]">
@@ -66,7 +66,7 @@ function NoteItem({ n, showScreen }: { n: ReviewNote; showScreen?: boolean }) {
             </button>
           )}
           {n.varId && (
-            <button type="button" onClick={() => showTrace(n.varId!)} title={n.varId} className="cursor-pointer truncate border-0 bg-transparent p-0 text-[13px] text-biru underline decoration-dotted">
+            <button type="button" onClick={() => showTrace(n.varId!)} title={n.varId} className="cursor-pointer truncate border-0 bg-transparent p-0 text-[13px] text-biru-teks underline decoration-dotted">
               {varLabel(n.varId)}
             </button>
           )}

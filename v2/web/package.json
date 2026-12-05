@@ -13,6 +13,8 @@
     "gen:api": "node tools/gen-api/node_modules/openapi-typescript/bin/cli.js src/api/openapi.json -o src/api/openapi.ts"
   },
   "dependencies": {
+    "@fontsource-variable/chivo": "^5.3.0",
+    "@fontsource-variable/chivo-mono": "^5.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"

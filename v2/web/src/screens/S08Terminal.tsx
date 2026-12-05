@@ -92,8 +92,8 @@ export default function S08Terminal() {
     <>
       <ScreenHeader step={8} kind="hasil" title={`Terminal KEK · ${c.meta.kek_port_name}`} lead="Tambatan, alat, penyimpanan, dan perairan yang dibutuhkan armada terpilih." badge={res ? <Badge kind="dihitung">tambatan, alat, penyimpanan, perairan & investasi dihitung</Badge> : <PH>placeholder · API tidak aktif</PH>} />
 
-      <div className="flex w-full gap-8 border-y border-garis py-4">
-        <div className="flex w-[300px] shrink-0 flex-col gap-2">
+      <div className="flex w-full flex-col gap-6 border-y border-garis py-4 md:flex-row md:gap-8">
+        <div className="flex w-full shrink-0 flex-col gap-2 md:w-[300px]">
           <Slider label="Tahun tinjau" value={year} min={1} max={(c.horizon.years ?? 20)} step={1} display={`${year} / ${(c.horizon.years ?? 20)}`} onChange={setYear} input={false} dark />
           <span className="flex gap-3">
             {c.horizon.phases.map((p) => (
@@ -106,7 +106,7 @@ export default function S08Terminal() {
       </div>
       <Note>Slider <Tv v="in.param.bor_max">BOR maks</Tv> dan <Tv v="in.param.working_days">hari kerja</Tv> langsung mengubah input kasus (juga terlihat di layar 1). {res ? `Kartu di bawah = tahun ${year}.` : 'API tidak aktif: kartu menampilkan contoh tahun 13 (placeholder).'}</Note>
 
-      <div className="flex w-full gap-8">
+      <div className="flex w-full flex-col gap-8 md:flex-row">
         {site.terminals.map((t, i) => {
           const ph = TERMINAL_Y13[t.id as 'MP' | 'CC']
           const r = res
@@ -353,7 +353,7 @@ export default function S08Terminal() {
           Opsi trestle + keruk memakai trestle <Tv v="in.site.trestle_dredge">{`${num(td?.trestle_length_m ?? 0)} m`}</Tv>{plan?.trestle_fraction ? ` (diganti θ ${num(plan.trestle_fraction, 2)} × x* dari rencana)` : ''} lalu
           mengeruk kolam tambat dari kedalaman di ujung trestle sampai kedalaman perlu. Excel memakai kedalaman ujung tetap 10 m dan lebar trestle 50 m untuk semua terminal (A24).
         </Note>
-        <div className="flex w-full border-y border-garis">
+        <div className="flex w-full flex-col border-y border-garis md:flex-row">
           {opts.map((o, i) => {
             const on = o.selected
             const delta = wres && chosen && !on && pvOf(chosen) > 0 ? pvOf(o) / pvOf(chosen) - 1 : undefined

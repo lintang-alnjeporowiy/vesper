@@ -5,12 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Vesper · perencanaan transportasi laut</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Chivo:wght@400..500&family=Chivo+Mono:wght@400..500&display=swap"
-      rel="stylesheet"
-    />
+    <!-- Tahap 13b: tema dipasang sebelum render (tanpa kedip); sama dengan lib/theme.ts -->
+    <script>
+      try {
+        var t = localStorage.getItem('tpt-planner.theme') || 'sistem'
+        if (t === 'gelap' || (t === 'sistem' && matchMedia('(prefers-color-scheme: dark)').matches))
+          document.documentElement.dataset.theme = 'dark'
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

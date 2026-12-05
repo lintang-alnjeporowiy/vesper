@@ -86,8 +86,8 @@ export function BathyEditor() {
   ]
 
   return (
-    <div className="flex w-full gap-8">
-      <div className="flex w-[300px] shrink-0 flex-col">
+    <div className="flex w-full flex-col gap-6 md:flex-row md:gap-8">
+      <div className="flex w-full shrink-0 flex-col md:w-[300px]">
         <div className="flex items-center gap-2 pb-2">
           <span className="text-[13px] text-abu">Sumber</span>
           <select

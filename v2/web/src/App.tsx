@@ -30,11 +30,12 @@ export default function App() {
   const hideSidebar = usePlanner((s) => s.mapWide) && screen === MAP_SCREEN
   return (
     <div className="min-h-screen bg-white">
+      <a href="#konten" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-hitam focus:px-3 focus:py-2 focus:text-white">Lompat ke konten</a>
       <div className="print:hidden"><TopBar /></div>
       <div className="flex">
         {!hideSidebar && <div className="contents print:hidden"><Sidebar /></div>}
-        <main className="min-w-0 grow">
-          <div className={`mx-auto flex flex-col gap-8 px-8 pt-8 pb-12 print:max-w-none print:p-0 ${screen === MAP_SCREEN ? 'max-w-none' : 'max-w-[960px]'}`}>
+        <main id="konten" tabIndex={-1} className="min-w-0 grow outline-none">
+          <div className={`mx-auto flex flex-col gap-8 px-4 pt-6 pb-12 md:px-8 md:pt-8 print:max-w-none print:p-0 ${screen === MAP_SCREEN ? 'max-w-none' : 'max-w-[960px]'}`}>
             <Screen />
           </div>
         </main>

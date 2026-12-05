@@ -26,7 +26,7 @@ export function Tv(props: { v: string; ctx?: TraceCtx; value?: string; children:
         e.stopPropagation()
         show(props.v, props.ctx, props.value ?? textOf(props.children))
       }}
-      className={`cursor-pointer border-0 bg-transparent p-0 text-left [color:inherit] [font:inherit] underline decoration-[#9a9a9a] decoration-dotted underline-offset-4 hover:decoration-current ${props.block ? 'flex w-full flex-col items-start no-underline' : 'inline'} ${active ? 'outline-2 outline-offset-2 outline-biru' : ''} ${props.className ?? ''}`}
+      className={`cursor-pointer border-0 bg-transparent p-0 text-left [color:inherit] [font:inherit] underline decoration-abu-muda decoration-dotted underline-offset-4 hover:decoration-current ${props.block ? 'flex w-full flex-col items-start no-underline' : 'inline'} ${active ? 'outline-2 outline-offset-2 outline-biru' : ''} ${props.className ?? ''}`}
     >
       {props.children}
     </button>

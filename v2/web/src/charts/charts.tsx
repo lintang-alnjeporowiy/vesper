@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 // Grafik sederhana berbasis div/SVG sesuai wireframe 2a. Recharts/ECharts (SPEC §9.1)
 // bisa menggantikan ini setelah engine mengirim data nyata.
-export const C = { hitam: '#000000', biru: '#56BDCC', hijau: '#90B148', merah: '#AA3A36', abu: '#9A9A9A', garis: '#DEDEDE' }
+// Tahap 13b: warna grafik = token tema (index.css), ikut terang/gelap; teks = abu (≥ 4,5:1), seri redup = abu-muda.
+export const C = { hitam: 'var(--color-hitam)', biru: 'var(--color-biru)', hijau: 'var(--color-hijau)', merah: 'var(--color-merah)', abu: 'var(--color-abu-muda)', teks: 'var(--color-abu)', garis: 'var(--color-garis)', latar: 'var(--color-white)' }
 
 /** Kolom bertumpuk vertikal. series[i] = nilai per kolom; urutan bawah→atas. */
 export function ColumnStack(props: { columns: number[][]; colors: string[]; height?: number; labels?: string[]; yUnit?: string; xUnit?: string }) {
@@ -51,9 +52,9 @@ export function BarRows(props: { rows: { label: string; parts: number[] | null; 
   const w = props.width ?? 560
   const max = Math.max(1e-9, ...props.rows.map((r) => (r.parts ? r.parts.reduce((a, b) => a + b, 0) : 0)))
   return (
-    <div className="flex w-full flex-col gap-2">
+    <div className="flex w-full flex-col gap-2 overflow-x-auto pb-1">
       {props.rows.map((r) => (
-        <div key={r.label} className="flex items-center gap-3">
+        <div key={r.label} className="flex w-max items-center gap-3">
           <span className={`w-[150px] shrink-0 text-[13px] ${r.parts ? 'text-hitam' : 'text-abu'} ${r.strong ? 'font-medium' : ''}`}>{r.label}</span>
           {r.parts ? (
             <>
@@ -110,7 +111,7 @@ export function DotPlot(props: { points: { x: number; y: number; color: string; 
               key={i}
               title={p.label}
               className="absolute rounded-full"
-              style={{ left: `${left}%`, top: `${top}%`, width: s, height: s, marginLeft: -s / 2, marginTop: -s / 2, ...(p.outline ? { border: `1.5px solid ${p.color}`, background: '#fff' } : { background: p.color }) }}
+              style={{ left: `${left}%`, top: `${top}%`, width: s, height: s, marginLeft: -s / 2, marginTop: -s / 2, ...(p.outline ? { border: `1.5px solid ${p.color}`, background: C.latar } : { background: p.color }) }}
             />
           )
         })}
@@ -194,15 +195,15 @@ export function BathyProfile(props: {
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Profil batimetri tapak" className="font-mono" style={{ maxWidth: W }}>
       {/* muka air & sumbu */}
       <line x1={L} x2={W - R} y1={T} y2={T} stroke={C.hitam} />
-      <text x={L} y={T - 7} fontSize={13} fill={C.abu}>muka air · 0 m LWS</text>
+      <text x={L} y={T - 7} fontSize={13} fill={C.teks}>muka air · 0 m LWS</text>
       {yTicks.map((v) => (
         <g key={`y${v}`}>
           <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke={C.garis} strokeDasharray={v === 0 ? undefined : '2 3'} />
-          <text x={L - 6} y={y(v) + 4} fontSize={13} fill={C.abu} textAnchor="end">{fmt(v)}</text>
+          <text x={L - 6} y={y(v) + 4} fontSize={13} fill={C.teks} textAnchor="end">{fmt(v)}</text>
         </g>
       ))}
       {xTicks.map((v, i) => (
-        <text key={`x${v}`} x={x(v)} y={H - 8} fontSize={13} fill={C.abu} textAnchor={i === 0 ? 'start' : i === 2 ? 'end' : 'middle'}>{`${fmt(v)} m`}</text>
+        <text key={`x${v}`} x={x(v)} y={H - 8} fontSize={13} fill={C.teks} textAnchor={i === 0 ? 'start' : i === 2 ? 'end' : 'middle'}>{`${fmt(v)} m`}</text>
       ))}
       {/* air di atas dasar laut */}
       <path d={area} fill={C.biru} opacity={0.25} />
@@ -267,19 +268,19 @@ export function ConvergenceChart(props: { points: { t: number; incumbent: number
   const yTicks = [lo + pad, (lo + hi) / 2, hi - pad]
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Grafik konvergensi optimasi" className="font-mono" style={{ maxWidth: W }}>
-      <text x={0} y={T - 10} fontSize={13} fill={C.abu}>{`↑ ${props.yUnit}`}</text>
+      <text x={0} y={T - 10} fontSize={13} fill={C.teks}>{`↑ ${props.yUnit}`}</text>
       {yTicks.map((v) => (
         <g key={v}>
           <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke={C.garis} strokeDasharray="2 3" />
-          <text x={L - 8} y={y(v) + 4} fontSize={13} fill={C.abu} textAnchor="end">{fmt(v, 2)}</text>
+          <text x={L - 8} y={y(v) + 4} fontSize={13} fill={C.teks} textAnchor="end">{fmt(v, 2)}</text>
         </g>
       ))}
       <line x1={L} x2={L} y1={T} y2={H - B} stroke={C.hitam} />
       <line x1={L} x2={W - R} y1={H - B} y2={H - B} stroke={C.hitam} />
       {[0, 0.25, 0.5, 0.75, 1].map((f) => (
-        <text key={f} x={x(tMin + f * span)} y={H - B + 18} fontSize={13} fill={C.abu} textAnchor={f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}>{fmt(tMin + f * span, 2)}</text>
+        <text key={f} x={x(tMin + f * span)} y={H - B + 18} fontSize={13} fill={C.teks} textAnchor={f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}>{fmt(tMin + f * span, 2)}</text>
       ))}
-      <text x={W - R} y={H - 4} fontSize={13} fill={C.abu} textAnchor="end">{props.xUnit} →</text>
+      <text x={W - R} y={H - 4} fontSize={13} fill={C.teks} textAnchor="end">{props.xUnit} →</text>
       <path d={step('bound')} fill="none" stroke={C.biru} strokeWidth={2} />
       <path d={step('incumbent')} fill="none" stroke={C.hitam} strokeWidth={2} />
       {pts.filter((p) => p.incumbent !== null).map((p, i) => (

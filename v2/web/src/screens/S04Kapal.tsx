@@ -39,7 +39,7 @@ function ImoCell({ ship, idx }: { ship: Ship; idx: number }) {
         onChange={(x) => setInput(['ships', idx, 'imo'], x?.replace(/^IMO\s*/i, '') ?? null, `IMO ${ship.name}`)}
       />
       {ok && (
-        <a href={`https://www.marinetraffic.com/en/ais/details/ships/imo:${v}`} target="_blank" rel="noreferrer" title="Buka di MarineTraffic untuk verifikasi" className="text-[13px] text-abu no-underline hover:text-biru">↗</a>
+        <a href={`https://www.marinetraffic.com/en/ais/details/ships/imo:${v}`} target="_blank" rel="noreferrer" title="Buka di MarineTraffic untuk verifikasi" className="text-[13px] text-abu no-underline hover:text-biru-teks">↗</a>
       )}
     </span>
   )

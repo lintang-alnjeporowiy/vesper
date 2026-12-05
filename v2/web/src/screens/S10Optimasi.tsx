@@ -241,7 +241,7 @@ export default function S10Optimasi() {
         {fe ? (
           <>
             <Tabs mono items={ex!.flows.map((x) => ({ id: x.flow_id, label: x.flow_id }))} value={fe.flow_id} onChange={setFlowSel} />
-            <div className="flex w-full border-y border-garis">
+            <div className="flex w-full flex-col border-y border-garis md:flex-row">
               {fe.alternatives.map((a, i) => (
                 <div key={a.rank} className={`flex grow basis-0 flex-col gap-1.5 py-4 ${i === 0 ? 'pr-4' : 'border-l border-garis px-4'}`} style={i === 0 ? { boxShadow: 'inset 0 3px 0 var(--color-biru)' } : undefined}>
                   <span className="text-[13px] text-abu">{a.rank === 1 ? 'Terpilih' : `Alternatif ${a.rank}`}</span>

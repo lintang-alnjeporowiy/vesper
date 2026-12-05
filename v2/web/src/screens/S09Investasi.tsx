@@ -159,8 +159,8 @@ export default function S09Investasi() {
           : <>Semua angka placeholder sampai API aktif.</>}
       </Note>
 
-      <div className="flex w-full items-center gap-8">
-        <div className="w-[392px] shrink-0">
+      <div className="flex w-full flex-col gap-4 md:flex-row md:items-center md:gap-8">
+        <div className="w-full shrink-0 md:w-[392px]">
           <Slider label={`Discount rate (I9)${disc.changed ? ' · diubah' : ''}`} value={disc.value * 100} min={4} max={16} step={0.5} display={`${num(disc.value * 100, 1)} %`} onChange={(v) => disc.onChange(v / 100)} />
         </div>
         <Note><Tv v="in.param.discount_rate">Discount rate</Tv> mengubah <Tv v="obj.npv" ctx={{ flow: TOTAL }}>NPV biaya total</Tv>, beban modal (CRF), PV unit cost & anuitas, dan PV opsi perairan di layar 8; engine menghitung ulang langsung.</Note>
@@ -211,7 +211,7 @@ export default function S09Investasi() {
       <Section title="Alokasi per flow" aside={ares ? <Badge kind="dihitung">dihitung · Σ {nYears} th, Rp miliar</Badge> : <PH />}>
         {ares ? (
           <>
-            <div className="w-[392px]">
+            <div className="w-full max-w-[392px]">
               <Slider label="Tahun unit cost" value={ucYear} min={1} max={nYears} step={1} display={`th ${ucYear}`} onChange={setUcYear} input={false} />
             </div>
             <Table<FlowRow>

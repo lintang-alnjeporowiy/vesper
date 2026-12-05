@@ -70,7 +70,7 @@ export default function S07Biaya() {
     <>
       <ScreenHeader step={7} kind="hasil" title="Biaya pelayaran" lead="TCH, BBM, dan biaya pelabuhan per flow per tahun, dari armada yang dipilih di layar 6." badge={badge} />
 
-      <div className="flex w-full gap-8 border-y border-garis py-4">
+      <div className="flex w-full flex-col gap-4 border-y border-garis py-4 sm:flex-row sm:gap-8">
         <Slider label="Harga HSD (I7)" value={hsd.value} min={10000} max={40000} step={500} display={`Rp ${num(hsd.value)} / l`} onChange={hsd.onChange} />
         <Slider label="Kurs (I7)" value={usd.value} min={12000} max={20000} step={50} display={num(usd.value)} onChange={usd.onChange} />
       </div>

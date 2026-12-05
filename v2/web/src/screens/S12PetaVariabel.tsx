@@ -300,7 +300,7 @@ export default function S12PetaVariabel() {
           <span className="flex items-center gap-1.5 text-[13px] text-abu"><span className="inline-block h-2.5 w-3.5 border border-dashed border-hitam" />keputusan</span>
           <span className="flex items-center gap-1.5 text-[13px] text-abu"><span className="inline-block h-2.5 w-3.5 border border-garis" />turunan · metrik</span>
           <span className="flex items-center gap-1.5 text-[13px] text-abu"><span className="inline-block h-2.5 w-3.5 bg-hitam" />objektif</span>
-          <Legend items={[{ color: '#56BDCC', label: 'hulu (mempengaruhi)' }, { color: '#000000', label: 'hilir (dipengaruhi)', outline: true }]} />
+          <Legend items={[{ color: 'var(--color-biru)', label: 'hulu (mempengaruhi)' }, { color: 'var(--color-hitam)', label: 'hilir (dipengaruhi)', outline: true }]} />
           <span className="text-[13px] text-abu">bingkai biru = terpilih</span>
         </div>
       </div>
@@ -324,7 +324,7 @@ export default function S12PetaVariabel() {
           zoomAt(1.5, e.clientX - r.left, e.clientY - r.top)
         }}
         className={`relative w-full touch-none overflow-hidden border-y border-garis select-none ${grabbing ? 'cursor-grabbing' : 'cursor-grab'}`}
-        style={{ height: 'calc(100vh - 160px)', minHeight: 420, backgroundImage: 'radial-gradient(#DEDEDE 1px, transparent 1px)', backgroundSize: `${24 * view.z}px ${24 * view.z}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
+        style={{ height: 'calc(100vh - 160px)', minHeight: 420, backgroundImage: 'radial-gradient(var(--color-garis) 1px, transparent 1px)', backgroundSize: `${24 * view.z}px ${24 * view.z}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
       >
         <span className="pointer-events-none absolute right-2 bottom-2 z-30 bg-white/90 px-1.5 text-[13px] text-abu">seret = geser · roda = zoom · klik ganda = perbesar</span>
         <div className="absolute top-0 left-0 origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
@@ -345,7 +345,7 @@ export default function S12PetaVariabel() {
                 const x2 = b.x
                 const y2 = b.y + b.h / 2
                 const mx = (x1 + x2) / 2
-                let stroke = '#DEDEDE'
+                let stroke = 'var(--color-garis)'
                 let width = 1
                 let opacity = sel ? 0.35 : 1
                 if (sel) {
@@ -353,8 +353,8 @@ export default function S12PetaVariabel() {
                   const toIn = e.toVar === sel || up.has(e.toVar)
                   const fromDown = e.fromVars.some((f) => f === sel || down.has(f))
                   const toDown = down.has(e.toVar)
-                  if (fromIn && toIn) { stroke = '#56BDCC'; width = 2; opacity = 1 }
-                  else if (fromDown && toDown) { stroke = '#000000'; width = 1.5; opacity = 1 }
+                  if (fromIn && toIn) { stroke = 'var(--color-biru)'; width = 2; opacity = 1 }
+                  else if (fromDown && toDown) { stroke = 'var(--color-hitam)'; width = 1.5; opacity = 1 }
                 }
                 return <path key={`${e.from}>${e.to}`} d={`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`} fill="none" stroke={stroke} strokeWidth={width} opacity={opacity} />
               })}
@@ -362,7 +362,7 @@ export default function S12PetaVariabel() {
             {layout.nodes.map((n) => {
               const r = role(n)
               const base = n.kind === 'objective' ? 'bg-hitam text-white border-hitam' : n.kind === 'decision' ? 'bg-white border-dashed border-hitam' : 'bg-white border-garis'
-              const hl = r === 'up' ? '!bg-biru !text-hitam' : r === 'down' ? '!bg-permukaan !border-hitam !text-hitam' : ''
+              const hl = r === 'up' ? '!bg-biru !text-pekat' : r === 'down' ? '!bg-permukaan !border-hitam !text-hitam' : ''
               return (
                 <button
                   key={n.id}
@@ -376,9 +376,9 @@ export default function S12PetaVariabel() {
                   <span className="flex w-full items-center gap-1.5">
                     {(n.kind === 'input' || n.kind === 'group') && <InputMark />}
                     <span className="truncate text-[13px] leading-4">{n.label}</span>
-                    {n.kind === 'group' && <span className="ml-auto font-mono text-[13px] text-abu">{n.members.length}</span>}
+                    {n.kind === 'group' && <span className={`ml-auto font-mono text-[13px] ${r === 'up' ? 'text-pekat' : 'text-abu'}`}>{n.members.length}</span>}
                   </span>
-                  {n.h > H_IN && <span className={`truncate font-mono text-[13px] leading-4 ${n.kind === 'objective' && r !== 'up' && r !== 'down' ? 'text-white' : 'text-abu'}`}>{n.sub}</span>}
+                  {n.h > H_IN && <span className={`truncate font-mono text-[13px] leading-4 ${r === 'up' ? 'text-pekat' : n.kind === 'objective' && r !== 'down' ? 'text-white' : 'text-abu'}`}>{n.sub}</span>}
                 </button>
               )
             })}

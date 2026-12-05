@@ -142,7 +142,7 @@ export default function S00Beranda() {
         </div>
       )}
 
-      <div className="flex w-full gap-8 border-y border-garis py-6">
+      <div className="flex w-full flex-col gap-6 border-y border-garis py-6 lg:flex-row lg:gap-8">
         <div className="flex grow flex-col gap-2">
           <div className="flex items-center gap-2">
             <h2 className="m-0 text-xl font-normal">{caseData.meta.name.replace('—', '·')}</h2>
@@ -156,7 +156,7 @@ export default function S00Beranda() {
             <Button variant="tipis" size="sm" onClick={exportJson}>Export JSON</Button>
           </div>
         </div>
-        <div className="flex w-[420px] shrink-0">
+        <div className="flex w-full shrink-0 lg:w-[420px]">
           {stats.map((s) => (
             <div key={s.label} className="flex grow basis-0 flex-col gap-1 border-l border-garis px-3">
               <span className="text-[13px] text-abu">{s.label}</span>

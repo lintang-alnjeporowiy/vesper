@@ -42,7 +42,6 @@ Contoh lewat peluncur: `Vesper.cmd -Port 8080`.
 | `Port 8000 sudah dipakai` | Vesper lain / dev server masih jalan → tutup, atau `-Port 8080` |
 | "running scripts is disabled" | jalankan lewat `Vesper.cmd` (memakai `-ExecutionPolicy Bypass` hanya untuk skrip ini) |
 | Halaman "build web belum ada" | build gagal / belum dijalankan → `Vesper.cmd -Rebuild` dan baca pesan galatnya |
-| Huruf tampil berbeda saat offline | font Chivo diambil dari Google Fonts; tanpa internet browser memakai font cadangan, aplikasi tetap jalan |
 
 Data kasus = berkas JSON di `v2/cases/`; kasus baru masuk lewat **Import file** di layar 0 (template Excel standar atau JSON) dan disimpan lewat **Export JSON**. Tidak ada database dan tidak ada data yang dikirim keluar mesin.
 

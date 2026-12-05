@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { num, parseNum } from '../lib/format'
 import type { TraceCtx } from '../lib/registry'
 import { Tv } from './trace'
@@ -8,12 +8,12 @@ export type BadgeKind = 'placeholder' | 'dihitung' | 'input' | 'asumsi' | 'gugur
 
 const BADGE: Record<BadgeKind, string> = {
   placeholder: 'bg-permukaan text-abu',
-  dihitung: 'bg-hijau text-hitam',
-  input: 'bg-biru text-hitam',
+  dihitung: 'bg-hijau text-pekat',
+  input: 'bg-biru text-pekat',
   asumsi: 'border border-merah text-merah',
   gugur: 'bg-merah text-white',
   audit: 'border border-hitam text-hitam',
-  baik: 'bg-hijau text-hitam font-mono',
+  baik: 'bg-hijau text-pekat font-mono',
   buruk: 'bg-merah text-white font-mono',
   tetap: 'bg-permukaan text-abu font-mono',
   kode: 'border border-hitam text-hitam font-mono',
@@ -22,7 +22,7 @@ const BADGE: Record<BadgeKind, string> = {
 
 export function Badge({ kind, children }: { kind: BadgeKind; children: ReactNode }) {
   return (
-    <span className={`inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-badge px-1.5 text-[13px] font-medium ${BADGE[kind]}`}>
+    <span className={`inline-flex min-h-5 max-w-full items-center rounded-badge px-1.5 text-[13px] font-medium sm:shrink-0 sm:whitespace-nowrap ${BADGE[kind]}`}>
       {children}
     </span>
   )
@@ -45,8 +45,8 @@ export function ScreenHeader(props: { step: number; kind: 'input' | 'hasil' | 'b
       <span className="font-mono text-[13px] text-abu">
         {String(props.step).padStart(2, '0')} · {props.kind}
       </span>
-      <div className="flex items-center gap-3">
-        <h1 className="m-0 grow text-[32px] font-normal leading-tight">{props.title}</h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="m-0 min-w-0 grow text-[26px] font-normal leading-tight break-words md:text-[32px]">{props.title}</h1>
         {props.badge}
         {props.actions}
       </div>
@@ -58,8 +58,8 @@ export function ScreenHeader(props: { step: number; kind: 'input' | 'hasil' | 'b
 export function Section(props: { title: string; aside?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={`flex flex-col gap-4 ${props.className ?? ''}`}>
-      <div className="flex items-center gap-3">
-        <h2 className="m-0 grow text-xl font-normal">{props.title}</h2>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="m-0 min-w-0 grow text-xl font-normal">{props.title}</h2>
         {props.aside}
       </div>
       {props.children}
@@ -143,7 +143,7 @@ export function Table<T>(props: { columns: Column<T>[]; rows: T[]; rowKey: (row:
 export function DefRow(props: { label: ReactNode; children: ReactNode; last?: boolean; labelWidth?: number; justify?: boolean }) {
   return (
     <div className={`flex items-center gap-2 border-t border-garis py-2 ${props.last ? 'border-b' : ''}`}>
-      <span className="shrink-0 text-[13px] text-abu" style={props.justify ? { flexGrow: 1 } : { width: props.labelWidth ?? 120 }}>
+      <span className={`text-[13px] text-abu ${props.justify ? 'min-w-0' : 'shrink-0'}`} style={props.justify ? { flexGrow: 1 } : { width: props.labelWidth ?? 120 }}>
         {props.label}
       </span>
       <span className="flex items-center gap-2 text-sm">{props.children}</span>
@@ -225,7 +225,7 @@ export function Slider(props: { label: string; value: number; min: number; max: 
         step={props.step}
         value={props.value}
         onChange={(e) => props.onChange?.(Number(e.target.value))}
-        className={`w-full ${props.dark ? '[accent-color:#000]' : ''}`}
+        className={`w-full ${props.dark ? '[accent-color:var(--color-hitam)]' : ''}`}
       />
     </label>
   )
@@ -234,15 +234,15 @@ export function Slider(props: { label: string; value: number; min: number; max: 
 // ── KPI strip ───────────────────────────────────────────────────────────────
 export function KpiStrip(props: { items: { label: string; value: string; final?: boolean; delta?: ReactNode; v?: string; ctx?: TraceCtx }[]; ctx?: TraceCtx }) {
   return (
-    <div className="flex w-full border-y border-garis">
+    <div className="flex w-full flex-wrap border-y border-garis">
       {props.items.map((k, i) => (
         <div
           key={k.label}
-          className={`flex grow basis-0 flex-col gap-1.5 py-4 ${i === 0 ? 'pr-4' : 'px-4'} ${i > 0 && !k.final ? 'border-l border-garis' : ''} ${k.final ? 'bg-hitam px-4 text-white' : ''}`}
+          className={`flex min-w-[150px] grow basis-0 flex-col gap-1.5 py-4 ${i === 0 ? 'pr-4' : 'px-4'} ${i > 0 && !k.final ? 'border-l border-garis' : ''} ${k.final ? 'bg-hitam px-4 text-white' : ''}`}
         >
           <span className={`text-[13px] ${k.final ? 'text-white' : 'text-abu'}`}>{k.label}</span>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className={`font-mono text-[28px] leading-none whitespace-nowrap ${k.final ? 'text-white' : 'text-abu'}`}>
+            <span className={`font-mono text-[22px] leading-tight break-words lg:text-[28px] lg:leading-none xl:whitespace-nowrap ${k.final ? 'text-white' : 'text-abu'}`}>
               {k.v && k.value !== '–' ? <Tv v={k.v} ctx={k.ctx ?? props.ctx}>{k.value}</Tv> : k.value}
             </span>
             {k.delta}
@@ -254,25 +254,41 @@ export function KpiStrip(props: { items: { label: string; value: string; final?:
 }
 
 // ── Tab garis bawah ─────────────────────────────────────────────────────────
+// Tahap 13b: panah kiri/kanan, Home/End memindah tab (roving tabindex, pola WAI-ARIA); daftar tab digulir di layar
+// sempit; `right` di luar tablist; garis bawah = bayangan inset (tidak terpotong wadah gulir).
 export function Tabs<T extends string>(props: { items: { id: T; label: ReactNode }[]; value: T; onChange: (v: T) => void; mono?: boolean; right?: ReactNode }) {
+  const uid = useId()
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const i = props.items.findIndex((t) => t.id === props.value)
+    const n = props.items.length
+    const j = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1
+    if (j < 0) return
+    e.preventDefault()
+    props.onChange(props.items[j].id)
+    // cari lewat id: layar bisa me-render ulang daftar tab saat pilihan berganti
+    requestAnimationFrame(() => document.getElementById(`${uid}-${j}`)?.focus())
+  }
   return (
-    <div role="tablist" className="flex w-full items-center border-b border-garis">
-      {props.items.map((t) => {
-        const on = t.id === props.value
-        return (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={on}
-            type="button"
-            onClick={() => props.onChange(t.id)}
-            className={`-mb-px flex h-10 cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2.5 ${props.mono ? 'font-mono text-[13px]' : 'text-sm'} ${on ? 'border-b-2 border-solid border-hitam font-medium text-hitam' : 'text-abu'}`}
-          >
-            {t.label}
-          </button>
-        )
-      })}
-      <span className="grow" />
+    <div className="flex w-full items-center gap-2 shadow-[inset_0_-1px_0_var(--color-garis)]">
+      <div role="tablist" onKeyDown={onKey} className="flex min-w-0 grow items-center overflow-x-auto">
+        {props.items.map((t) => {
+          const on = t.id === props.value
+          return (
+            <button
+              key={t.id}
+              id={`${uid}-${props.items.indexOf(t)}`}
+              role="tab"
+              aria-selected={on}
+              tabIndex={on ? 0 : -1}
+              type="button"
+              onClick={() => props.onChange(t.id)}
+              className={`flex h-10 shrink-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2.5 whitespace-nowrap ${props.mono ? 'font-mono text-[13px]' : 'text-sm'} ${on ? 'font-medium text-hitam shadow-[inset_0_-2px_0_var(--color-hitam)]' : 'text-abu'}`}
+            >
+              {t.label}
+            </button>
+          )
+        })}
+      </div>
       {props.right}
     </div>
   )
@@ -281,11 +297,12 @@ export function Tabs<T extends string>(props: { items: { id: T; label: ReactNode
 // ── Dua kolom dipisah garis ─────────────────────────────────────────────────
 export function Split(props: { left: ReactNode; right: ReactNode; leftWidth?: number }) {
   return (
-    <div className="flex w-full gap-8">
-      <div className="flex shrink-0 flex-col" style={{ width: props.leftWidth ?? 392 }}>
+    // Tahap 13b: bertumpuk di bawah 1024 px (kolom kanan di bawah garis), berdampingan di atasnya
+    <div className="flex w-full flex-col gap-6 lg:flex-row lg:gap-8">
+      <div className="flex w-full shrink-0 flex-col lg:w-[var(--kiri)]" style={{ '--kiri': `${props.leftWidth ?? 392}px` } as CSSProperties}>
         {props.left}
       </div>
-      <div className="flex min-w-0 grow flex-col border-l border-garis pl-8">{props.right}</div>
+      <div className="flex min-w-0 grow flex-col border-t border-garis pt-6 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">{props.right}</div>
     </div>
   )
 }

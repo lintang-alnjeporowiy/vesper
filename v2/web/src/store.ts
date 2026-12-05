@@ -155,6 +155,9 @@ interface PlannerState {
   /** Peta variabel tanpa menu kiri (tampilan lebar). */
   mapWide: boolean
   setMapWide: (v: boolean) => void
+  /** Tahap 13b: menu langkah sebagai panel di layar sempit (< 768 px). */
+  navOpen: boolean
+  setNavOpen: (v: boolean) => void
   traceBack: () => void
   toggleTrace: () => void
   setDrawerTab: (t: DrawerTab) => void
@@ -206,8 +209,10 @@ export const usePlanner = create<PlannerState>((set, get) => ({
   flowId: 'in.damai',
   shipByFlow: { ...(plan?.ship_by_flow ?? {}) },
   shipByFlowPhase: { ...(plan?.ship_by_flow_phase ?? {}) },
-  traceOpen: true,
+  // Tahap 13b: di bawah 1280 px laci jejak menutupi konten, jadi mulai tertutup
+  traceOpen: typeof window === 'undefined' || window.innerWidth >= 1280,
   mapWide: false,
+  navOpen: false,
   trace: { id: 'voyage.rtd', ctx: { flow: 'in.damai', ship: 'ship.aetos', year: 10 } },
   traceHistory: [],
   drawerTab: 'jejak',
@@ -297,7 +302,7 @@ export const usePlanner = create<PlannerState>((set, get) => ({
   setCalc: (patch) => set({ calc: { ...get().calc, ...patch } }),
   setScreen: (n) => {
     window.location.hash = `#/${n}`
-    set({ screen: n })
+    set({ screen: n, navOpen: false })
   },
   setYear: (y) => set({ year: y }),
   setFlow: (id) => set({ flowId: id }),
@@ -334,6 +339,7 @@ export const usePlanner = create<PlannerState>((set, get) => ({
   },
   toggleTrace: () => set({ traceOpen: !get().traceOpen }),
   setMapWide: (v) => set({ mapWide: v }),
+  setNavOpen: (v) => set({ navOpen: v }),
   setDrawerTab: (t) => set({ drawerTab: t, traceOpen: true }),
   setSetting: (key, value) => {
     const settings = { ...get().settings, [key]: value }

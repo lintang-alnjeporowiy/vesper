@@ -1,25 +1,57 @@
 @import 'tailwindcss';
+/* Tahap 13b: font dibundel (SIL OFL, Fontsource) — offline tampil sama, tanpa permintaan ke Google Fonts. */
+@import '@fontsource-variable/chivo';
+@import '@fontsource-variable/chivo-mono';
 
-/* Token gaya — SPEC §8 "Konvensi visual". Palet datar pengguna + netral pendukung. */
+/* varian dark: mengikuti <html data-theme="dark">, bukan langsung prefers-color-scheme (ada sakelar) */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* Token gaya — SPEC §8 "Konvensi visual". Palet datar pengguna + netral pendukung.
+   Tahap 13b: token bersifat SEMANTIK dan nilainya ditukar per tema (lihat [data-theme='dark'] di bawah):
+     white      = latar halaman / kartu ("kertas")        hitam    = teks & garis utama ("tinta")
+     permukaan  = bidang sekunder (hover, kode, terpilih)  garis    = pembatas tipis
+     abu        = teks sekunder (≥ 4,5:1 di latar & permukaan)  abu-muda = elemen non-teks redup (seri grafik, titik)
+     biru/hijau/merah = bidang, lencana, garis aksen; biru-teks/hijau-teks = teks berwarna (lolos WCAG AA)
+     pekat      = teks di atas bidang biru/hijau (selalu gelap; lencana input/dihitung)
+   Pasangan yang dipakai kode: bg-white + text-hitam (normal), bg-hitam + text-white (aktif/terbalik). */
 @theme {
   --color-hitam: #000000;
+  --color-white: #ffffff;
   --color-biru: #56bdcc;
   --color-hijau: #90b148;
   --color-merah: #aa3a36;
   --color-permukaan: #eeeeee;
   --color-garis: #dedede;
   --color-abu: #555555;
-  --font-sans: 'Chivo', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Chivo Mono', ui-monospace, Consolas, monospace;
+  --color-abu-muda: #9a9a9a;
+  --color-biru-teks: #1b7380;
+  --color-hijau-teks: #4d6b1a;
+  --color-pekat: #000000;
+  --font-sans: 'Chivo Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Chivo Mono Variable', ui-monospace, Consolas, monospace;
   --radius-badge: 2px;
   --radius-kontrol: 4px;
+}
+
+/* Tema gelap: dipasang lewat <html data-theme="dark"> (sakelar Pengaturan atau prefers-color-scheme; lib/theme.ts). */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-hitam: #e8e8e8;
+  --color-white: #121212;
+  --color-permukaan: #222222;
+  --color-garis: #3a3a3a;
+  --color-abu: #a3a3a3;
+  --color-abu-muda: #6a6a6a;
+  --color-merah: #e07a74;
+  --color-biru-teks: #56bdcc;
+  --color-hijau-teks: #90b148;
 }
 
 html,
 body {
   margin: 0;
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-white);
+  color: var(--color-hitam);
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 400;
@@ -30,17 +62,37 @@ body {
   outline-offset: 2px;
 }
 
-input[type='range'] {
-  accent-color: var(--color-biru);
+input[type='range'],
+input[type='checkbox'] {
+  accent-color: var(--color-hitam);
 }
 
-/* Tahap 11: cetak / "Save as PDF" laporan layar 11 (ReportPrint). */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Tahap 11: cetak / "Save as PDF" laporan layar 11 (ReportPrint) — selalu terang (Tahap 13b). */
 @page {
   size: A4 portrait;
   margin: 12mm;
 }
 
 @media print {
+  :root[data-theme='dark'] {
+    color-scheme: light;
+    --color-hitam: #000000;
+    --color-white: #ffffff;
+    --color-permukaan: #eeeeee;
+    --color-garis: #dedede;
+    --color-abu: #555555;
+    --color-abu-muda: #9a9a9a;
+    --color-merah: #aa3a36;
+    --color-biru-teks: #1b7380;
+    --color-hijau-teks: #4d6b1a;
+  }
   html,
   body {
     font-size: 9pt;

@@ -119,7 +119,7 @@ export default function S06Armada() {
       />
 
       <Section title={`Rantai hitung · tahun ${year}`} aside={<span className="flex items-center gap-2 text-[13px] text-abu">klik simpul untuk menelusuri {res ? <Badge kind="dihitung">dihitung</Badge> : <PH />}</span>}>
-        <div className="grid w-full grid-cols-6 gap-px border border-garis bg-garis">
+        <div className="grid w-full grid-cols-2 gap-px border border-garis bg-garis sm:grid-cols-3 lg:grid-cols-6">
           {CHAIN.map((n) => {
             const val = v(n.id)
             const text = val === undefined ? '–' : `${fmt(val, n.digits)} ${n.unit(unit)}`

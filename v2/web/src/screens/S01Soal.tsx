@@ -70,8 +70,8 @@ export default function S01Soal() {
       />
 
       <Section title="Parameter global" aside={<span className="flex items-center gap-1.5 text-[13px] text-abu"><InputMark />klik angka untuk mengedit</span>}>
-        <div className="flex w-full gap-8">
-          <div className="flex w-[392px] shrink-0 flex-col">
+        <div className="flex w-full flex-col gap-6 lg:flex-row lg:gap-8">
+          <div className="flex w-full shrink-0 flex-col lg:w-[392px]">
             <Group title="Operasi">
               <Param path={['params', 'at_hours']} label="Approach time" unit="jam" />
               <Param path={['params', 'wt_hours']} label="Waiting time" unit="jam" />
@@ -122,7 +122,7 @@ export default function S01Soal() {
       {!showDev && (
         <Note>
           {c.assumptions?.length ?? 0} catatan asumsi & celah data kasus disembunyikan (panduan development). Tampilkan lewat{' '}
-          <button type="button" onClick={() => setDrawerTab('pengaturan')} className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-biru underline decoration-dotted">Pengaturan</button>.
+          <button type="button" onClick={() => setDrawerTab('pengaturan')} className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-biru-teks underline decoration-dotted">Pengaturan</button>.
         </Note>
       )}
       {showDev && (
