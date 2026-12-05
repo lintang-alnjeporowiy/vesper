@@ -158,7 +158,7 @@ export default function S10Optimasi() {
               <span className="flex"><span className="grow text-[13px] text-abu"><Tv v="opt.candidate">Kandidat flow × kapal × alat</Tv></span><span className="font-mono text-[13px]">{ex ? num(ex.candidates.length) : '–'}</span></span>
               <span className="flex items-center"><span className="grow text-[13px] text-abu"><Tv v="opt.by_mode">Optimum tiap mode perairan</Tv> (+±7 s)</span><Toggle label="Optimum per mode" on={perMode} onClick={() => setPerMode(!perMode)} /></span>
               <Button variant="utama" onClick={run} disabled={optim.status === 'running' || (vars.water && !MODES.some((m) => modes[m]))}>{optim.status === 'running' ? 'Mengoptimasi…' : 'Jalankan optimasi'}</Button>
-              {optim.status === 'running' && <Note>MILP, optimum per mode, dan penjelasan per flow dihitung (K15 ±15 s).</Note>}
+              {optim.status === 'running' && <Note>MILP, optimum per mode, dan penjelasan per flow dihitung (beberapa detik; K15 ±15 s).</Note>}
               {(optim.status === 'offline' || optim.status === 'error') && <span className="text-[13px] text-merah">{optim.status === 'offline' ? 'API tidak aktif.' : `Engine menolak: ${optim.error ?? ''}`}</span>}
               {r && (
                 <span className="text-[13px]">

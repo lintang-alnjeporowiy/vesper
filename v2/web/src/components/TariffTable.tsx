@@ -113,7 +113,7 @@ export function TariffTable() {
         </table>
       </div>
       <Note>
-        Sumber K15: sheet Biaya Pelabuhan. Kelas tiap pelabuhan dipilih di tabel pelabuhan di atas (kolom Tarif). Tapak TERSUS di KEK {c.kek_site.port_charges === 'none' ? 'tidak dikenai tarif pelabuhan (greenfield)' : `memakai ${CLASS_LABEL(String(c.kek_site.tariff_class))}`}.
+        Sumber: kasus aktif (template: sheet Tarif & Tarif tunda; K15: sheet Biaya Pelabuhan). Kelas tiap pelabuhan dipilih di tabel pelabuhan di atas (kolom Tarif). Tapak TERSUS di KEK {c.kek_site.port_charges === 'none' ? 'tidak dikenai tarif pelabuhan (greenfield)' : `memakai ${CLASS_LABEL(String(c.kek_site.tariff_class))}`}.
         Rincian biaya per call (labuh, pandu, tunda, tambat, B/M) tampil di layar 7.
       </Note>
     </div>

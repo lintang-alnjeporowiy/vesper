@@ -153,6 +153,12 @@ export function TopBar() {
         <span className="hidden font-mono text-[13px] text-abu sm:inline">/ {(caseData.horizon.years ?? 20)}</span>
       </span>
       <span className="grow" />
+      {n === 0 && calc.result && Object.keys(calc.result.incomplete ?? {}).length > 0 && (
+        <button type="button" onClick={() => setScreen(6)} title={Object.entries(calc.result.incomplete ?? {}).map(([f, why]) => `${f}: ${why}`).join('\n')} className="flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-[13px] text-merah">
+          <span className="h-2 w-2 shrink-0 bg-merah" />
+          <span className="max-lg:sr-only">hasil belum lengkap · {Object.keys(calc.result.incomplete ?? {}).length} flow tidak terhitung</span>
+        </button>
+      )}
       {n > 0 ? (
         <span role="status" className="flex items-center gap-2 text-[13px] text-merah" title={Object.values(dirty).map((d) => d.label).join(', ')}>
           <span className="h-2 w-2 shrink-0 bg-merah" />
@@ -204,7 +210,7 @@ const SETTING_ROWS: { key: keyof Settings; label: string; hint: string }[] = [
   { key: 'showAuditNotes', label: 'Catatan selisih Excel (≠ Excel · A#)', hint: 'Penjelasan temuan audit bila variabel ini berbeda dari Excel K15.' },
   { key: 'showNoAuditNote', label: 'Catatan "tidak ada temuan audit"', hint: 'Kalimat pengingat saat variabel tidak punya temuan audit langsung.' },
   { key: 'showDevNotes', label: 'Catatan development (asumsi data)', hint: 'Tabel asumsi & celah data kasus di layar 1. Panduan pengembangan, bukan bagian tampilan akhir.' },
-  { key: 'showPlaceholderNote', label: 'Catatan nilai placeholder', hint: 'Pengingat bahwa nilai turunan hanya tersedia untuk contoh in.damai · AETOS · tahun 10.' },
+  { key: 'showPlaceholderNote', label: 'Catatan nilai placeholder', hint: 'Saat API mati: pengingat bahwa nilai turunan contoh hanya ada untuk K15 · in.damai · AETOS · tahun 10.' },
 ]
 
 const THEMES: { key: ThemePref; label: string }[] = [
@@ -369,7 +375,7 @@ export function TraceDrawer() {
           {v.kind === 'input' ? 'Sumber' : 'Rumus'} · SPEC §{v.section}
         </span>
         <code className="block rounded-badge bg-permukaan p-3 font-mono text-[13px] whitespace-normal">{v.kind === 'input' ? v.case_path : v.formula}</code>
-        <span className="font-mono text-[13px] text-abu">Excel {v.excel_ref ?? '–'} · {KIND_LABEL[v.kind]} · {v.unit}</span>
+        <span className="font-mono text-[13px] text-abu" title="Rujukan sel dari workbook acuan rumus (K15); kasus lain menyimpan sel asalnya di refs input">Excel K15 {v.excel_ref ?? '–'} · {KIND_LABEL[v.kind]} · {v.unit}</span>
       </div>
       {v.deps.length > 0 && (
         <div className="flex flex-col">
@@ -409,7 +415,7 @@ export function TraceDrawer() {
       </div>
       {v.note && <p className="m-0 text-[13px] text-abu">{v.note}</p>}
       <VarNotes varId={v.id} />
-      {settings.showPlaceholderNote && v.kind !== 'input' && !isComputed(calc, v.id) && !sameCtx(shipCtx, PH_SAMPLE_CTX) && <p className="m-0 text-[13px] text-abu">Nilai turunan placeholder hanya tersedia untuk contoh in.damai · AETOS · tahun 10.</p>}
+      {settings.showPlaceholderNote && caseData.meta.id === 'k15-batam' && v.kind !== 'input' && !isComputed(calc, v.id) && !sameCtx(shipCtx, PH_SAMPLE_CTX) && <p className="m-0 text-[13px] text-abu">Nilai turunan placeholder hanya tersedia untuk contoh in.damai · AETOS · tahun 10.</p>}
       <span className="grow" />
       {(v.audit?.length ? settings.showAuditNotes : settings.showNoAuditNote) && (
         <div className="flex gap-2 pt-3">

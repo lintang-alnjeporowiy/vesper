@@ -139,7 +139,7 @@ export default function S04Kapal() {
                 ))}
               </tbody>
             </table>
-            <Note>Kotak hitam = boleh. Bingkai merah = asumsi (LCT untuk GC belum ada datanya di K15).</Note>
+            <Note>Kotak hitam = boleh. Bingkai merah = asumsi (kombinasi yang belum ada datanya di kasus ini).</Note>
           </div>
         }
         right={
@@ -152,7 +152,7 @@ export default function S04Kapal() {
               <DotPlot height={140} points={pts.map((p) => ({ x: p.size, y: p.usd_per_day, color: C.biru, size: 8, label: `${p.label ?? ''} ${num(p.size)} → ${num(p.usd_per_day)} USD/hari` }))} xLabels={[`${num(Math.min(...pts.map((p) => p.size)))} ${st?.size_basis.toUpperCase()}`, `${num(Math.max(...pts.map((p) => p.size)))} ${st?.size_basis.toUpperCase()}`]} />
             )}
             <TchEditor typeIdx={types.findIndex((t) => t.code === type)} />
-            <Note>Tarif charter pasar per tipe kapal (sumber K15: sheet TCH). TCH tiap kapal = regresi linier titik-titik ini terhadap {st?.size_basis === 'teu' ? 'kapasitas TEU' : 'DWT'} kapal (engine tahap 6). Ganti tipe lewat tab Database kapal di bawah.</Note>
+            <Note>Tarif charter pasar per tipe kapal (dari kasus aktif; template: sheet TCH). TCH tiap kapal = regresi linier titik-titik ini terhadap {st?.size_basis === 'teu' ? 'kapasitas TEU' : 'DWT'} kapal (engine tahap 6). Ganti tipe lewat tab Database kapal di bawah.</Note>
           </div>
         }
       />
@@ -165,7 +165,7 @@ export default function S04Kapal() {
           right={<Button size="sm" disabled>Tambah kapal</Button>}
         />
         {ships.length === 0 ? (
-          <Note>Belum ada kapal tipe ini di K15.</Note>
+          <Note>Belum ada kapal tipe ini di kasus aktif.</Note>
         ) : (
           <Table<Ship>
             rowKey={(s) => s.id}

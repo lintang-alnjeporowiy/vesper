@@ -1052,6 +1052,15 @@
             "description": "modul invest: tahun bangun indeks 0 seri invest.* (= 1 − masa konstruksi; K15: 0); seri lain mulai tahun ke-1",
             "default": 1
           },
+          "incomplete": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Incomplete",
+            "description": "Tahap 14a: flow yang rantai pelayarannya tidak terhitung → alasan; total (biaya pelayaran, terminal, NPV, unit cost) TIDAK memuat flow ini — hasil belum lengkap",
+            "default": {}
+          },
           "warnings": {
             "items": {
               "type": "string"

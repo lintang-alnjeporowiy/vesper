@@ -569,6 +569,14 @@ export interface components {
              */
             invest_start_year: number;
             /**
+             * Incomplete
+             * @description Tahap 14a: flow yang rantai pelayarannya tidak terhitung → alasan; total (biaya pelayaran, terminal, NPV, unit cost) TIDAK memuat flow ini — hasil belum lengkap
+             * @default {}
+             */
+            incomplete: {
+                [key: string]: string;
+            };
+            /**
              * Warnings
              * @default []
              */

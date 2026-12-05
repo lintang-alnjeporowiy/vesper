@@ -54,7 +54,9 @@ export default function S07Biaya() {
   const tonFlows = flowsActive.filter((f) => unitOfFlow(f.id) === 't')
   const worst = tonFlows.reduce<string | undefined>((w, f) => (w === undefined || (at('shipcost.unit', f.id) ?? 0) > (at('shipcost.unit', w) ?? 0) ? f.id : w), undefined)
 
-  const [flow, setFlow] = useState('in.damai')
+  const [pick, setFlow] = useState<string>()
+  // Tahap 14a: pilihan dibatasi ke flow kasus aktif (dulu bawaan 'in.damai' milik K15 → kosong di K21/K24)
+  const flow = pick && c.flows.some((f) => f.id === pick) ? pick : (c.flows[0]?.id ?? '')
   const flowObj = c.flows.find((f) => f.id === flow)
   const portName = flowObj ? shortPortName(portOfRoute(c, flowObj.route_id)?.name ?? '') : ''
   const port = flowObj ? portOfRoute(c, flowObj.route_id) : undefined

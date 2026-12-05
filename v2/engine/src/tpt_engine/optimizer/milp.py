@@ -254,7 +254,8 @@ def build(cs: CandidateSet, opts: MilpOptions, fix: Selection | None = None) -> 
     theta = cs.plan.trestle_fraction if cs.plan else None
     for term in site.terminals:
         t = term.id
-        fs = [f for f in cs.terminal_flows[t] if f in active]
+        # Tahap 14a: flow tanpa pelayaran di seluruh horizon (F = 0, mis. demand sangat kecil) tidak butuh fasilitas
+        fs = [f for f in cs.terminal_flows[t] if f in active and any(active[f])]
         if not fs:
             continue
         cap = p.bor_max * p.working_days_per_year

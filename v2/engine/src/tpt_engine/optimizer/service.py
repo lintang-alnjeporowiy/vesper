@@ -149,6 +149,12 @@ def optimize_case(case: Case, o: OptimizeOptions) -> OptimizeResult:
     cs = build_candidates(case, o.plan_id, ships=ships, equipment=equip)
     modes = tuple(o.modes)
     notes: list[str] = []
+    # Tahap 14a: flow tanpa satu pun kandidat layak → optimasi pasti tidak layak; jelaskan sebabnya
+    for f in case.flows:
+        if not cs.ships(f.id):
+            why = sorted({r for x in cs.excluded if x.flow_id == f.id for r in x.reasons})
+            notes.append(f"{f.id}: tidak ada kapal layak" + (f" — {'; '.join(why[:4])}" + (" …" if len(why) > 4 else "")
+                                                              if why else " (tidak ada kapal kompatibel)"))
     base_npv = None
     if cs.plan is not None:
         b = evaluate(cs, baseline(cs))

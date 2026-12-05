@@ -99,7 +99,8 @@ export default function S09Investasi() {
           label: `Anuitas unit cost · ${unitLabel(u)}`, value: rpu(ann(u)), v: 'agg.annuity', ctx: { flow: u },
           delta: <Tv v="agg.lcu" ctx={{ flow: u }} className="text-[13px] text-abu">levelized {rpu(lcu(u))}</Tv>,
         })),
-        { label: 'NPV biaya total · objektif', value: rp(npv), v: 'obj.npv', ctx: { flow: TOTAL }, final: true },
+        { label: 'NPV biaya total · objektif', value: rp(npv), v: 'obj.npv', ctx: { flow: TOTAL }, final: true,
+          delta: Object.keys(calc.result?.incomplete ?? {}).length ? <Badge kind="gugur">belum lengkap · tanpa {Object.keys(calc.result?.incomplete ?? {}).join(', ')}</Badge> : undefined },
       ]
     : KPI_SUMMARY
   const tcColumns = ares ? opYears.map((y) => [shipping(y) / 1e9, (capital?.[y - 1] ?? 0) / 1e9, (om?.[y - 1] ?? 0) / 1e9]) : []

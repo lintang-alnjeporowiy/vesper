@@ -109,6 +109,9 @@ class CalcResult(BaseModel):
         {}, description="modul waterside: komponen lebar alur site (wm, wa_*, wa, wb, ws), seri tahunan m")
     invest_start_year: int = Field(1, description="modul invest: tahun bangun indeks 0 seri invest.* (= 1 − masa "
                                                   "konstruksi; K15: 0); seri lain mulai tahun ke-1")
+    incomplete: dict[str, str] = Field(
+        {}, description="Tahap 14a: flow yang rantai pelayarannya tidak terhitung → alasan; total (biaya pelayaran, "
+                        "terminal, NPV, unit cost) TIDAK memuat flow ini — hasil belum lengkap")
     warnings: list[str] = []
 
 
@@ -928,6 +931,7 @@ def calculate(case: Case, modules: list[str] | None = None, plan_id: str | None 
     reasons: dict[str, list[str]] = {}
     breakdown: dict[str, dict[str, list[float]]] = {}
     warnings: list[str] = []
+    incomplete: dict[str, str] = {}
     ships = {s.id: s for s in case.ships}
     chains: Chains = {}
 
@@ -948,8 +952,11 @@ def calculate(case: Case, modules: list[str] | None = None, plan_id: str | None 
             warnings.append(f"{f.id}: kapal '{s}' tidak ada di kasus")
         if not distinct or missing:
             _, d_unit = _demand_side(case, f, None, series[f.id], unit, values, warnings)
-            if "voyage" in mods and d_unit is not None:
-                warnings.append(f"{f.id}: belum ada kapal terpilih; rantai pelayaran tidak dihitung")
+            if "voyage" in mods:
+                incomplete[f.id] = (f"kapal {', '.join(missing)} tidak ada di kasus" if missing
+                                    else "belum ada kapal terpilih")
+                if d_unit is not None:
+                    warnings.append(f"{f.id}: belum ada kapal terpilih; rantai pelayaran tidak dihitung")
             continue
         # satu bagian rantai per kapal distinct (kapal per fase: disambung per tahun)
         idx = [distinct.index(sids[p]) for p in year_phase] if len(distinct) > 1 else [0] * len(year_phase)
@@ -968,13 +975,16 @@ def calculate(case: Case, modules: list[str] | None = None, plan_id: str | None 
                     term = voyage.terminal_of(case, f)
                     chain = voyage_chain(case, f, ship, equip_by_term.get(term.id), d_unit, unit, tpt)
                 except voyage.VoyageError as e:
-                    warnings.append(str(e))
+                    msg = str(e) if str(e).startswith(f"{f.id}:") else f"{f.id}: {e} (kapal {ship.name})"
+                    warnings.append(msg)
+                    incomplete[f.id] = msg.removeprefix(f"{f.id}: ")
                     failed = True
                 if chain is not None and "shipcost" in mods:
                     try:
                         costs, parts = cost_chain(case, f, ship, chain, unit, series[f.id])
                     except shipcost.CostError as e:
                         warnings.append(f"{f.id}: {e}")
+                        incomplete[f.id] = f"biaya pelayaran: {e}"
                     else:
                         chain = {**chain, **costs}
             parts_.append((loc, chain, parts))
@@ -986,6 +996,8 @@ def calculate(case: Case, modules: list[str] | None = None, plan_id: str | None 
         merged = splice([{k: v[f.id] for k, v in loc.items() if f.id in v} for loc, _, _ in parts_], idx)
         for k, v in merged.items():
             values.setdefault(k, {})[f.id] = v
+        if "voyage" in mods and not d_ok:
+            incomplete.setdefault(f.id, "demand dalam satuan kapal tidak bisa dihitung (lihat peringatan)")
         if "voyage" not in mods or not d_ok or failed:
             continue
         chain = splice([c for _, c, _ in parts_ if c is not None], idx)
@@ -1043,7 +1055,7 @@ def calculate(case: Case, modules: list[str] | None = None, plan_id: str | None 
                       equipment_by_terminal=equip_by_term,
                       computed=computed, values=values, units=units, reasons=reasons, feasibility=matrix,
                       port_breakdown=breakdown, waterside_options=w_opts, governing_ships=gov, channel_parts=ch_parts,
-                      invest_start_year=inv_start, warnings=warnings)
+                      invest_start_year=inv_start, incomplete=incomplete, warnings=warnings)
 
 
 def compare(case: Case, flow_id: str, plan_id: str | None = None, ship_by_flow: dict[str, str] | None = None,
