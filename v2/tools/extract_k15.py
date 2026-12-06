@@ -250,7 +250,7 @@ def build_case(b: Book, xlsx: Path) -> dict:
         id="k15-batam", name="K15 — KI Batam",
         kek_name="Kawasan Industri Batam", kek_port_name="TERSUS Batu Ampar, Batam",
         location="Batam, Kepulauan Riau",
-        description="Tugas Perencanaan Transportasi Laut Kelompok 15 (Febiola G. Puspa, Yudho D. Wibowo), "
+        description="Tugas Perencanaan Transportasi Laut Kelompok 15, "
                     "Teknik Transportasi Laut ITS, 2024. Kasus referensi utama v2.",
         source_files=[xlsx.name, "K15_Laporan Revisi.pdf", "K15_Presentasi Sidang Revisi.pptx"],
         extracted_at=today,

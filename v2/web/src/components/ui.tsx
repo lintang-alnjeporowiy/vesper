@@ -39,7 +39,7 @@ export function StatusDot({ kind }: { kind: 'lengkap' | 'asumsi' | 'placeholder'
 }
 
 // ── Kepala layar & bagian ───────────────────────────────────────────────────
-export function ScreenHeader(props: { step: number; kind: 'input' | 'hasil' | 'beranda' | 'telusur'; title: string; lead: string; badge?: ReactNode; actions?: ReactNode }) {
+export function ScreenHeader(props: { step: number; kind: 'input' | 'hasil' | 'beranda' | 'latihan' | 'telusur'; title: string; lead: string; badge?: ReactNode; actions?: ReactNode }) {
   return (
     <header className="flex flex-col gap-2">
       <span className="font-mono text-[13px] text-abu">

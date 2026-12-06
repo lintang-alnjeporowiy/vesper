@@ -340,7 +340,7 @@ def build(b: Book) -> tuple:
         "meta.id": ("k21-gresik", ""), "meta.name": ("K21 — KEK Gresik", ""),
         "meta.kek_name": ("KEK Gresik", ""), "meta.kek_port_name": ("TERSUS KEK Gresik", "Rute!C13"),
         "meta.location": ("Gresik, Jawa Timur", ""),
-        "meta.description": ("Tugas Perencanaan Transportasi Laut Kelompok 21 (Thoriq Akbar Maulana), Teknik "
+        "meta.description": ("Tugas Perencanaan Transportasi Laut Kelompok 21, Teknik "
                              "Transportasi Laut ITS, 2023. Uji kedua v2 (Tahap 12b), masuk lewat template standar.", ""),
         "meta.extracted_at": (dt.date.today().isoformat(), ""),
         "horizon.years": (20, "Proyeksi!C5:V5"),

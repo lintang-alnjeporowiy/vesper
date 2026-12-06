@@ -4,8 +4,8 @@ import { ApiError, postOptimize, postScenarios, postSensitivity } from './api/cl
 import { K15 } from './mock/case'
 import type { TraceCtx, TraceRef } from './lib/registry'
 
-export const SCREEN_COUNT = 13
-export const MAP_SCREEN = 12
+export const SCREEN_COUNT = 14
+export const MAP_SCREEN = 13
 
 type Path = (string | number)[]
 export type DrawerTab = 'jejak' | 'review' | 'pengaturan'

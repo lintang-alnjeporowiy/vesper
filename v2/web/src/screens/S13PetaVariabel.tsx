@@ -104,7 +104,7 @@ function buildLayout(mode: Mode, visible: Set<string> | null) {
   return { nodes, edges, lanes, width, height, x0 }
 }
 
-export default function S12PetaVariabel() {
+export default function S13PetaVariabel() {
   const { trace, showTrace, traceOpen, toggleTrace, mapWide, setMapWide } = usePlanner()
   const [mode, setMode] = useState<Mode>('ringkas')
   const [onlyChain, setOnlyChain] = useState(false)
@@ -216,7 +216,7 @@ export default function S12PetaVariabel() {
   return (
     <>
       <ScreenHeader
-        step={12}
+        step={13}
         kind="telusur"
         title="Peta variabel"
         lead={`${VARS.length} variabel registry (${nCount.input} input, ${nCount.derived} turunan, ${nCount.other} keputusan/metrik/objektif). Klik simpul untuk menyorot hulu dan hilirnya; rincian tampil di laci jejak.`}

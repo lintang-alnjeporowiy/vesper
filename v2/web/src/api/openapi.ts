@@ -55,6 +55,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cases/{case_id}/exercise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Exercise
+         * @description Soal latihan kasus contoh (Tahap 15): teks penugasan, data yang diberikan, pertanyaan Bagian A/B (tanpa kunci).
+         */
+        get: operations["get_exercise_api_cases__case_id__exercise_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cases/{case_id}/exercise/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Exercise Key
+         * @description Kunci jawaban satu bagian, dihitung engine dari kasus asli (bukan editan UI). Bagian B menjalankan optimasi
+         *     MILP & skenario (K15 ±10 s).
+         */
+        get: operations["get_exercise_key_api_cases__case_id__exercise_key_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cases/validate": {
         parameters: {
             query?: never;
@@ -394,6 +435,85 @@ export interface components {
              * @default
              */
             reason: string;
+        };
+        /**
+         * AnswerOptimum
+         * @description Hasil optimasi MILP atas kasus (opsi bawaan, satu kapal per flow).
+         */
+        AnswerOptimum: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "optimum";
+            /**
+             * Field
+             * @description ship/equipment (kunci flow/terminal), mode perairan, npv, baseline_npv (NPV rencana kelompok), saving (= baseline − optimum), saving_pct
+             * @enum {string}
+             */
+            field: "ship" | "equipment" | "mode" | "npv" | "baseline_npv" | "saving" | "saving_pct";
+            /** Key */
+            key?: string | null;
+        };
+        /**
+         * AnswerScenario
+         * @description KPI skenario tersimpan di kasus (`Case.scenarios`).
+         */
+        AnswerScenario: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "scenario";
+            /** Scenario Id */
+            scenario_id: string;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "npv" | "tc_total" | "invest_total" | "ships_end" | "berths_end" | "lcu" | "annuity";
+            /**
+             * Key
+             * @description kunci KPI berkamus: terminal (berths_end) / kelompok ton|TEU (lcu)
+             */
+            key?: string | null;
+            /**
+             * Delta From
+             * @description selisih terhadap skenario lain (id), mis. hsd20 − optimum
+             */
+            delta_from?: string | null;
+        };
+        /**
+         * AnswerValue
+         * @description Nilai variabel registry dari `calculate()` atas rencana kelompok (plan pertama kasus).
+         */
+        AnswerValue: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "value";
+            /**
+             * Var
+             * @description id variabel registry, mis. voyage.n_ship
+             */
+            var: string;
+            /**
+             * Key
+             * @description kunci konteks: id flow / terminal / kapal / 'total' / kelompok satuan
+             */
+            key: string;
+            /**
+             * Year
+             * @description tahun operasi (1..T); kosong = nilai skalar
+             */
+            year?: number | null;
+            /**
+             * Percent
+             * @description tampilkan sebagai persen (rasio tanpa satuan, mis. BOR, utilisasi)
+             * @default false
+             */
+            percent: boolean;
         };
         /** Assumption */
         Assumption: {
@@ -877,6 +997,12 @@ export interface components {
             status: "siap" | "tidak_valid";
             /** Error */
             error?: string | null;
+            /**
+             * Has Exercise
+             * @description Tahap 15: ada soal latihan (cases/<id>.soal.json)
+             * @default false
+             */
+            has_exercise: boolean;
         };
         /** ChangeOut */
         ChangeOut: {
@@ -1197,6 +1323,54 @@ export interface components {
             equipment_id: string | null;
             /** Reasons */
             reasons: string[];
+        };
+        /** Exercise */
+        Exercise: {
+            /**
+             * Case Id
+             * @description nama berkas kasus tanpa .json
+             */
+            case_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Brief
+             * @description teks penugasan, satu paragraf per elemen (ditulis ulang, bukan kutipan)
+             */
+            brief: string[];
+            /**
+             * Given
+             * @description data yang diberikan (butir)
+             */
+            given: string[];
+            /**
+             * Parts
+             * @description judul / pengantar Bagian A dan B
+             */
+            parts: {
+                [key: string]: string;
+            };
+            /** Questions */
+            questions: components["schemas"]["Question"][];
+        };
+        /** ExerciseKey */
+        ExerciseKey: {
+            /** Case Id */
+            case_id: string;
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "A" | "B";
+            /** Items */
+            items: components["schemas"]["KeyItem"][];
+            /** Seconds */
+            seconds: number;
+            /**
+             * Source
+             * @description dasar perhitungan kunci (rencana kelompok / optimasi / skenario)
+             */
+            source: string;
         };
         /** ExplainData */
         ExplainData: {
@@ -1808,6 +1982,32 @@ export interface components {
              */
             berth_price_key?: string | null;
         };
+        /** KeyItem */
+        KeyItem: {
+            /** Id */
+            id: string;
+            /** Value */
+            value?: number | string | null;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /**
+             * Kind
+             * @default number
+             * @enum {string}
+             */
+            kind: "number" | "text" | "rupiah" | "percent";
+            /**
+             * Audit
+             * @description temuan audit variabel (registry) yang memengaruhi angka
+             * @default []
+             */
+            audit: string[];
+            /** Error */
+            error?: string | null;
+        };
         /**
          * Kpi
          * @description `scn.kpi` — indikator pembanding skenario.
@@ -2387,6 +2587,33 @@ export interface components {
              * @enum {string}
              */
             unit: "t/h" | "box/h";
+        };
+        /** Question */
+        Question: {
+            /** Id */
+            id: string;
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "A" | "B";
+            /**
+             * Text
+             * @description pertanyaan
+             */
+            text: string;
+            /** Answer */
+            answer: components["schemas"]["AnswerValue"] | components["schemas"]["AnswerOptimum"] | components["schemas"]["AnswerScenario"];
+            /**
+             * Hint
+             * @description petunjuk layar/rumus (opsional)
+             */
+            hint?: string | null;
+            /**
+             * Excel Note
+             * @description perbedaan dengan hitungan kelompok + id audit (A#)
+             */
+            excel_note?: string | null;
         };
         /** ReportRequest */
         ReportRequest: {
@@ -3822,6 +4049,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Case"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_exercise_api_cases__case_id__exercise_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exercise"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_exercise_key_api_cases__case_id__exercise_key_get: {
+        parameters: {
+            query?: {
+                part?: "A" | "B";
+            };
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseKey"];
                 };
             };
             /** @description Validation Error */

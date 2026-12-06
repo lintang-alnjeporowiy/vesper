@@ -15,11 +15,12 @@ import S08Terminal from './screens/S08Terminal'
 import S09Investasi from './screens/S09Investasi'
 import S10Optimasi from './screens/S10Optimasi'
 import S11Skenario from './screens/S11Skenario'
-import S12PetaVariabel from './screens/S12PetaVariabel'
+import S12Latihan from './screens/S12Latihan'
+import S13PetaVariabel from './screens/S13PetaVariabel'
 
 const SCREENS: ComponentType[] = [
   S00Beranda, S01Soal, S02Tenant, S03Pelabuhan, S04Kapal, S05Alat,
-  S06Armada, S07Biaya, S08Terminal, S09Investasi, S10Optimasi, S11Skenario, S12PetaVariabel,
+  S06Armada, S07Biaya, S08Terminal, S09Investasi, S10Optimasi, S11Skenario, S12Latihan, S13PetaVariabel,
 ]
 
 export default function App() {

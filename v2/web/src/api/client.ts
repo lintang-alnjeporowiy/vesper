@@ -1,5 +1,5 @@
 // Klien API FastAPI (Tahap 4). Dev: Vite mem-proxy /api → http://127.0.0.1:8000 (vite.config.ts).
-import type { CalcRequest, CalcResult, Case, CaseSummary, CompareRequest, CompareResult, OptimizeRequest, OptimizeResult, ReportRequest, ScenarioRequest, ScenarioResponse, SensRequest, SensResponse, Summary, TemplateImport } from './case'
+import type { CalcRequest, CalcResult, Case, CaseSummary, CompareRequest, Exercise, ExerciseKey, CompareResult, OptimizeRequest, OptimizeResult, ReportRequest, ScenarioRequest, ScenarioResponse, SensRequest, SensResponse, Summary, TemplateImport } from './case'
 
 export const API_BASE = '/api'
 
@@ -93,3 +93,10 @@ export async function postTemplateResolve(file: Blob, answers: Record<string, un
 /** Tahap 10: tornado, rencana skenario basis dikunci. */
 export const postSensitivity = (req: SensRequest, signal?: AbortSignal) =>
   call<SensResponse>('/sensitivity', { method: 'POST', body: JSON.stringify(req), signal })
+
+/** Tahap 15: soal latihan kasus contoh (cases/<id>.soal.json); 404 = kasus tanpa soal. */
+export const fetchExercise = (id: string) => call<Exercise>(`/cases/${encodeURIComponent(id)}/exercise`)
+
+/** Tahap 15: kunci jawaban satu bagian, dihitung engine dari kasus asli (Bagian B menjalankan optimasi). */
+export const fetchExerciseKey = (id: string, part: 'A' | 'B', signal?: AbortSignal) =>
+  call<ExerciseKey>(`/cases/${encodeURIComponent(id)}/exercise/key?part=${part}`, { signal })

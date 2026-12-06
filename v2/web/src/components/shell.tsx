@@ -10,7 +10,7 @@ import { Badge, Button, InputMark, PH, StatusDot } from './ui'
 import { num } from '../lib/format'
 import { setThemePref, useTheme, type ThemePref } from '../lib/theme'
 
-export const STEPS: { n: number; title: string; group: 'Input' | 'Hasil' | 'Telusur'; status?: 'lengkap' | 'asumsi' | 'placeholder' }[] = [
+export const STEPS: { n: number; title: string; group: 'Input' | 'Hasil' | 'Latihan' | 'Telusur'; status?: 'lengkap' | 'asumsi' | 'placeholder' }[] = [
   { n: 0, title: 'Beranda', group: 'Input' },
   { n: 1, title: 'Soal & parameter', group: 'Input', status: 'lengkap' },
   { n: 2, title: 'Tenant & muatan', group: 'Input', status: 'lengkap' },
@@ -23,7 +23,8 @@ export const STEPS: { n: number; title: string; group: 'Input' | 'Hasil' | 'Telu
   { n: 9, title: 'Investasi & biaya', group: 'Hasil', status: 'placeholder' },
   { n: 10, title: 'Optimasi', group: 'Hasil', status: 'placeholder' },
   { n: 11, title: 'Skenario & laporan', group: 'Hasil', status: 'placeholder' },
-  { n: 12, title: 'Peta variabel', group: 'Telusur' },
+  { n: 12, title: 'Latihan soal', group: 'Latihan' },
+  { n: 13, title: 'Peta variabel', group: 'Telusur' },
 ]
 
 export function Sidebar() {
@@ -45,7 +46,7 @@ export function Sidebar() {
           <span className="text-[13px] text-abu">{meta.name.replace('—', '·')}</span>
         </span>
       </div>
-      {(['Input', 'Hasil', 'Telusur'] as const).map((g) => (
+      {(['Input', 'Hasil', 'Latihan', 'Telusur'] as const).map((g) => (
         <div key={g} className="flex flex-col gap-0.5 pb-4">
           <span className="px-2 pb-1 text-[13px] font-medium text-abu md:max-xl:sr-only">{g}</span>
           {STEPS.filter((s) => s.group === g).map((s) => {

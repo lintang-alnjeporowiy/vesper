@@ -94,6 +94,106 @@
         }
       }
     },
+    "/api/cases/{case_id}/exercise": {
+      "get": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Get Exercise",
+        "description": "Soal latihan kasus contoh (Tahap 15): teks penugasan, data yang diberikan, pertanyaan Bagian A/B (tanpa kunci).",
+        "operationId": "get_exercise_api_cases__case_id__exercise_get",
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exercise"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{case_id}/exercise/key": {
+      "get": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Get Exercise Key",
+        "description": "Kunci jawaban satu bagian, dihitung engine dari kasus asli (bukan editan UI). Bagian B menjalankan optimasi\nMILP & skenario (K15 ±10 s).",
+        "operationId": "get_exercise_key_api_cases__case_id__exercise_key_get",
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          },
+          {
+            "name": "part",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "A",
+                "B"
+              ],
+              "type": "string",
+              "default": "A",
+              "title": "Part"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseKey"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cases/validate": {
       "post": {
         "tags": [
@@ -738,6 +838,154 @@
           "delta"
         ],
         "title": "AltOut"
+      },
+      "AnswerOptimum": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "optimum",
+            "title": "Kind",
+            "default": "optimum"
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "ship",
+              "equipment",
+              "mode",
+              "npv",
+              "baseline_npv",
+              "saving",
+              "saving_pct"
+            ],
+            "title": "Field",
+            "description": "ship/equipment (kunci flow/terminal), mode perairan, npv, baseline_npv (NPV rencana kelompok), saving (= baseline − optimum), saving_pct"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "field"
+        ],
+        "title": "AnswerOptimum",
+        "description": "Hasil optimasi MILP atas kasus (opsi bawaan, satu kapal per flow)."
+      },
+      "AnswerScenario": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "scenario",
+            "title": "Kind",
+            "default": "scenario"
+          },
+          "scenario_id": {
+            "type": "string",
+            "title": "Scenario Id"
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "npv",
+              "tc_total",
+              "invest_total",
+              "ships_end",
+              "berths_end",
+              "lcu",
+              "annuity"
+            ],
+            "title": "Field"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key",
+            "description": "kunci KPI berkamus: terminal (berths_end) / kelompok ton|TEU (lcu)"
+          },
+          "delta_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta From",
+            "description": "selisih terhadap skenario lain (id), mis. hsd20 − optimum"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scenario_id",
+          "field"
+        ],
+        "title": "AnswerScenario",
+        "description": "KPI skenario tersimpan di kasus (`Case.scenarios`)."
+      },
+      "AnswerValue": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "value",
+            "title": "Kind",
+            "default": "value"
+          },
+          "var": {
+            "type": "string",
+            "title": "Var",
+            "description": "id variabel registry, mis. voyage.n_ship"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "kunci konteks: id flow / terminal / kapal / 'total' / kelompok satuan"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year",
+            "description": "tahun operasi (1..T); kosong = nilai skalar"
+          },
+          "percent": {
+            "type": "boolean",
+            "title": "Percent",
+            "description": "tampilkan sebagai persen (rasio tanpa satuan, mis. BOR, utilisasi)",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "var",
+          "key"
+        ],
+        "title": "AnswerValue",
+        "description": "Nilai variabel registry dari `calculate()` atas rencana kelompok (plan pertama kasus)."
       },
       "Assumption": {
         "properties": {
@@ -1759,6 +2007,12 @@
               }
             ],
             "title": "Error"
+          },
+          "has_exercise": {
+            "type": "boolean",
+            "title": "Has Exercise",
+            "description": "Tahap 15: ada soal latihan (cases/<id>.soal.json)",
+            "default": false
           }
         },
         "type": "object",
@@ -2500,6 +2754,108 @@
           "reasons"
         ],
         "title": "ExcludedOut"
+      },
+      "Exercise": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id",
+            "description": "nama berkas kasus tanpa .json"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "brief": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Brief",
+            "description": "teks penugasan, satu paragraf per elemen (ditulis ulang, bukan kutipan)"
+          },
+          "given": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Given",
+            "description": "data yang diberikan (butir)"
+          },
+          "parts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "A",
+                "B"
+              ]
+            },
+            "type": "object",
+            "title": "Parts",
+            "description": "judul / pengantar Bagian A dan B"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "case_id",
+          "title",
+          "brief",
+          "given",
+          "parts",
+          "questions"
+        ],
+        "title": "Exercise"
+      },
+      "ExerciseKey": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "part": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B"
+            ],
+            "title": "Part"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/KeyItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "dasar perhitungan kunci (rencana kelompok / optimasi / skenario)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id",
+          "part",
+          "items",
+          "seconds",
+          "source"
+        ],
+        "title": "ExerciseKey"
       },
       "ExplainData": {
         "properties": {
@@ -3738,6 +4094,69 @@
         ],
         "title": "KekTerminal"
       },
+      "KeyItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": ""
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "number",
+              "text",
+              "rupiah",
+              "percent"
+            ],
+            "title": "Kind",
+            "default": "number"
+          },
+          "audit": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Audit",
+            "description": "temuan audit variabel (registry) yang memengaruhi angka",
+            "default": []
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "KeyItem"
+      },
       "Kpi": {
         "properties": {
           "npv": {
@@ -4926,6 +5345,82 @@
           "unit"
         ],
         "title": "ProdRate"
+      },
+      "Question": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "part": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B"
+            ],
+            "title": "Part"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "pertanyaan"
+          },
+          "answer": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AnswerValue"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerOptimum"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerScenario"
+              }
+            ],
+            "title": "Answer",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "optimum": "#/components/schemas/AnswerOptimum",
+                "scenario": "#/components/schemas/AnswerScenario",
+                "value": "#/components/schemas/AnswerValue"
+              }
+            }
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint",
+            "description": "petunjuk layar/rumus (opsional)"
+          },
+          "excel_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excel Note",
+            "description": "perbedaan dengan hitungan kelompok + id audit (A#)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "part",
+          "text",
+          "answer"
+        ],
+        "title": "Question"
       },
       "ReportRequest": {
         "properties": {

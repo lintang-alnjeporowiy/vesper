@@ -26,6 +26,7 @@ from tpt_engine.calc.run import MODULES, CalcResult, CompareResult, Module, calc
 from tpt_engine.calc.shipcost import CostError
 from tpt_engine.calc.voyage import VoyageError
 from tpt_engine.domain import Case, load_case
+from tpt_engine.exercise import Exercise, ExerciseKey, Part, answer_key, exercise_path, load_exercise
 from tpt_engine.optimizer.service import OptimizeOptions, OptimizeRequest, OptimizeResult, optimize_case
 from tpt_engine.report.summary import Summary, build_summary
 from tpt_engine.report.trace import to_csv, trace_rows
@@ -59,6 +60,7 @@ class CaseSummary(BaseModel):
     location: str | None = None
     status: Literal["siap", "tidak_valid"]
     error: str | None = None
+    has_exercise: bool = Field(False, description="Tahap 15: ada soal latihan (cases/<id>.soal.json)")
 
 
 class CalcRequest(BaseModel):
@@ -146,7 +148,7 @@ class Health(BaseModel):
 
 
 def _case_files() -> list[Path]:
-    return sorted(p for p in CASES_DIR.glob("*.json") if not p.name.endswith(".schema.json"))
+    return sorted(p for p in CASES_DIR.glob("*.json") if not p.name.endswith((".schema.json", ".soal.json")))
 
 
 @app.get("/api/health", response_model=Health, tags=["meta"])
@@ -160,7 +162,8 @@ def list_cases() -> list[CaseSummary]:
     for p in _case_files():
         try:
             c = load_case(p)
-            out.append(CaseSummary(id=p.stem, name=c.meta.name, location=c.meta.location, status="siap"))
+            out.append(CaseSummary(id=p.stem, name=c.meta.name, location=c.meta.location, status="siap",
+                                   has_exercise=exercise_path(CASES_DIR, p.stem).is_file()))
         except (ValidationError, ValueError) as e:
             out.append(CaseSummary(id=p.stem, name=p.stem, status="tidak_valid", error=str(e).splitlines()[0]))
     return out
@@ -172,6 +175,31 @@ def get_case(case_id: str) -> Case:
     if "/" in case_id or "\\" in case_id or not p.is_file():
         raise HTTPException(404, f"kasus '{case_id}' tidak ditemukan")
     return load_case(p)
+
+
+def _exercise(case_id: str) -> Exercise:
+    get_case(case_id)  # 404 bila kasus tidak ada
+    p = exercise_path(CASES_DIR, case_id)
+    if not p.is_file():
+        raise HTTPException(404, f"kasus '{case_id}' belum punya soal latihan")
+    return load_exercise(p)
+
+
+@app.get("/api/cases/{case_id}/exercise", response_model=Exercise, tags=["cases"])
+def get_exercise(case_id: str) -> Exercise:
+    """Soal latihan kasus contoh (Tahap 15): teks penugasan, data yang diberikan, pertanyaan Bagian A/B (tanpa kunci)."""
+    return _exercise(case_id)
+
+
+@app.get("/api/cases/{case_id}/exercise/key", response_model=ExerciseKey, tags=["cases"])
+def get_exercise_key(case_id: str, part: Part = "A") -> ExerciseKey:
+    """Kunci jawaban satu bagian, dihitung engine dari kasus asli (bukan editan UI). Bagian B menjalankan optimasi
+    MILP & skenario (K15 ±10 s)."""
+    ex = _exercise(case_id)
+    try:
+        return answer_key(ex, get_case(case_id), part)
+    except (ValueError, KeyError) as e:
+        raise HTTPException(422, str(e)) from e
 
 
 @app.post("/api/cases/validate", response_model=Case, tags=["cases"],
