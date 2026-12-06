@@ -1,4 +1,5 @@
-"""FastAPI Vesper (TPT Planner v2) — daftar kasus, kalkulasi per modul (demand, voyage), bandingkan kandidat kapal.
+"""FastAPI Vesper (TPT Planner v2) — daftar kasus, kalkulasi per modul (demand, voyage), bandingkan kandidat kapal,
+inti voyage satu kapal × satu rute × satu muatan (`/api/voyage`, Tahap 14c).
 
 Semua rute di bawah `/api` (dev: Vite mem-proxy `/api` → :8000). Tahap 13a: FastAPI juga menyajikan build web
 `web/dist` di `/` (satu port, `tools/run.ps1`; env `TPT_WEB_DIST`).
@@ -20,7 +21,10 @@ from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
+from tpt_engine.calc.core import VoyageResult, VoyageSpec, run_voyage
 from tpt_engine.calc.run import MODULES, CalcResult, CompareResult, Module, calculate, compare
+from tpt_engine.calc.shipcost import CostError
+from tpt_engine.calc.voyage import VoyageError
 from tpt_engine.domain import Case, load_case
 from tpt_engine.optimizer.service import OptimizeOptions, OptimizeRequest, OptimizeResult, optimize_case
 from tpt_engine.report.summary import Summary, build_summary
@@ -73,6 +77,13 @@ class CompareRequest(BaseModel):
     plan_id: str | None = None
     ship_by_flow: dict[str, str] | None = None
     equipment_by_terminal: dict[str, str] | None = None
+
+
+class VoyageRequest(BaseModel):
+    voyage: VoyageSpec = Field(description="satu kapal × satu rute × satu muatan (inti voyage, Tahap 14c)")
+    base_case: str | None = Field(
+        None, description="id kasus tersimpan (mis. k15-batam) untuk melengkapi yang kosong: params, tariffs, "
+                          "ship_type (dari kode tipe kapal), allowed_ship_types (matriks kompatibilitas)")
 
 
 class ReportRequest(BaseModel):
@@ -246,6 +257,29 @@ def post_compare(req: CompareRequest) -> CompareResult:
         return compare(req.case, req.flow_id, plan_id=req.plan_id, ship_by_flow=req.ship_by_flow,
                        equipment_by_terminal=req.equipment_by_terminal)
     except (ValueError, KeyError) as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@app.post("/api/voyage", response_model=VoyageResult, tags=["calc"])
+def post_voyage(req: VoyageRequest) -> VoyageResult:
+    """Inti voyage (Tahap 14c): rantai §5.1–5.4 satu kapal × satu rute × satu muatan tanpa kasus utuh — rumus yang
+    sama dengan /calculate. Fondasi aplikasi turunan (mis. freight calculator satu voyage)."""
+    spec = req.voyage
+    if req.base_case is not None:
+        base = get_case(req.base_case)
+        fill: dict[str, Any] = {}
+        if spec.params is None:
+            fill["params"] = base.params
+        if spec.tariffs is None:
+            fill["tariffs"] = base.tariffs
+        if spec.ship_type is None:
+            fill["ship_type"] = next((t for t in base.ship_types if t.code == spec.ship.ship_type), None)
+        if spec.allowed_ship_types is None and spec.cargo_form in base.compatibility:
+            fill["allowed_ship_types"] = base.compatibility[spec.cargo_form]
+        spec = spec.model_copy(update=fill)
+    try:
+        return run_voyage(spec)
+    except (VoyageError, CostError, ValueError, KeyError) as e:
         raise HTTPException(422, str(e)) from e
 
 

@@ -8,8 +8,9 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from ..domain.case import KEK, CargoFlow, Case, EquipmentRules, ExternalPort, GlobalParams, Ship
-from .waterside import depth_required
+from ..domain.case import KEK, CargoFlow, Case, EquipmentRules, ExternalPort, GlobalParams, Route, Ship
+from .voyage import VoyageError
+from .waterside import DepthRule, depth_required
 
 
 def teu_capacity(ship: Ship, params: GlobalParams) -> int:
@@ -49,14 +50,21 @@ def compatible(case: Case, flow: CargoFlow, ship: Ship) -> bool:
 
 def route_ports(case: Case, flow: CargoFlow) -> list[ExternalPort]:
     """Pelabuhan eksternal yang disinggahi rute flow (urut kemunculan, tanpa duplikat)."""
-    route = next(r for r in case.routes if r.id == flow.route_id)
-    ports = {p.id: p for p in case.ports}
+    return ports_on_route(next(r for r in case.routes if r.id == flow.route_id), case.ports)
+
+
+def ports_on_route(route: Route, ports: list[ExternalPort]) -> list[ExternalPort]:
+    """Pelabuhan eksternal yang disinggahi rute (urut kemunculan, tanpa duplikat)."""
+    by_id = {p.id: p for p in ports}
     seen: list[str] = []
     for leg in route.legs:
         for pid in (leg.origin, leg.destination):
             if pid != KEK and pid not in seen:
                 seen.append(pid)
-    return [ports[p] for p in seen]
+    missing = [p for p in seen if p not in by_id]
+    if missing:
+        raise VoyageError(f"rute {route.id}: pelabuhan {', '.join(missing)} tidak ada di daftar pelabuhan")
+    return [by_id[p] for p in seen]
 
 
 def _n(x: float) -> str:
@@ -75,12 +83,19 @@ def feasibility(case: Case, flow: CargoFlow, ship: Ship) -> Feasibility:
     """`vessel.feasible` — compatible ∧ T_k ≤ draft maks ∧ dermaga terpanjang ≥ rasio·LOA_k ∧ LOA_k ≤ LOA maks,
     untuk setiap pelabuhan eksternal di rute ∧ faktor · T_k ≤ batas kedalaman rencana KEK (bila diisi, Tahap 8b);
     tanpa batas, perairan KEK dirancang mengikuti kapal (Tahap 8a)."""
+    return check(ship, flow.cargo_form, compatible(case, flow, ship), route_ports(case, flow),
+                 case.params.berth_loa_min_ratio, case.kek_site.waterside, KEK)
+
+
+def check(ship: Ship, cargo_form: str, is_compatible: bool, ports: list[ExternalPort], ratio: float, home: DepthRule,
+          home_name: str) -> Feasibility:
+    """Kelayakan satu kapal (inti voyage, Tahap 14c): tipe, draft/dermaga/LOA di setiap pelabuhan rute, kedalaman
+    perlu ≤ batas kedalaman ujung terminal sendiri (bila diisi)."""
     r: list[str] = []
     notes: list[str] = []
-    if not compatible(case, flow, ship):
-        r.append(f"tipe {ship.ship_type} tidak boleh membawa {flow.cargo_form}")
-    ratio = case.params.berth_loa_min_ratio
-    for p in route_ports(case, flow):
+    if not is_compatible:
+        r.append(f"tipe {ship.ship_type} tidak boleh membawa {cargo_form}")
+    for p in ports:
         if ship.draft_m > p.max_draft_m + 1e-9:
             r.append(f"draft {_n(ship.draft_m)} m > {_n(p.max_draft_m)} m di {p.name}")
         if p.longest_berth_m is not None:
@@ -90,11 +105,10 @@ def feasibility(case: Case, flow: CargoFlow, ship: Ship) -> Feasibility:
             notes.append(f"panjang dermaga {p.name} belum ada datanya (LOA tidak dicek)")
         if p.max_loa_m is not None and ship.loa_m > p.max_loa_m + 1e-9:
             r.append(f"LOA {_n(ship.loa_m)} m > batas {_n(p.max_loa_m)} m di {p.name}")
-    w = case.kek_site.waterside
-    if w.max_depth_m is not None:
-        need = depth_required(ship.draft_m, w)
-        if need > w.max_depth_m + 1e-9:
-            r.append(f"kedalaman perlu {_n(round(need, 2))} m > batas KEK {_n(w.max_depth_m)} m")
+    if home.max_depth_m is not None:
+        need = depth_required(ship.draft_m, home)
+        if need > home.max_depth_m + 1e-9:
+            r.append(f"kedalaman perlu {_n(round(need, 2))} m > batas {home_name} {_n(home.max_depth_m)} m")
     return Feasibility(ok=not r, reasons=r, notes=notes)
 
 

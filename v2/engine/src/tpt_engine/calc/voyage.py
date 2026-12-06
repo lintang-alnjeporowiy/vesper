@@ -35,20 +35,31 @@ def terminal_of(case: Case, flow: CargoFlow) -> KekTerminal:
 
 
 def external_port(case: Case, flow: CargoFlow) -> ExternalPort:
-    """Pelabuhan asal (inbound) / tujuan (outbound): ujung non-KEK leg bermuatan yang menyinggung KEK."""
+    """Pelabuhan asal (inbound) / tujuan (outbound) flow kasus (lihat `port_of_route`)."""
     route = next(r for r in case.routes if r.id == flow.route_id)
-    ports = {p.id: p for p in case.ports}
+    return port_of_route(route, {p.id: p for p in case.ports}, flow.direction, flow.id)
+
+
+def port_of_route(route: Route, ports: dict[str, ExternalPort], direction: str, label: str) -> ExternalPort:
+    """Pelabuhan asal (inbound) / tujuan (outbound): ujung non-KEK leg bermuatan yang menyinggung KEK."""
+    pid: str | None = None
     for leg in route.legs:
         if not leg.laden:
             continue
-        if flow.direction == "inbound" and leg.destination == KEK and leg.origin != KEK:
-            return ports[leg.origin]
-        if flow.direction == "outbound" and leg.origin == KEK and leg.destination != KEK:
-            return ports[leg.destination]
-    other = [leg.origin for leg in route.legs if leg.origin != KEK]
-    if not other:
-        raise VoyageError(f"{flow.id}: rute {route.id} tidak menyinggahi pelabuhan eksternal")
-    return ports[other[0]]
+        if direction == "inbound" and leg.destination == KEK and leg.origin != KEK:
+            pid = leg.origin
+            break
+        if direction == "outbound" and leg.origin == KEK and leg.destination != KEK:
+            pid = leg.destination
+            break
+    if pid is None:
+        other = [leg.origin for leg in route.legs if leg.origin != KEK]
+        if not other:
+            raise VoyageError(f"{label}: rute {route.id} tidak menyinggahi pelabuhan eksternal")
+        pid = other[0]
+    if pid not in ports:
+        raise VoyageError(f"{label}: pelabuhan '{pid}' di rute {route.id} tidak ada di daftar pelabuhan")
+    return ports[pid]
 
 
 def teu_per_box(params: GlobalParams) -> float:
@@ -73,12 +84,13 @@ def rate_to_ship_unit(value: float, unit: str, ship_unit: str, tpt: float | None
     return teu_h * tpt
 
 
-def kek_rate(equipment: Equipment, flow: CargoFlow, ship_unit: str, tpt: float | None, params: GlobalParams) -> float:
-    """Produktivitas satu alat KEK untuk bentuk & arah muatan flow (bongkar = inbound, muat = outbound)."""
-    pr = equipment.productivity.get(flow.cargo_form)
+def kek_rate(equipment: Equipment, cargo_form: str, direction: str, ship_unit: str, tpt: float | None,
+             params: GlobalParams, label: str) -> float:
+    """Produktivitas satu alat KEK untuk bentuk & arah muatan (bongkar = inbound, muat = outbound)."""
+    pr = equipment.productivity.get(cargo_form)
     if pr is None:
-        raise VoyageError(f"{flow.id}: alat {equipment.name} tidak punya produktivitas {flow.cargo_form}")
-    v = pr.unload if flow.direction == "inbound" else pr.load
+        raise VoyageError(f"{label}: alat {equipment.name} tidak punya produktivitas {cargo_form}")
+    v = pr.unload if direction == "inbound" else pr.load
     return rate_to_ship_unit(v, pr.unit, ship_unit, tpt, params)
 
 

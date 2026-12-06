@@ -363,6 +363,48 @@
         }
       }
     },
+    "/api/voyage": {
+      "post": {
+        "tags": [
+          "calc"
+        ],
+        "summary": "Post Voyage",
+        "description": "Inti voyage (Tahap 14c): rantai §5.1–5.4 satu kapal × satu rute × satu muatan tanpa kasus utuh — rumus yang\nsama dengan /calculate. Fondasi aplikasi turunan (mis. freight calculator satu voyage).",
+        "operationId": "post_voyage_api_voyage_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoyageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoyageResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/optimize": {
       "post": {
         "tags": [
@@ -3313,6 +3355,97 @@
           "modules"
         ],
         "title": "Health"
+      },
+      "HomeEnd": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "nama untuk teks alasan gugur",
+            "default": "KEK"
+          },
+          "equipment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Equipment"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "alat B/M terminal (produktivitas per bentuk muatan); wajib untuk rantai pelayaran"
+          },
+          "n_equipment": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "N Equipment",
+            "description": "alat per tambatan yang melayani kapal (Vesper: dari rentang LOA, A10)",
+            "default": 1
+          },
+          "tariff_class": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tariff Class",
+            "description": "kelas tarif jasa kepelabuhanan di terminal; kosong = TERSUS tanpa jasa kepelabuhanan"
+          },
+          "berth_type": {
+            "type": "string",
+            "enum": [
+              "beton",
+              "dolphin"
+            ],
+            "title": "Berth Type",
+            "description": "jenis tambatan untuk tarif tambat",
+            "default": "beton"
+          },
+          "max_depth_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Depth M",
+            "description": "batas kedalaman rencana; kapal dengan kedalaman perlu > batas gugur (kosong = tanpa batas)"
+          },
+          "depth_rule": {
+            "type": "string",
+            "enum": [
+              "factor",
+              "margin"
+            ],
+            "title": "Depth Rule",
+            "description": "kedalaman perlu = faktor × T atau T + margin",
+            "default": "factor"
+          },
+          "depth_factor_of_draft": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Depth Factor Of Draft",
+            "default": 1.5
+          },
+          "depth_margin_m": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Depth Margin M",
+            "default": 1.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "HomeEnd",
+        "description": "Ujung terminal sendiri (Vesper: terminal KEK yang melayani bentuk muatan)."
       },
       "Horizon": {
         "properties": {
@@ -7179,6 +7312,251 @@
           "ratio"
         ],
         "title": "VolumeRatio"
+      },
+      "VoyageRequest": {
+        "properties": {
+          "voyage": {
+            "$ref": "#/components/schemas/VoyageSpec",
+            "description": "satu kapal × satu rute × satu muatan (inti voyage, Tahap 14c)"
+          },
+          "base_case": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Case",
+            "description": "id kasus tersimpan (mis. k15-batam) untuk melengkapi yang kosong: params, tariffs, ship_type (dari kode tipe kapal), allowed_ship_types (matriks kompatibilitas)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "voyage"
+        ],
+        "title": "VoyageRequest"
+      },
+      "VoyageResult": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "ship_unit": {
+            "type": "string",
+            "enum": [
+              "ton",
+              "TEU"
+            ],
+            "title": "Ship Unit"
+          },
+          "feasible": {
+            "type": "boolean",
+            "title": "Feasible"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "description": "alasan gugur kelayakan",
+            "default": []
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes",
+            "description": "catatan data yang tidak menggugurkan",
+            "default": []
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Values",
+            "description": "id variabel registry -> angka atau seri tahunan (indeks 0 = tahun ke-1)"
+          },
+          "port_breakdown": {
+            "additionalProperties": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Port Breakdown",
+            "description": "biaya pelabuhan per call per komponen (labuh, pandu, tambat, tunda, bm), Rp/call",
+            "default": {}
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "ship_unit",
+          "feasible",
+          "values"
+        ],
+        "title": "VoyageResult"
+      },
+      "VoyageSpec": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "awalan pesan galat/peringatan (Vesper: id flow)",
+            "default": "voyage"
+          },
+          "ship": {
+            "$ref": "#/components/schemas/Ship"
+          },
+          "ship_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShipType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "tipe kapal (regresi TCH); wajib untuk biaya"
+          },
+          "commodity": {
+            "$ref": "#/components/schemas/Commodity"
+          },
+          "cargo_form": {
+            "type": "string",
+            "title": "Cargo Form",
+            "description": "kode bentuk muatan (CC, CK, PK, GC, …)"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "inbound",
+              "outbound"
+            ],
+            "title": "Direction",
+            "description": "inbound = bongkar di terminal sendiri (asal = pelabuhan eksternal); outbound = muat"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "ton",
+              "TEU"
+            ],
+            "title": "Unit",
+            "description": "satuan volume demand"
+          },
+          "ship_unit": {
+            "type": "string",
+            "enum": [
+              "ton",
+              "TEU"
+            ],
+            "title": "Ship Unit",
+            "description": "satuan angkut kapal: TEU untuk bentuk muatan petikemas"
+          },
+          "demand": {
+            "items": {
+              "type": "number",
+              "minimum": 0.0
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Demand",
+            "description": "volume per tahun dalam satuan `unit`"
+          },
+          "route": {
+            "$ref": "#/components/schemas/Route",
+            "description": "leg rute; ujung terminal sendiri = 'KEK'"
+          },
+          "ports": {
+            "items": {
+              "$ref": "#/components/schemas/ExternalPort"
+            },
+            "type": "array",
+            "title": "Ports",
+            "description": "pelabuhan eksternal yang disinggahi rute"
+          },
+          "home": {
+            "$ref": "#/components/schemas/HomeEnd"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GlobalParams"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "parameter global (wajib; API dapat mengisinya dari base_case)"
+          },
+          "tariffs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TariffBook"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "buku tarif pelabuhan (wajib untuk biaya)"
+          },
+          "allowed_ship_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Ship Types",
+            "description": "tipe kapal yang boleh membawa bentuk muatan ini; kosong = tidak dicek"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ship",
+          "commodity",
+          "cargo_form",
+          "direction",
+          "unit",
+          "ship_unit",
+          "demand",
+          "route",
+          "ports"
+        ],
+        "title": "VoyageSpec",
+        "description": "Satu kapal × satu rute × satu muatan (+ tarif, BBM, TCH). Tahun = indeks `demand` (0 = tahun ke-1)."
       },
       "WatersideConditions": {
         "properties": {

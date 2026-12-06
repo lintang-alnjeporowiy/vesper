@@ -19,6 +19,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Literal, Protocol
 
 from ..domain.case import BathyPoint, KekTerminal, WatersideConditions
 
@@ -95,7 +96,20 @@ def governing(dims_by_year: Sequence[Sequence[float]]) -> list[float]:
     return out
 
 
-def depth_required(draft_m: float, w: WatersideConditions) -> float:
+class DepthRule(Protocol):
+    """Aturan kedalaman perlu (WatersideConditions kasus atau HomeEnd inti voyage, Tahap 14c)."""
+
+    @property
+    def depth_rule(self) -> Literal["factor", "margin"]: ...
+    @property
+    def depth_factor_of_draft(self) -> float: ...
+    @property
+    def depth_margin_m(self) -> float: ...
+    @property
+    def max_depth_m(self) -> float | None: ...
+
+
+def depth_required(draft_m: float, w: DepthRule) -> float:
     """`waterside.depth_req` — kedalaman perlu kapal penentu [m LWS] menurut `depth_rule`: faktor × T (K15: 1,5 T)
     atau T + margin. Tanpa kapal (T = 0) = 0."""
     if draft_m <= 0:

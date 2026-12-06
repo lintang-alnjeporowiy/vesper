@@ -193,6 +193,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/voyage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Voyage
+         * @description Inti voyage (Tahap 14c): rantai §5.1–5.4 satu kapal × satu rute × satu muatan tanpa kasus utuh — rumus yang
+         *     sama dengan /calculate. Fondasi aplikasi turunan (mis. freight calculator satu voyage).
+         */
+        post: operations["post_voyage_api_voyage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/optimize": {
         parameters: {
             query?: never;
@@ -1595,6 +1616,60 @@ export interface components {
             version: string;
             /** Modules */
             modules: string[];
+        };
+        /**
+         * HomeEnd
+         * @description Ujung terminal sendiri (Vesper: terminal KEK yang melayani bentuk muatan).
+         */
+        HomeEnd: {
+            /**
+             * Name
+             * @description nama untuk teks alasan gugur
+             * @default KEK
+             */
+            name: string;
+            /** @description alat B/M terminal (produktivitas per bentuk muatan); wajib untuk rantai pelayaran */
+            equipment?: components["schemas"]["Equipment"] | null;
+            /**
+             * N Equipment
+             * @description alat per tambatan yang melayani kapal (Vesper: dari rentang LOA, A10)
+             * @default 1
+             */
+            n_equipment: number;
+            /**
+             * Tariff Class
+             * @description kelas tarif jasa kepelabuhanan di terminal; kosong = TERSUS tanpa jasa kepelabuhanan
+             */
+            tariff_class?: string | null;
+            /**
+             * Berth Type
+             * @description jenis tambatan untuk tarif tambat
+             * @default beton
+             * @enum {string}
+             */
+            berth_type: "beton" | "dolphin";
+            /**
+             * Max Depth M
+             * @description batas kedalaman rencana; kapal dengan kedalaman perlu > batas gugur (kosong = tanpa batas)
+             */
+            max_depth_m?: number | null;
+            /**
+             * Depth Rule
+             * @description kedalaman perlu = faktor × T atau T + margin
+             * @default factor
+             * @enum {string}
+             */
+            depth_rule: "factor" | "margin";
+            /**
+             * Depth Factor Of Draft
+             * @default 1.5
+             */
+            depth_factor_of_draft: number;
+            /**
+             * Depth Margin M
+             * @default 1
+             */
+            depth_margin_m: number;
         };
         /** Horizon */
         Horizon: {
@@ -3310,6 +3385,121 @@ export interface components {
              */
             ratio: number;
         };
+        /** VoyageRequest */
+        VoyageRequest: {
+            /** @description satu kapal × satu rute × satu muatan (inti voyage, Tahap 14c) */
+            voyage: components["schemas"]["VoyageSpec"];
+            /**
+             * Base Case
+             * @description id kasus tersimpan (mis. k15-batam) untuk melengkapi yang kosong: params, tariffs, ship_type (dari kode tipe kapal), allowed_ship_types (matriks kompatibilitas)
+             */
+            base_case?: string | null;
+        };
+        /** VoyageResult */
+        VoyageResult: {
+            /** Label */
+            label: string;
+            /**
+             * Ship Unit
+             * @enum {string}
+             */
+            ship_unit: "ton" | "TEU";
+            /** Feasible */
+            feasible: boolean;
+            /**
+             * Reasons
+             * @description alasan gugur kelayakan
+             * @default []
+             */
+            reasons: string[];
+            /**
+             * Notes
+             * @description catatan data yang tidak menggugurkan
+             * @default []
+             */
+            notes: string[];
+            /**
+             * Values
+             * @description id variabel registry -> angka atau seri tahunan (indeks 0 = tahun ke-1)
+             */
+            values: {
+                [key: string]: number | number[];
+            };
+            /**
+             * Port Breakdown
+             * @description biaya pelabuhan per call per komponen (labuh, pandu, tambat, tunda, bm), Rp/call
+             * @default {}
+             */
+            port_breakdown: {
+                [key: string]: number[];
+            };
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
+        /**
+         * VoyageSpec
+         * @description Satu kapal × satu rute × satu muatan (+ tarif, BBM, TCH). Tahun = indeks `demand` (0 = tahun ke-1).
+         */
+        VoyageSpec: {
+            /**
+             * Label
+             * @description awalan pesan galat/peringatan (Vesper: id flow)
+             * @default voyage
+             */
+            label: string;
+            ship: components["schemas"]["Ship"];
+            /** @description tipe kapal (regresi TCH); wajib untuk biaya */
+            ship_type?: components["schemas"]["ShipType"] | null;
+            commodity: components["schemas"]["Commodity"];
+            /**
+             * Cargo Form
+             * @description kode bentuk muatan (CC, CK, PK, GC, …)
+             */
+            cargo_form: string;
+            /**
+             * Direction
+             * @description inbound = bongkar di terminal sendiri (asal = pelabuhan eksternal); outbound = muat
+             * @enum {string}
+             */
+            direction: "inbound" | "outbound";
+            /**
+             * Unit
+             * @description satuan volume demand
+             * @enum {string}
+             */
+            unit: "ton" | "TEU";
+            /**
+             * Ship Unit
+             * @description satuan angkut kapal: TEU untuk bentuk muatan petikemas
+             * @enum {string}
+             */
+            ship_unit: "ton" | "TEU";
+            /**
+             * Demand
+             * @description volume per tahun dalam satuan `unit`
+             */
+            demand: number[];
+            /** @description leg rute; ujung terminal sendiri = 'KEK' */
+            route: components["schemas"]["Route"];
+            /**
+             * Ports
+             * @description pelabuhan eksternal yang disinggahi rute
+             */
+            ports: components["schemas"]["ExternalPort"][];
+            home?: components["schemas"]["HomeEnd"];
+            /** @description parameter global (wajib; API dapat mengisinya dari base_case) */
+            params?: components["schemas"]["GlobalParams"] | null;
+            /** @description buku tarif pelabuhan (wajib untuk biaya) */
+            tariffs?: components["schemas"]["TariffBook"] | null;
+            /**
+             * Allowed Ship Types
+             * @description tipe kapal yang boleh membawa bentuk muatan ini; kosong = tidak dicek
+             */
+            allowed_ship_types?: string[] | null;
+        };
         /** WatersideConditions */
         WatersideConditions: {
             /**
@@ -3852,6 +4042,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompareResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_voyage_api_voyage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoyageRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoyageResult"];
                 };
             };
             /** @description Validation Error */

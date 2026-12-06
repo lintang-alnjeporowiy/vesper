@@ -13,8 +13,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from ..domain.case import CargoFlow, Case, Plan, Ship, teu_forms
-from . import agg, cargo, demand, invest, shipcost, storage, terminal, vessel, voyage, waterside
+from ..domain.case import KEK, CargoFlow, Case, Plan, Ship, teu_forms
+from . import agg, core, demand, invest, shipcost, storage, terminal, vessel, voyage, waterside
 
 Module = Literal["demand", "voyage", "shipcost", "terminal", "storage", "waterside", "invest", "agg"]
 MODULES: tuple[str, ...] = ("demand", "voyage", "shipcost", "terminal", "storage", "waterside", "invest", "agg")
@@ -59,7 +59,7 @@ TERMINAL_KEYED = {"terminal.n_berth", "terminal.bor", "terminal.berth_length", "
 STORAGE_FACILITY_VARS = {"cy": ("storage.cy", "storage.cy_slots"), "gc": ("storage.gc",),
                          "bulk": ("storage.bulk", "storage.bulk_area", "storage.silos"),
                          "liquid": ("storage.liquid", "storage.tanks")}
-PORT_PARTS = ("labuh", "pandu", "tambat", "tunda", "bm")
+PORT_PARTS = core.PORT_PARTS
 #: variabel perairan berkunci id terminal dan/atau `site` (alur & kolam bersama); `storage.trucks` berkunci id alat
 WATERSIDE_SITE = {"waterside.channel_width", "waterside.channel_length", "waterside.entrance_width",
                   "waterside.stopping_distance", "waterside.turning_basin", "waterside.turning_area",
@@ -215,151 +215,56 @@ def resolve_ships(case: Case, plan_id: str | None, override: dict[str, str] | No
 # ─── rantai per flow ────────────────────────────────────────────────────────────────────────────
 def _demand_side(case: Case, flow: CargoFlow, ship: Ship | None, series: list[float], unit: ShipUnit,
                  values: dict[str, dict[str, Value]], warnings: list[str]) -> tuple[float | None, list[float] | None]:
-    """§5.1 bagian bergantung kapal: NetMax, nBox, tonPerTEU, D dalam satuan kapal."""
-    t: float | None = None
-    if unit == "TEU":
-        cont = case.params.container
-        if ship is None:
-            warnings.append(f"{flow.id}: belum ada kapal terpilih; NetMax memakai payload kontainer saja")
-            nm = cont.max_net_t
-        else:
-            cap = vessel.teu_capacity(ship, case.params)
-            values.setdefault("vessel.teu_cap", {})[ship.id] = float(cap)
-            nm = cargo.net_max(cont, case.params, ship.dwt_t, cap)
-        if nm <= 0:
-            warnings.append(f"{flow.id}: NetMax ≤ 0 untuk kapal {ship.id if ship else '-'}; kapal tidak bisa membawa muatan per TEU")
-        values.setdefault("cargo.netmax", {})[flow.id] = nm
-        com = next(c for c in case.commodities if c.id == flow.commodity_id)
-        if com.packaging is not None:
-            values.setdefault("cargo.box_per_teu", {})[flow.id] = float(cargo.box_per_teu(cont, com.packaging, nm))
-        t = cargo.ton_per_teu(cont, com, nm)
-        values.setdefault("cargo.ton_per_teu", {})[flow.id] = t
-        if flow.unit == "ton" and t <= 0:
-            warnings.append(f"{flow.id}: tonPerTEU = 0; D_TEU tidak bisa dihitung")
-            return t, None
-    d = cargo.demand_unit(series, flow.unit, unit, t)
-    values.setdefault("cargo.demand_unit", {})[flow.id] = d
-    return t, d
+    """§5.1 bagian bergantung kapal (inti voyage `core.demand_side`): NetMax, nBox, tonPerTEU, D satuan kapal."""
+    com = next(c for c in case.commodities if c.id == flow.commodity_id)
+    ds = core.demand_side(flow.id, com, flow.unit, unit, ship, series, case.params)
+    warnings.extend(ds.warnings)
+    if ds.teu_cap is not None and ship is not None:
+        values.setdefault("vessel.teu_cap", {})[ship.id] = ds.teu_cap
+    for k, v in ds.values.items():
+        values.setdefault(k, {})[flow.id] = v
+    return ds.tpt, ds.d_unit
+
+
+def voyage_spec(case: Case, flow: CargoFlow, ship: Ship, equipment_id: str | None, unit: ShipUnit,
+                series: list[float] | None = None) -> core.VoyageSpec:
+    """Bentuk input inti voyage (Tahap 14c) dari kasus untuk satu flow × satu kapal × alat terminal KEK."""
+    term = voyage.terminal_of(case, flow)
+    equip = None
+    if equipment_id:
+        equip = next((e for e in case.equipment if e.id == equipment_id), None)
+        if equip is None:
+            raise voyage.VoyageError(f"{flow.id}: alat '{equipment_id}' tidak ada di kasus")
+    route = next(r for r in case.routes if r.id == flow.route_id)
+    kek = case.kek_site
+    w = kek.waterside
+    home = core.HomeEnd.model_construct(
+        name=KEK, equipment=equip, n_equipment=vessel.n_equipment(ship, case.equipment_rules, term.id),
+        tariff_class=kek.tariff_class if kek.port_charges == "tariff" and kek.tariff_class else None,
+        berth_type="beton", max_depth_m=w.max_depth_m, depth_rule=w.depth_rule,
+        depth_factor_of_draft=w.depth_factor_of_draft, depth_margin_m=w.depth_margin_m)
+    return core.VoyageSpec.model_construct(
+        label=flow.id, ship=ship, ship_type=next((t for t in case.ship_types if t.code == ship.ship_type), None),
+        commodity=next(c for c in case.commodities if c.id == flow.commodity_id), cargo_form=flow.cargo_form,
+        direction=flow.direction, unit=flow.unit, ship_unit=unit, demand=series or [], route=route,
+        ports=vessel.route_ports(case, flow), home=home, params=case.params, tariffs=case.tariffs,
+        allowed_ship_types=list(case.compatibility.get(flow.cargo_form, [])))
 
 
 def voyage_chain(case: Case, flow: CargoFlow, ship: Ship, equipment_id: str | None, d_unit: list[float],
                  unit: ShipUnit, tpt: float | None) -> dict[str, Value]:
-    """§5.2–5.3 untuk satu flow dengan satu kapal: nilai berkunci id registry. Tahun tanpa pelayaran = 0."""
-    p = case.params
-    term = voyage.terminal_of(case, flow)
+    """§5.2–5.3 untuk satu flow dengan satu kapal (inti voyage `core.voyage_values`). Tahun tanpa pelayaran = 0."""
     if not equipment_id:
-        raise voyage.VoyageError(f"{flow.id}: belum ada alat terpilih untuk terminal {term.id}")
-    equip = next((e for e in case.equipment if e.id == equipment_id), None)
-    if equip is None:
-        raise voyage.VoyageError(f"{flow.id}: alat '{equipment_id}' tidak ada di kasus")
-    port = voyage.external_port(case, flow)
-    route = next(r for r in case.routes if r.id == flow.route_id)
-    feas = vessel.feasibility(case, flow, ship)
-    com = next(c for c in case.commodities if c.id == flow.commodity_id)
-    pay = vessel.payload(ship, p, unit, com.density_t_m3, tpt if flow.unit == "ton" else None)
-    neq = vessel.n_equipment(ship, case.equipment_rules, term.id)
-    vb = vessel.ballast_speed(ship, p)
-    r_kek = voyage.kek_rate(equip, flow, unit, tpt, p)
-    r_ext = voyage.port_rate(port.productivity, unit, tpt, p)
-    tfix = voyage.t_fix(p)
-    tsea = voyage.t_sea(route, ship.speed_kn, vb)
-
-    keys = ("voyage.freq", "voyage.q", "voyage.t_port_kek", "voyage.t_port_ext", "voyage.t_port", "voyage.t_sea",
-            "voyage.rtd", "voyage.f_max", "voyage.n_ship", "voyage.utilization", "voyage.consumption")
-    s: dict[str, list[float]] = {k: [] for k in keys}
-    for d in d_unit:
-        f = voyage.freq(d, pay)
-        if f == 0:
-            for k in keys:
-                s[k].append(0.0)
-            continue
-        q = voyage.cargo_per_call(d, f, pay, p.cargo_per_call_mode)
-        tk = voyage.t_port_kek(q, r_kek, neq)
-        te = voyage.t_port_ext(q, r_ext)
-        rt = voyage.rtd(tsea, voyage.t_port(tk, te), tfix)
-        fm = voyage.f_max(p.commission_days, rt)
-        ns = voyage.n_ship(f, fm)
-        for k, v in (("voyage.freq", f), ("voyage.q", q), ("voyage.t_port_kek", tk), ("voyage.t_port_ext", te),
-                     ("voyage.t_port", tk + te), ("voyage.t_sea", tsea), ("voyage.rtd", rt), ("voyage.f_max", fm),
-                     ("voyage.n_ship", ns), ("voyage.utilization", voyage.utilization(f, ns, fm)),
-                     ("voyage.consumption", voyage.consumption_days(q, d))):
-            s[k].append(float(v))
-    out: dict[str, Value] = {
-        "vessel.payload": pay, "vessel.compatible": 1.0 if vessel.compatible(case, flow, ship) else 0.0,
-        "vessel.feasible": 1.0 if feas.ok else 0.0, "vessel.neq": float(neq), "vessel.ballast_speed": vb,
-        "voyage.t_fix": tfix,
-    }
-    out.update(s)
-    return out
+        raise voyage.VoyageError(f"{flow.id}: belum ada alat terpilih untuk terminal {voyage.terminal_of(case, flow).id}")
+    return core.voyage_values(voyage_spec(case, flow, ship, equipment_id, unit), d_unit, tpt)
 
 
 def cost_chain(case: Case, flow: CargoFlow, ship: Ship, ch: dict[str, Value], unit: ShipUnit,
                d_flow: list[float]) -> tuple[dict[str, Value], dict[str, list[float]]]:
-    """§5.4 untuk satu flow dengan satu kapal, dari hasil `voyage_chain` (`ch`). Mengembalikan nilai berkunci id
-    registry dan rincian biaya pelabuhan per call per komponen. `d_flow` = demand dalam satuan flow (A7)."""
-    p = case.params
-    ae = shipcost.ae_kw(ship, p)
-    s_me, s_ae = shipcost.sfoc(ship, p)
-    f_me, f_ae = shipcost.fuel_of(p, p.me_fuel), shipcost.fuel_of(p, p.ae_fuel)
-    stype = next(t for t in case.ship_types if t.code == ship.ship_type)
-    size = float(vessel.teu_capacity(ship, p)) if stype.size_basis == "teu" else ship.dwt_t
-    rate = shipcost.tch_rate(stype, size)
-    port = voyage.external_port(case, flow)
-    kek = case.kek_site
-    book = case.tariffs
-
-    keys = ("shipcost.fuel_me_l", "shipcost.fuel_ae_l", "shipcost.fuel_me", "shipcost.fuel_ae", "shipcost.voyage",
-            "shipcost.tch", "shipcost.port_call", "shipcost.port", "shipcost.total", "shipcost.unit")
-    s: dict[str, list[float]] = {k: [] for k in keys}
-    parts: dict[str, list[float]] = {k: [] for k in PORT_PARTS}
-
-    def col(k: str) -> list[float]:
-        v = ch[k]
-        assert isinstance(v, list)
-        return v
-
-    freq, q, tk, te, tsea, ns = (col(k) for k in ("voyage.freq", "voyage.q", "voyage.t_port_kek", "voyage.t_port_ext",
-                                                    "voyage.t_sea", "voyage.n_ship"))
-    tfix = ch["voyage.t_fix"]
-    assert isinstance(tfix, float)
-    for y, f in enumerate(freq):
-        if f == 0:
-            for k in keys:
-                s[k].append(0.0)
-            for k in PORT_PARTS:
-                parts[k].append(0.0)
-            continue
-        t_call = tk[y] + te[y] + tfix
-        me_l = shipcost.fuel_litres(ship.me_kw, s_me, p.mcr, tsea[y], t_call, p.fuel_share_me_sea, p.fuel_share_me_port,
-                                    f, f_me.density_kg_m3)
-        ae_l = shipcost.fuel_litres(ae, s_ae, p.mcr, tsea[y], t_call, p.fuel_share_ae_sea, p.fuel_share_ae_port, f,
-                                    f_ae.density_kg_m3)
-        esc = shipcost.escalation(p.shipping_escalation, y)
-        me_rp, ae_rp = shipcost.fuel_cost(me_l, f_me), shipcost.fuel_cost(ae_l, f_ae)
-        if p.escalate_fuel:
-            me_rp, ae_rp = me_rp * esc, ae_rp * esc
-        tch = shipcost.tch_cost(rate, p.usd_rate, p.commission_days, ns[y]) * (esc if p.escalate_tch else 1.0)
-        call = shipcost.ext_port_call(book, port, ship.gt, te[y], q[y], unit, p.usd_rate)
-        if kek.port_charges == "tariff" and kek.tariff_class:
-            k_call = shipcost.port_call_cost(book, kek.tariff_class, False, "beton", ship.gt, tk[y], q[y], unit,
-                                             p.usd_rate)
-            for k in PORT_PARTS:
-                setattr(call, k, getattr(call, k) + getattr(k_call, k))
-        if p.escalate_port and esc != 1.0:
-            for k in PORT_PARTS:
-                setattr(call, k, getattr(call, k) * esc)
-        port_yr = call.total * f
-        total = me_rp + ae_rp + tch + port_yr
-        for k, v in (("shipcost.fuel_me_l", me_l), ("shipcost.fuel_ae_l", ae_l), ("shipcost.fuel_me", me_rp),
-                     ("shipcost.fuel_ae", ae_rp), ("shipcost.voyage", me_rp + ae_rp), ("shipcost.tch", tch),
-                     ("shipcost.port_call", call.total), ("shipcost.port", port_yr), ("shipcost.total", total),
-                     ("shipcost.unit", shipcost.unit_cost(total, d_flow[y]))):
-            s[k].append(float(v))
-        for k in PORT_PARTS:
-            parts[k].append(float(getattr(call, k)))
-    out: dict[str, Value] = {"vessel.ae_kw": ae, "vessel.sfoc_me": s_me, "vessel.sfoc_ae": s_ae, "shipcost.tch_rate": rate}
-    out.update(s)
-    return out, parts
+    """§5.4 untuk satu flow dengan satu kapal, dari hasil `voyage_chain` (`ch`), lewat inti voyage `core.cost_values`.
+    Mengembalikan nilai berkunci id registry dan rincian biaya pelabuhan per call per komponen. `d_flow` = demand
+    dalam satuan flow (A7)."""
+    return core.cost_values(voyage_spec(case, flow, ship, None, unit), ch, d_flow)
 
 
 def terminal_chain(case: Case, chains: Chains) -> dict[str, dict[str, Value]]:
