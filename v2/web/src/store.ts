@@ -158,6 +158,9 @@ interface PlannerState {
   /** Tahap 13b: menu langkah sebagai panel di layar sempit (< 768 px). */
   navOpen: boolean
   setNavOpen: (v: boolean) => void
+  /** Tahap 16a: pop-up mode wizard (Kasus baru di layar 0 / tombol Wizard di bar atas). */
+  wizardOpen: boolean
+  setWizardOpen: (v: boolean) => void
   traceBack: () => void
   toggleTrace: () => void
   setDrawerTab: (t: DrawerTab) => void
@@ -213,6 +216,8 @@ export const usePlanner = create<PlannerState>((set, get) => ({
   traceOpen: typeof window === 'undefined' || window.innerWidth >= 1280,
   mapWide: false,
   navOpen: false,
+  wizardOpen: false,
+  setWizardOpen: (v) => set({ wizardOpen: v }),
   trace: { id: 'voyage.rtd', ctx: { flow: 'in.damai', ship: 'ship.aetos', year: 10 } },
   traceHistory: [],
   drawerTab: 'jejak',

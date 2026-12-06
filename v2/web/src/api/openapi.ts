@@ -197,6 +197,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/wizard/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Wizard Schema
+         * @description Tahap 16a: kolom per sheet inti (dari model, sama dengan template), Parameter langkah 1 + nilai acuan,
+         *     terminal acuan, pustaka kapal & alat gabungan kasus contoh (`cases/*.json`).
+         */
+        get: operations["get_wizard_schema_api_wizard_schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wizard/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Wizard Rows
+         * @description Isian wizard dari kasus (prefill kasus contoh / tombol Wizard dengan kasus aktif) — penulis template yang sama.
+         */
+        post: operations["post_wizard_rows_api_wizard_rows_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wizard/build": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Wizard Build
+         * @description Isian wizard → kasus lewat inti `read_book` (sama dengan import Excel); bila belum lengkap: pertanyaan
+         *     (wajib/disarankan, id `Sheet!kolom!baris`) dan galat per sheet/baris/kolom — dikembalikan 200, bukan 422.
+         */
+        post: operations["post_wizard_build_api_wizard_build_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wizard/solve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Wizard Solve
+         * @description Tahap 16b: langkah Solve — hitung rencana isian, optimasi MILP (opsi bawaan tanpa per mode & penjelasan), hitung
+         *     ulang rencana optimum; rangkuman KPI dari engine. Kasus hasil memuat rencana optimum sebagai plans[0].
+         */
+        post: operations["post_wizard_solve_api_wizard_solve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/calculate": {
         parameters: {
             query?: never;
@@ -2099,6 +2182,21 @@ export interface components {
              */
             laden: boolean;
         };
+        /** LibraryItem */
+        LibraryItem: {
+            /**
+             * Row
+             * @description baris siap pakai (kunci kolom template)
+             */
+            row: {
+                [key: string]: unknown;
+            };
+            /**
+             * Sources
+             * @description kasus contoh asal (id berkas)
+             */
+            sources: string[];
+        };
         /** LiquidStorageParams */
         LiquidStorageParams: {
             /**
@@ -3932,6 +4030,241 @@ export interface components {
              */
             pv: number;
         };
+        /** WizardBuild */
+        WizardBuild: {
+            /** @description isian wizard: baris per sheet template, Parameter, Parameter lanjutan */
+            rows: components["schemas"]["WizardRows"];
+            /**
+             * Answers
+             * @description jawaban pertanyaan non-sel (mis. plan!alat!<terminal>)
+             * @default {}
+             */
+            answers: {
+                [key: string]: unknown;
+            };
+        };
+        /** WizardBuildResult */
+        WizardBuildResult: {
+            case?: components["schemas"]["Case"] | null;
+            /**
+             * Questions
+             * @default []
+             */
+            questions: components["schemas"]["TemplateQuestion"][];
+            /**
+             * Issues
+             * @default []
+             */
+            issues: components["schemas"]["TemplateIssue"][];
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
+        /** WizardColumn */
+        WizardColumn: {
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "str" | "num" | "int" | "bool" | "list";
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /**
+             * Desc
+             * @default
+             */
+            desc: string;
+            /**
+             * Choices
+             * @description pilihan tetap (enum / daftar acuan)
+             */
+            choices?: string[] | null;
+            /**
+             * Ref
+             * @description pilihan dari sheet lain: 'Sheet!A' (id baris sheet itu)
+             */
+            ref?: string | null;
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+        };
+        /** WizardParam */
+        WizardParam: {
+            /** Path */
+            path: string;
+            /**
+             * Value
+             * @description nilai acuan
+             */
+            value: unknown;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /**
+             * Desc
+             * @default
+             */
+            desc: string;
+            /**
+             * Nullable
+             * @default true
+             */
+            nullable: boolean;
+            /** Choices */
+            choices?: string[] | null;
+        };
+        /** WizardPrefill */
+        WizardPrefill: {
+            /** @description kasus yang dijadikan isian awal wizard (kasus contoh / kasus aktif) */
+            case: components["schemas"]["Case"];
+        };
+        /**
+         * WizardRows
+         * @description Isian wizard: baris per sheet (kunci kolom template), Parameter & Parameter lanjutan (jalur → nilai).
+         */
+        WizardRows: {
+            /**
+             * Sheets
+             * @description nama sheet template → baris (kunci kolom → nilai sel)
+             * @default {}
+             */
+            sheets: {
+                [key: string]: {
+                    [key: string]: unknown;
+                }[];
+            };
+            /**
+             * Parameters
+             * @description sheet Parameter: jalur → nilai (kosong = nilai acuan)
+             * @default {}
+             */
+            parameters: {
+                [key: string]: unknown;
+            };
+            /**
+             * Advanced
+             * @description sheet Parameter lanjutan: jalur → nilai (selisih terhadap acuan)
+             * @default {}
+             */
+            advanced: {
+                [key: string]: unknown;
+            };
+        };
+        /** WizardSchema */
+        WizardSchema: {
+            /** Version */
+            version: string;
+            /**
+             * Base Id
+             * @description kasus acuan untuk bagian yang tidak diisi (terminal, batimetri, tarif, TCH, …)
+             */
+            base_id: string;
+            /** Sheets */
+            sheets: components["schemas"]["WizardSheet"][];
+            /**
+             * Steps
+             * @description langkah → sheet
+             */
+            steps: {
+                [key: string]: string[];
+            };
+            /** Parameters */
+            parameters: components["schemas"]["WizardParam"][];
+            /**
+             * Terminals
+             * @description terminal KEK acuan: id, name, cargo_forms
+             */
+            terminals: {
+                [key: string]: unknown;
+            }[];
+            /** Ships */
+            ships: components["schemas"]["LibraryItem"][];
+            /** Equipment */
+            equipment: components["schemas"]["LibraryItem"][];
+        };
+        /** WizardSheet */
+        WizardSheet: {
+            /** Sheet */
+            sheet: string;
+            /** Title */
+            title: string;
+            /**
+             * Core
+             * @description sheet inti (wajib berisi baris)
+             */
+            core: boolean;
+            /** Columns */
+            columns: components["schemas"]["WizardColumn"][];
+        };
+        /** WizardSolve */
+        WizardSolve: {
+            /** @description kasus hasil /wizard/build (plans[0] = rencana isian) */
+            case: components["schemas"]["Case"];
+            /**
+             * Time Limit
+             * @description batas waktu MILP, s (VPS 1 vCPU: 60 s cukup untuk K15)
+             * @default 60
+             */
+            time_limit: number;
+        };
+        /**
+         * WizardSolveResult
+         * @description Hasil langkah Solve wizard: semua angka dari engine (calculate, optimize_case, kpi_of).
+         */
+        WizardSolveResult: {
+            /** @description kasus dengan rencana optimum sebagai plans[0]; rencana isian tetap tersimpan sebagai plans[1] (None bila optimasi tidak menemukan rencana) */
+            case?: components["schemas"]["Case"] | null;
+            /**
+             * Status
+             * @description status pemecah MILP
+             */
+            status: string;
+            /**
+             * Proven
+             * @description optimum terbukti (status Optimal dan model eksak)
+             */
+            proven: boolean;
+            /** Seconds */
+            seconds: number;
+            /** @description rencana optimum (kapal per flow, alat per terminal, mode perairan) */
+            plan?: components["schemas"]["PlanOut"] | null;
+            /** @description KPI rencana optimum (scn.kpi) */
+            kpi?: components["schemas"]["Kpi"] | null;
+            /** @description KPI rencana isian wizard (None bila hasilnya belum lengkap) */
+            kpi_plan?: components["schemas"]["Kpi"] | null;
+            /**
+             * Plan Incomplete
+             * @description flow yang tidak terhitung pada rencana isian → alasan
+             * @default {}
+             */
+            plan_incomplete: {
+                [key: string]: string;
+            };
+            /**
+             * Bor End
+             * @description BOR tahun terakhir per terminal, rencana optimum
+             * @default {}
+             */
+            bor_end: {
+                [key: string]: number;
+            };
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+        };
         /** YardEquipment */
         YardEquipment: {
             /**
@@ -4276,6 +4609,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TemplateInvalid"];
+                };
+            };
+        };
+    };
+    get_wizard_schema_api_wizard_schema_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WizardSchema"];
+                };
+            };
+        };
+    };
+    post_wizard_rows_api_wizard_rows_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WizardPrefill"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WizardRows"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_wizard_build_api_wizard_build_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WizardBuild"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WizardBuildResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_wizard_solve_api_wizard_solve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WizardSolve"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WizardSolveResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

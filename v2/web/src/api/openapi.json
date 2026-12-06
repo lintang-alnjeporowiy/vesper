@@ -380,6 +380,154 @@
         }
       }
     },
+    "/api/wizard/schema": {
+      "get": {
+        "tags": [
+          "wizard"
+        ],
+        "summary": "Get Wizard Schema",
+        "description": "Tahap 16a: kolom per sheet inti (dari model, sama dengan template), Parameter langkah 1 + nilai acuan,\nterminal acuan, pustaka kapal & alat gabungan kasus contoh (`cases/*.json`).",
+        "operationId": "get_wizard_schema_api_wizard_schema_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WizardSchema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wizard/rows": {
+      "post": {
+        "tags": [
+          "wizard"
+        ],
+        "summary": "Post Wizard Rows",
+        "description": "Isian wizard dari kasus (prefill kasus contoh / tombol Wizard dengan kasus aktif) — penulis template yang sama.",
+        "operationId": "post_wizard_rows_api_wizard_rows_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WizardPrefill"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WizardRows"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wizard/build": {
+      "post": {
+        "tags": [
+          "wizard"
+        ],
+        "summary": "Post Wizard Build",
+        "description": "Isian wizard → kasus lewat inti `read_book` (sama dengan import Excel); bila belum lengkap: pertanyaan\n(wajib/disarankan, id `Sheet!kolom!baris`) dan galat per sheet/baris/kolom — dikembalikan 200, bukan 422.",
+        "operationId": "post_wizard_build_api_wizard_build_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WizardBuild"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WizardBuildResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wizard/solve": {
+      "post": {
+        "tags": [
+          "wizard"
+        ],
+        "summary": "Post Wizard Solve",
+        "description": "Tahap 16b: langkah Solve — hitung rencana isian, optimasi MILP (opsi bawaan tanpa per mode & penjelasan), hitung\nulang rencana optimum; rangkuman KPI dari engine. Kasus hasil memuat rencana optimum sebagai plans[0].",
+        "operationId": "post_wizard_solve_api_wizard_solve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WizardSolve"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WizardSolveResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/calculate": {
       "post": {
         "tags": [
@@ -4292,6 +4440,30 @@
           "laden"
         ],
         "title": "Leg"
+      },
+      "LibraryItem": {
+        "properties": {
+          "row": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Row",
+            "description": "baris siap pakai (kunci kolom template)"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "kasus contoh asal (id berkas)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row",
+          "sources"
+        ],
+        "title": "LibraryItem"
       },
       "LiquidStorageParams": {
         "properties": {
@@ -8362,6 +8534,449 @@
         ],
         "title": "WatersideOption",
         "description": "Satu opsi perairan (desain akhir horizon per terminal, harga satuan tahun dasar)."
+      },
+      "WizardBuild": {
+        "properties": {
+          "rows": {
+            "$ref": "#/components/schemas/WizardRows",
+            "description": "isian wizard: baris per sheet template, Parameter, Parameter lanjutan"
+          },
+          "answers": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Answers",
+            "description": "jawaban pertanyaan non-sel (mis. plan!alat!<terminal>)",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows"
+        ],
+        "title": "WizardBuild"
+      },
+      "WizardBuildResult": {
+        "properties": {
+          "case": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Case"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateQuestion"
+            },
+            "type": "array",
+            "title": "Questions",
+            "default": []
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateIssue"
+            },
+            "type": "array",
+            "title": "Issues",
+            "default": []
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "WizardBuildResult"
+      },
+      "WizardColumn": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "str",
+              "num",
+              "int",
+              "bool",
+              "list"
+            ],
+            "title": "Kind"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": ""
+          },
+          "desc": {
+            "type": "string",
+            "title": "Desc",
+            "default": ""
+          },
+          "choices": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choices",
+            "description": "pilihan tetap (enum / daftar acuan)"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref",
+            "description": "pilihan dari sheet lain: 'Sheet!A' (id baris sheet itu)"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "kind"
+        ],
+        "title": "WizardColumn"
+      },
+      "WizardParam": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "value": {
+            "title": "Value",
+            "description": "nilai acuan"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": ""
+          },
+          "desc": {
+            "type": "string",
+            "title": "Desc",
+            "default": ""
+          },
+          "nullable": {
+            "type": "boolean",
+            "title": "Nullable",
+            "default": true
+          },
+          "choices": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "value"
+        ],
+        "title": "WizardParam"
+      },
+      "WizardPrefill": {
+        "properties": {
+          "case": {
+            "$ref": "#/components/schemas/Case",
+            "description": "kasus yang dijadikan isian awal wizard (kasus contoh / kasus aktif)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case"
+        ],
+        "title": "WizardPrefill"
+      },
+      "WizardRows": {
+        "properties": {
+          "sheets": {
+            "additionalProperties": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Sheets",
+            "description": "nama sheet template → baris (kunci kolom → nilai sel)",
+            "default": {}
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Parameters",
+            "description": "sheet Parameter: jalur → nilai (kosong = nilai acuan)",
+            "default": {}
+          },
+          "advanced": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Advanced",
+            "description": "sheet Parameter lanjutan: jalur → nilai (selisih terhadap acuan)",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "title": "WizardRows",
+        "description": "Isian wizard: baris per sheet (kunci kolom template), Parameter & Parameter lanjutan (jalur → nilai)."
+      },
+      "WizardSchema": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "base_id": {
+            "type": "string",
+            "title": "Base Id",
+            "description": "kasus acuan untuk bagian yang tidak diisi (terminal, batimetri, tarif, TCH, …)"
+          },
+          "sheets": {
+            "items": {
+              "$ref": "#/components/schemas/WizardSheet"
+            },
+            "type": "array",
+            "title": "Sheets"
+          },
+          "steps": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Steps",
+            "description": "langkah → sheet"
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/WizardParam"
+            },
+            "type": "array",
+            "title": "Parameters"
+          },
+          "terminals": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Terminals",
+            "description": "terminal KEK acuan: id, name, cargo_forms"
+          },
+          "ships": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryItem"
+            },
+            "type": "array",
+            "title": "Ships"
+          },
+          "equipment": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryItem"
+            },
+            "type": "array",
+            "title": "Equipment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "base_id",
+          "sheets",
+          "steps",
+          "parameters",
+          "terminals",
+          "ships",
+          "equipment"
+        ],
+        "title": "WizardSchema"
+      },
+      "WizardSheet": {
+        "properties": {
+          "sheet": {
+            "type": "string",
+            "title": "Sheet"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "core": {
+            "type": "boolean",
+            "title": "Core",
+            "description": "sheet inti (wajib berisi baris)"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/WizardColumn"
+            },
+            "type": "array",
+            "title": "Columns"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sheet",
+          "title",
+          "core",
+          "columns"
+        ],
+        "title": "WizardSheet"
+      },
+      "WizardSolve": {
+        "properties": {
+          "case": {
+            "$ref": "#/components/schemas/Case",
+            "description": "kasus hasil /wizard/build (plans[0] = rencana isian)"
+          },
+          "time_limit": {
+            "type": "number",
+            "maximum": 300.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Time Limit",
+            "description": "batas waktu MILP, s (VPS 1 vCPU: 60 s cukup untuk K15)",
+            "default": 60.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "case"
+        ],
+        "title": "WizardSolve"
+      },
+      "WizardSolveResult": {
+        "properties": {
+          "case": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Case"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "kasus dengan rencana optimum sebagai plans[0]; rencana isian tetap tersimpan sebagai plans[1] (None bila optimasi tidak menemukan rencana)"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "status pemecah MILP"
+          },
+          "proven": {
+            "type": "boolean",
+            "title": "Proven",
+            "description": "optimum terbukti (status Optimal dan model eksak)"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "rencana optimum (kapal per flow, alat per terminal, mode perairan)"
+          },
+          "kpi": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Kpi"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "KPI rencana optimum (scn.kpi)"
+          },
+          "kpi_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Kpi"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "KPI rencana isian wizard (None bila hasilnya belum lengkap)"
+          },
+          "plan_incomplete": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Plan Incomplete",
+            "description": "flow yang tidak terhitung pada rencana isian → alasan",
+            "default": {}
+          },
+          "bor_end": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Bor End",
+            "description": "BOR tahun terakhir per terminal, rencana optimum",
+            "default": {}
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "proven",
+          "seconds"
+        ],
+        "title": "WizardSolveResult",
+        "description": "Hasil langkah Solve wizard: semua angka dari engine (calculate, optimize_case, kpi_of)."
       },
       "YardEquipment": {
         "properties": {

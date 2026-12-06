@@ -154,7 +154,7 @@ export default function S00Beranda() {
           <>
             <Button variant="tipis" onClick={() => void downloadTemplate()} disabled={tplBusy}>{tplBusy ? 'Menyiapkan…' : 'Unduh template Excel'}</Button>
             <Button onClick={() => fileRef.current?.click()}>Import file</Button>
-            <Button variant="utama" disabled>Kasus baru</Button>
+            <Button variant="utama" onClick={() => usePlanner.getState().setWizardOpen(true)}>Kasus baru</Button>
           </>
         }
       />

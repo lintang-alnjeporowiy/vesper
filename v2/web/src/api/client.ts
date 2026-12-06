@@ -1,5 +1,5 @@
 // Klien API FastAPI (Tahap 4). Dev: Vite mem-proxy /api → http://127.0.0.1:8000 (vite.config.ts).
-import type { CalcRequest, CalcResult, Case, CaseSummary, CompareRequest, Exercise, ExerciseKey, CompareResult, OptimizeRequest, OptimizeResult, ReportRequest, ScenarioRequest, ScenarioResponse, SensRequest, SensResponse, Summary, TemplateImport } from './case'
+import type { CalcRequest, CalcResult, Case, CaseSummary, CompareRequest, Exercise, ExerciseKey, WizardBuildResult, WizardRows, WizardSchema, WizardSolveResult, CompareResult, OptimizeRequest, OptimizeResult, ReportRequest, ScenarioRequest, ScenarioResponse, SensRequest, SensResponse, Summary, TemplateImport } from './case'
 
 export const API_BASE = '/api'
 
@@ -100,3 +100,17 @@ export const fetchExercise = (id: string) => call<Exercise>(`/cases/${encodeURIC
 /** Tahap 15: kunci jawaban satu bagian, dihitung engine dari kasus asli (Bagian B menjalankan optimasi). */
 export const fetchExerciseKey = (id: string, part: 'A' | 'B', signal?: AbortSignal) =>
   call<ExerciseKey>(`/cases/${encodeURIComponent(id)}/exercise/key?part=${part}`, { signal })
+
+/** Tahap 16a: skema wizard (kolom sheet inti dari model, Parameter langkah 1, pustaka kapal & alat). */
+export const fetchWizardSchema = () => call<WizardSchema>('/wizard/schema')
+
+/** Tahap 16a: isian wizard dari kasus (kasus contoh / kasus aktif). */
+export const postWizardRows = (c: Case) => call<WizardRows>('/wizard/rows', { method: 'POST', body: JSON.stringify({ case: c }) })
+
+/** Tahap 16a: isian wizard → kasus (inti yang sama dengan import Excel) atau pertanyaan/galat. */
+export const postWizardBuild = (rows: WizardRows, answers: Record<string, unknown>, signal?: AbortSignal) =>
+  call<WizardBuildResult>('/wizard/build', { method: 'POST', body: JSON.stringify({ rows, answers }), signal })
+
+/** Tahap 16b: langkah Solve wizard — hitung + optimasi MILP + rangkuman KPI (rencana optimum jadi plans[0]). */
+export const postWizardSolve = (c: Case, timeLimit: number, signal?: AbortSignal) =>
+  call<WizardSolveResult>('/wizard/solve', { method: 'POST', body: JSON.stringify({ case: c, time_limit: timeLimit }), signal })

@@ -33,6 +33,10 @@ from tpt_engine.report.trace import to_csv, trace_rows
 from tpt_engine.report.xlsx import workbook
 from tpt_engine.scenario.compare import ScenarioRequest, ScenarioResponse, evaluate_scenarios
 from tpt_engine.scenario.sensitivity import SensRequest, SensResponse, sensitivity
+from tpt_engine.template.wizard import WizardBuildResult, WizardRows, WizardSchema, WizardSolveResult, case_rows
+from tpt_engine.template.wizard import build as wizard_build
+from tpt_engine.template.wizard import schema as wizard_schema
+from tpt_engine.template.wizard import solve as wizard_solve
 from tpt_engine.template.workbook import (
     NeedsInput,
     TemplateError,
@@ -86,6 +90,20 @@ class VoyageRequest(BaseModel):
     base_case: str | None = Field(
         None, description="id kasus tersimpan (mis. k15-batam) untuk melengkapi yang kosong: params, tariffs, "
                           "ship_type (dari kode tipe kapal), allowed_ship_types (matriks kompatibilitas)")
+
+
+class WizardBuild(BaseModel):
+    rows: WizardRows = Field(description="isian wizard: baris per sheet template, Parameter, Parameter lanjutan")
+    answers: dict[str, Any] = Field({}, description="jawaban pertanyaan non-sel (mis. plan!alat!<terminal>)")
+
+
+class WizardPrefill(BaseModel):
+    case: Case = Field(description="kasus yang dijadikan isian awal wizard (kasus contoh / kasus aktif)")
+
+
+class WizardSolve(BaseModel):
+    case: Case = Field(description="kasus hasil /wizard/build (plans[0] = rencana isian)")
+    time_limit: float = Field(60.0, gt=0, le=300, description="batas waktu MILP, s (VPS 1 vCPU: 60 s cukup untuk K15)")
 
 
 class ReportRequest(BaseModel):
@@ -267,6 +285,50 @@ def _import(data: bytes, answers: dict[str, Any]) -> TemplateImport:
     except TemplateError as e:
         raise HTTPException(422, [i.model_dump() for i in e.issues]) from e
     return TemplateImport(case=case, warnings=warnings)
+
+
+_SCHEMA_CACHE: dict[tuple, WizardSchema] = {}
+
+
+@app.get("/api/wizard/schema", response_model=WizardSchema, tags=["wizard"])
+def get_wizard_schema() -> WizardSchema:
+    """Tahap 16a: kolom per sheet inti (dari model, sama dengan template), Parameter langkah 1 + nilai acuan,
+    terminal acuan, pustaka kapal & alat gabungan kasus contoh (`cases/*.json`)."""
+    files = _case_files()
+    key = tuple((p.name, p.stat().st_mtime) for p in [ACUAN, *files])
+    if key not in _SCHEMA_CACHE:
+        lib: dict[str, Case] = {}
+        for p in files:
+            try:
+                lib[p.stem] = load_case(p)
+            except (ValidationError, ValueError):
+                continue
+        _SCHEMA_CACHE.clear()
+        _SCHEMA_CACHE[key] = wizard_schema(_acuan(), lib)
+    return _SCHEMA_CACHE[key]
+
+
+@app.post("/api/wizard/rows", response_model=WizardRows, tags=["wizard"])
+def post_wizard_rows(req: WizardPrefill) -> WizardRows:
+    """Isian wizard dari kasus (prefill kasus contoh / tombol Wizard dengan kasus aktif) — penulis template yang sama."""
+    return case_rows(req.case, _acuan())
+
+
+@app.post("/api/wizard/build", response_model=WizardBuildResult, tags=["wizard"])
+def post_wizard_build(req: WizardBuild) -> WizardBuildResult:
+    """Isian wizard → kasus lewat inti `read_book` (sama dengan import Excel); bila belum lengkap: pertanyaan
+    (wajib/disarankan, id `Sheet!kolom!baris`) dan galat per sheet/baris/kolom — dikembalikan 200, bukan 422."""
+    return wizard_build(req.rows, _acuan(), req.answers)
+
+
+@app.post("/api/wizard/solve", response_model=WizardSolveResult, tags=["wizard"])
+def post_wizard_solve(req: WizardSolve) -> WizardSolveResult:
+    """Tahap 16b: langkah Solve — hitung rencana isian, optimasi MILP (opsi bawaan tanpa per mode & penjelasan), hitung
+    ulang rencana optimum; rangkuman KPI dari engine. Kasus hasil memuat rencana optimum sebagai plans[0]."""
+    try:
+        return wizard_solve(req.case, req.time_limit)
+    except (ValueError, KeyError) as e:
+        raise HTTPException(422, str(e)) from e
 
 
 @app.post("/api/calculate", response_model=CalcResult, tags=["calc"])

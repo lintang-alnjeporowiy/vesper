@@ -34,7 +34,6 @@ from typing import Any, Literal, get_args, get_origin
 from openpyxl import Workbook, load_workbook
 from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Font, PatternFill
-from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.worksheet import Worksheet
 from pydantic import BaseModel, Field, ValidationError
@@ -42,6 +41,8 @@ from pydantic import BaseModel, Field, ValidationError
 from ..domain import case as m
 from ..domain.case import Case, Override
 from ..scenario.overrides import KEYS, OverrideError, apply_overrides
+from .book import Book
+from .book import col_letter as get_column_letter
 
 TEMPLATE_VERSION = "vesper-template-2"
 OLD_VERSIONS = ("vesper-template-1",)
@@ -668,7 +669,7 @@ class _Rows:
     cols: dict[str, int] = field(default_factory=dict)
 
 
-def _read_table(ws: Worksheet, cols: list[Col], issues: list[TemplateIssue]) -> _Rows:
+def _read_table(ws: Any, cols: list[Col], issues: list[TemplateIssue]) -> _Rows:
     by_key = {c.key: c for c in cols}
     head = [c.value for c in ws[1]]
     out = _Rows(cols={str(h): j + 1 for j, h in enumerate(head) if h})
@@ -948,11 +949,20 @@ def read_template(data: bytes, base: Case, answers: dict[str, Any] | None = None
 
     Data kurang (Tahap 14b): `ask=True` → `NeedsInput` berisi pertanyaan (wajib & disarankan) bila ada yang belum
     dijawab; `answers` (id pertanyaan → nilai) diisikan ke sel sebelum dibaca. `ask=False` (skrip): yang wajib jadi
-    galat, yang disarankan memakai nilai usulan (dicatat di peringatan)."""
+    galat, yang disarankan memakai nilai usulan (dicatat di peringatan).
+
+    Tahap 16a: adapter xlsx — nilai sel disalin ke `Book` lalu dibaca inti `read_book` (sama dengan wizard)."""
     try:
         wb = load_workbook(io.BytesIO(data), data_only=True)
     except Exception as e:  # noqa: BLE001
         raise TemplateError([TemplateIssue(sheet="-", msg=f"bukan file Excel (.xlsx) yang bisa dibaca: {e}")]) from e
+    return read_book(Book.from_openpyxl(wb), base, answers, ask)
+
+
+def read_book(wb: Book, base: Case, answers: dict[str, Any] | None = None,
+              ask: bool = False) -> tuple[Case, list[str]]:
+    """Inti pembentuk kasus (Tahap 16a, SPEC §4.13): buku sel (sheet tabel inti + Parameter, opsional lain) → Case.
+    Dipakai import Excel (`read_template`) dan wizard (`wizard.build`); tanpa objek openpyxl."""
     version = wb[PETUNJUK]["B1"].value if PETUNJUK in wb.sheetnames else None
     if version in OLD_VERSIONS:
         raise TemplateError([TemplateIssue(sheet=PETUNJUK, row=1, column="B", msg=(
@@ -979,6 +989,7 @@ def read_template(data: bytes, base: Case, answers: dict[str, Any] | None = None
 
     issues: list[TemplateIssue] = []
     out = base.model_dump(mode="json")
+    out["meta"]["source_files"] = []  # Tahap 16a: berkas sumber acuan tidak ikut ke kasus dari template / wizard
     tables = read_tables(issues)
     qs = _questions(wb, tables, out, base, set(answers))
     plan_eq_q: list[TemplateQuestion] = []
@@ -1016,6 +1027,10 @@ def read_template(data: bytes, base: Case, answers: dict[str, Any] | None = None
     # tenant & komoditas dari sheet Tenant & muatan (+ sheet Komoditas opsional menimpa / menambah)
     if FLOW in tables:
         _tenants_commodities(tables, out, issues)
+        for it in tables[FLOW][1].items:  # Tahap 16a: mode volume kosong → disimpulkan dari kolom yang terisi
+            vol = it.get("volume")
+            if isinstance(vol, dict) and "mode" not in vol:
+                vol["mode"] = "ratio" if ("basis_flow_id" in vol or "ratio" in vol) else "independent"
 
     # rute bolak-balik & rencana
     if FLOW in tables and "Pelabuhan" in tables:
@@ -1113,6 +1128,9 @@ def read_template(data: bytes, base: Case, answers: dict[str, Any] | None = None
                 apply_overrides(out, [Override(path=path, mode="set", value=val)])
             except OverrideError as e:
                 issues.append(TemplateIssue(sheet=sheet, row=r, column="A", msg=str(e)))
+            except ValidationError as e:  # nilai berbentuk tak didukung (mis. daftar) → galat sel, bukan 500
+                issues.append(TemplateIssue(sheet=sheet, row=r, column="B", msg=f"{path}: nilai tidak valid "
+                                            f"({e.errors(include_url=False)[0]['msg']})"))
     if issues:
         raise TemplateError(issues)
     try:

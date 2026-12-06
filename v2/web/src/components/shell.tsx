@@ -72,6 +72,7 @@ export function Sidebar() {
           })}
         </div>
       ))}
+      <span className="pb-3 md:hidden"><Button size="sm" variant="tipis" onClick={() => { setNavOpen(false); usePlanner.getState().setWizardOpen(true) }}>Wizard kasus</Button></span>
       <span className="grow" />
       <div className="flex flex-col gap-1.5 px-2 pt-3 text-[13px] text-abu md:max-xl:hidden">
         <span className="flex items-center gap-2"><StatusDot kind="lengkap" />Input lengkap</span>
@@ -185,6 +186,7 @@ export function TopBar() {
           {optim.status === 'running' ? 'Mengoptimasi…' : <><span className="max-lg:hidden">Jalankan </span>optimasi</>}
         </Button>
       </span>
+      <span className="hidden md:contents"><Button variant="tipis" onClick={() => usePlanner.getState().setWizardOpen(true)}>Wizard</Button></span>
       <span id="tombol-jejak" className="contents"><Button variant="tipis" onClick={toggleTrace}>{traceOpen ? 'Tutup laci' : 'ƒx Jejak'}</Button></span>
     </header>
   )
