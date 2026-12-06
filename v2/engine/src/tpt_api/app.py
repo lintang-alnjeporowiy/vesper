@@ -7,6 +7,8 @@ Skema OpenAPI → `web/src/api/openapi.ts` lewat `tools/export_openapi.py` + `np
 
 from __future__ import annotations
 
+import base64
+import binascii
 import os
 import re
 from datetime import date
@@ -26,7 +28,14 @@ from tpt_engine.report.trace import to_csv, trace_rows
 from tpt_engine.report.xlsx import workbook
 from tpt_engine.scenario.compare import ScenarioRequest, ScenarioResponse, evaluate_scenarios
 from tpt_engine.scenario.sensitivity import SensRequest, SensResponse, sensitivity
-from tpt_engine.template.workbook import TemplateError, TemplateIssue, read_template, write_template
+from tpt_engine.template.workbook import (
+    NeedsInput,
+    TemplateError,
+    TemplateIssue,
+    TemplateQuestion,
+    read_template,
+    write_template,
+)
 
 CASES_DIR = Path(os.environ.get("TPT_CASES_DIR") or Path(__file__).resolve().parents[3] / "cases")
 #: kasus acuan template Excel (bagian yang tidak ada di template: tarif, TCH, aturan alat, penyimpanan, harga satuan)
@@ -79,8 +88,15 @@ class TemplateExport(BaseModel):
 
 
 class TemplateImport(BaseModel):
-    case: Case
+    case: Case | None = Field(None, description="kasus tervalidasi; None bila masih ada pertanyaan")
+    questions: list[TemplateQuestion] = Field(
+        [], description="Tahap 14b: data yang perlu dilengkapi (wajib / disarankan); jawab lewat /template/resolve")
     warnings: list[str] = []
+
+
+class TemplateResolve(BaseModel):
+    file_b64: str = Field(description="isi file template .xlsx (base64)")
+    answers: dict[str, Any] = Field({}, description="id pertanyaan → jawaban (nilai sel / pilihan)")
 
 
 class TemplateInvalid(BaseModel):
@@ -189,9 +205,26 @@ def post_template_export(req: TemplateExport) -> Response:
                                                                                          "format": "binary"}}}}},
           responses={422: {"model": TemplateInvalid, "description": "galat per sheet / baris / kolom"}})
 async def post_template_import(request: Request) -> TemplateImport:
-    """Template Excel terisi (isi file sebagai body) → Case tervalidasi + peringatan."""
+    """Template Excel terisi (isi file sebagai body) → Case tervalidasi, atau daftar pertanyaan data kurang."""
+    return _import(await request.body(), {})
+
+
+@app.post("/api/template/resolve", response_model=TemplateImport, tags=["template"],
+          responses={422: {"model": TemplateInvalid, "description": "galat per sheet / baris / kolom"}})
+def post_template_resolve(req: TemplateResolve) -> TemplateImport:
+    """Template + jawaban pertanyaan (Tahap 14b) → Case, atau pertanyaan yang masih tersisa."""
     try:
-        case, warnings = read_template(await request.body(), _acuan())
+        data = base64.b64decode(req.file_b64, validate=True)
+    except (ValueError, binascii.Error) as e:
+        raise HTTPException(422, [TemplateIssue(sheet="-", msg=f"file_b64 bukan base64: {e}").model_dump()]) from e
+    return _import(data, req.answers)
+
+
+def _import(data: bytes, answers: dict[str, Any]) -> TemplateImport:
+    try:
+        case, warnings = read_template(data, _acuan(), answers=answers, ask=True)
+    except NeedsInput as q:
+        return TemplateImport(questions=q.questions, warnings=q.warnings)
     except TemplateError as e:
         raise HTTPException(422, [i.model_dump() for i in e.issues]) from e
     return TemplateImport(case=case, warnings=warnings)

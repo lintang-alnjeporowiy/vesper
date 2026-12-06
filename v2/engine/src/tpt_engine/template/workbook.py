@@ -1,4 +1,13 @@
-"""Template Excel standar Vesper (Tahap 12a, SPEC §4.11).
+"""Template Excel standar Vesper (Tahap 12a; versi 2 Tahap 14b, SPEC §4.11).
+
+Versi 2 (keputusan pengguna 2026-12-05): 4 sheet inti — `Tenant & muatan` (satu baris = satu flow; tenant & komoditas
+dibentuk dari namanya), `Pelabuhan`, `Kapal`, `Alat BM` — + sheet `Parameter` (kunci–nilai, semua bernilai bawaan).
+Sheet lain opsional; kosong / tidak ada = acuan (Terminal KEK, Batimetri, Fase, Tarif, TCH) atau tidak ada (Komoditas,
+Asumsi). Import bertanya: sel kosong yang wajib atau yang punya nilai usulan dikumpulkan sebagai `TemplateQuestion`
+(`read_template(..., ask=True)` → `NeedsInput`); jawaban (`answers`, id → nilai) diisikan ke sel lalu dibaca ulang.
+Versi 1 ditolak (keputusan pengguna: ganti total).
+
+Catatan versi 1 (Tahap 12a):
 
 Keputusan pengguna (2026-11-29): format input Excel yang sama untuk semua kelompok, sederhana — bukan pemetaan sel
 per workbook mahasiswa. Sheet tabel (satu baris = satu elemen) untuk data yang biasanya berbeda per kasus: fase,
@@ -16,6 +25,7 @@ nya sama (refs Excel tidak ikut).
 from __future__ import annotations
 
 import io
+import re
 import types
 import typing
 from dataclasses import dataclass, field
@@ -27,16 +37,18 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.worksheet import Worksheet
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from ..domain import case as m
 from ..domain.case import Case, Override
 from ..scenario.overrides import KEYS, OverrideError, apply_overrides
 
-TEMPLATE_VERSION = "vesper-template-1"
+TEMPLATE_VERSION = "vesper-template-2"
+OLD_VERSIONS = ("vesper-template-1",)
 KEK = "KEK"
 FIRST_ROW = 3
-PETUNJUK, KASUS, LANJUTAN, DAFTAR = "Petunjuk", "Kasus", "Parameter lanjutan", "Daftar"
+PETUNJUK, KASUS, LANJUTAN, DAFTAR = "Petunjuk", "Parameter", "Parameter lanjutan", "Daftar"
+FLOW = "Tenant & muatan"
 HEAD = PatternFill("solid", fgColor="EDEDED")
 INPUT = PatternFill("solid", fgColor="EAF6F8")
 GREY = Font(italic=True, color="666666", size=9)
@@ -44,8 +56,16 @@ GREY = Font(italic=True, color="666666", size=9)
 KASUS_SECTIONS = ("meta", "horizon", "params", "kek_site", "storage")
 #: tabel yang tetap diisi dari acuan pada template kosong (fase PM 51/2015 berlaku umum)
 PREFILL = {"Fase"}
-#: tabel yang wajib berisi minimal satu baris
-NONEMPTY = ("Fase", "Tenant", "Komoditas", "Muatan", "Pelabuhan", "Kapal", "Alat BM", "Terminal KEK")
+#: sheet inti: wajib ada dan berisi minimal satu baris (Tahap 14b)
+CORE = (FLOW, "Pelabuhan", "Kapal", "Alat BM")
+NONEMPTY = CORE
+#: sheet opsional yang kosong / tidak ada memakai acuan; Komoditas & Asumsi kosong = tidak ada
+ACUAN_IF_EMPTY = ("Terminal KEK", "Batimetri", "Fase")
+#: kolom tambahan sheet Tenant & muatan (tenant & komoditas dibentuk dari nama; id boleh kosong)
+FLOW_TENANT = ("tenant.name", "tenant.sector")
+FLOW_COMMODITY = ("commodity.name", "commodity.density_t_m3", "commodity.stowage_factor_m3_t")
+EXTRA_KEYS = {"port_id", "kapal_rencana", "kapal_per_fase", "alat_rencana", "jarak_nm", "max_per_berth",
+              *FLOW_TENANT, *FLOW_COMMODITY}
 
 
 class TemplateIssue(BaseModel):
@@ -85,33 +105,43 @@ class Table:
     drop: set[str] = field(default_factory=set)
     extra: list[Col] = field(default_factory=list)
     refs: dict[str, str] = field(default_factory=dict)
+    optional_cols: set[str] = field(default_factory=set)  # kolom model yang boleh kosong di template (diisi otomatis)
 
 
 TABLES: list[Table] = [
-    Table("Fase", ("horizon", "phases"), m.Phase, "Tahap horizon (urut tahun mulai); kolom rangkuman per fase"),
-    Table("Tenant", ("tenants",), m.Tenant, "Tenant kawasan"),
-    Table("Komoditas", ("commodities",), m.Commodity, "Komoditas; kemasan (packaging.*) untuk muatan petikemas",
-          refs={"cargo_form": "bentuk_muatan"}),
-    Table("Muatan", ("flows",), m.CargoFlow, "Aliran muatan per tenant & arah; volume independen (start_year, initial, "
-          "maximum, growth_rate) atau rasio flow lain (basis_flow_id, ratio)", drop={"route_id"},
-          extra=[Col("port_id", desc="pelabuhan asal (inbound) / tujuan (outbound); rute bolak-balik dibuat otomatis",
+    Table(FLOW, ("flows",), m.CargoFlow,
+          "Satu baris = satu aliran muatan: tenant, komoditas, arah, pelabuhan asal/tujuan, volume (independen: "
+          "start_year, initial, maximum, growth_rate; atau rasio flow lain: basis_flow_id, ratio), kapal rencana",
+          drop={"route_id"}, optional_cols={"tenant_id", "commodity_id"},
+          extra=[Col("tenant.name", desc="nama tenant (tenant dibentuk dari nama ini)", required=True),
+                 Col("tenant.sector", desc="sektor tenant (opsional)"),
+                 Col("commodity.name", desc="nama komoditas (komoditas dibentuk dari nama ini)", required=True),
+                 Col("commodity.density_t_m3", "num", "t/m³", "massa jenis komoditas (curah / GC: payload volume & "
+                     "penyimpanan)"),
+                 Col("commodity.stowage_factor_m3_t", "num", "m³/t", "stowage factor (opsional, ganti massa jenis)"),
+                 Col("port_id", desc="pelabuhan asal (inbound) / tujuan (outbound); rute bolak-balik dibuat otomatis",
                      ref="Pelabuhan!A", required=True),
-                 Col("kapal_rencana", desc="kapal rencana (plans[0]) untuk seluruh horizon", ref="Kapal!A"),
+                 Col("kapal_rencana", desc="kapal rencana (plans[0]) untuk seluruh horizon; kosong = dipilih optimizer",
+                     ref="Kapal!A"),
                  Col("kapal_per_fase", "list", desc="opsi: kapal per fase dipisah ';' (menggantikan kapal_rencana)")],
-          refs={"tenant_id": "Tenant!A", "commodity_id": "Komoditas!A", "cargo_form": "bentuk_muatan",
-                "volume.basis_flow_id": "Muatan!A"}),
+          refs={"cargo_form": "bentuk_muatan", "volume.basis_flow_id": f"'{FLOW}'!A"}),
     Table("Pelabuhan", ("ports",), m.ExternalPort, "Pelabuhan asal/tujuan; jarak ke KEK (NM) membentuk rute bolak-balik",
           extra=[Col("jarak_nm", "num", "NM", "jarak pelabuhan ↔ KEK", required=True)],
           refs={"tariff_class": "kelas_tarif"}),
     Table("Kapal", ("ships",), m.Ship, "Kandidat kapal", refs={"ship_type": "tipe_kapal"}),
     Table("Alat BM", ("equipment",), m.Equipment, "Alat bongkar muat KEK; productivity.<bentuk>.* per bentuk muatan",
           refs={"terminal_id": "Terminal KEK!A"}),
-    Table("Terminal KEK", ("kek_site", "terminals"), m.KekTerminal, "Terminal/dermaga di KEK",
+    # ── opsional ──
+    Table("Komoditas", ("commodities",), m.Commodity, "OPSIONAL: rincian komoditas (kemasan petikemas packaging.*, "
+          "catatan); baris dengan id sama menimpa nilai dari sheet Tenant & muatan", refs={"cargo_form": "bentuk_muatan"}),
+    Table("Terminal KEK", ("kek_site", "terminals"), m.KekTerminal, "OPSIONAL (kosong = acuan): terminal/dermaga KEK",
           extra=[Col("alat_rencana", desc="alat B/M rencana (plans[0])", ref="Alat BM!A"),
                  Col("max_per_berth", "int", "unit", "batas alat B/M per tambatan (equipment_rules.max_per_berth)")],
           refs={"berth_price_key": "harga_satuan"}),
-    Table("Batimetri", ("kek_site", "bathymetry"), m.BathyPoint, "Profil kedalaman tegak lurus pantai di tapak KEK"),
-    Table("Asumsi", ("assumptions",), m.Assumption, "Asumsi & celah data kasus"),
+    Table("Batimetri", ("kek_site", "bathymetry"), m.BathyPoint, "OPSIONAL (kosong = acuan): profil kedalaman tegak "
+          "lurus pantai di tapak KEK"),
+    Table("Fase", ("horizon", "phases"), m.Phase, "OPSIONAL (kosong = acuan): tahap horizon (urut tahun mulai)"),
+    Table("Asumsi", ("assumptions",), m.Assumption, "OPSIONAL: asumsi & celah data kasus"),
 ]
 
 #: sheet opsional titik tarif charter (Tahap 12b): baris = satu titik `ship_types[tipe].tch_points`; tipe kapal yang
@@ -224,6 +254,8 @@ def table_columns(t: Table, forms: list[str]) -> list[Col]:
     cols = [c for c in columns(t.model, forms) if c.key not in t.drop]
     for c in cols:
         c.ref = t.refs.get(c.key, c.ref)
+        if c.key in t.optional_cols:
+            c.required = False
     return cols[:1] + t.extra + cols[1:] if t.extra and cols and cols[0].key == "id" else cols + t.extra
 
 
@@ -424,13 +456,15 @@ def _petunjuk(ws: Worksheet, base: Case, warnings: list[str], filled: bool) -> N
     ws["A3"] = "Template input Vesper — satu file = satu kasus"
     ws["A3"].font = Font(bold=True, size=14)
     lines = [
-        "Sheet tabel (Fase … Asumsi): baris 1 = kunci kolom (jangan diubah), baris 2 = satuan & keterangan, data mulai "
-        "baris 3; satu baris = satu elemen. Sel kosong = tidak diisi (nilai bawaan / tidak ada).",
-        "Id (kolom id) dipakai sebagai rujukan antar-sheet: Muatan.tenant_id → Tenant, Muatan.port_id → Pelabuhan, "
-        "Muatan.kapal_rencana → Kapal, Alat BM.terminal_id → Terminal KEK. Daftar pilihan muncul di sel.",
+        "Isi 4 sheet inti: Tenant & muatan (satu baris = satu aliran muatan), Pelabuhan, Kapal, Alat BM. Sheet "
+        "Parameter sudah berisi nilai bawaan — ubah bila perlu. Sheet lain opsional (kosong = nilai acuan).",
+        "Baris 1 = kunci kolom (jangan diubah), baris 2 = satuan & keterangan, data mulai baris 3. Sel kosong yang wajib "
+        "atau punya nilai usulan akan DITANYAKAN saat import (tidak langsung ditolak).",
+        "Tenant & komoditas dibentuk dari nama di sheet Tenant & muatan (id boleh kosong). Rujukan antar-sheet memakai "
+        "id: port_id → Pelabuhan, kapal_rencana → Kapal, Alat BM.terminal_id → terminal KEK. Daftar pilihan muncul di sel.",
         "Rute dibuat otomatis: bolak-balik KEK ↔ pelabuhan (jarak_nm di sheet Pelabuhan); bermuatan ke KEK untuk "
         "inbound, dari KEK untuk outbound.",
-        "Sheet Kasus: kolom nilai saja yang diisi (jalur = field kasus). Kosong = tidak ada (hanya untuk field opsional).",
+        "Sheet Parameter: kolom nilai saja yang diisi (jalur = field kasus). Kosong = tidak ada (field opsional saja).",
         "Sheet TCH (opsional): titik tarif charter per tipe kapal untuk regresi TCH; tipe kapal yang muncul di sheet "
         "menggantikan titik acuan tipe itu, tipe lain (atau sheet kosong) memakai acuan.",
         "Sheet Tarif & Tarif tunda (opsional): buku tarif jasa kepelabuhanan — satu baris per kelas tarif (kode bebas, "
@@ -441,7 +475,8 @@ def _petunjuk(ws: Worksheet, base: Case, warnings: list[str], filled: bool) -> N
         "investasi. Ubah lewat sheet 'Parameter lanjutan' (jalur | nilai), mis. tariffs.classes[utama].labuh_domestic_"
         "rp_per_gt atau unit_prices[dermaga_mp].price_rp. Kode yang boleh dipakai ada di sheet Daftar.",
         "Skenario dan rencana selain rencana utama tidak ada di template — simpan sebagai file kasus JSON.",
-        "Import: layar 0 Vesper → Import file (.xlsx). Galat dilaporkan per sheet, baris, dan kolom.",
+        "Import: layar 0 Vesper → Import file (.xlsx). Data kurang ditanyakan di dialog; galat format dilaporkan per "
+        "sheet, baris, dan kolom.",
     ]
     for i, t in enumerate(lines, 5):
         ws.cell(i, 1, f"{i - 4}. {t}").alignment = Alignment(wrap_text=True, vertical="top")
@@ -469,6 +504,11 @@ def write_template(base: Case, case: Case | None = None) -> tuple[bytes, list[st
     # sheet tabel
     plan = src.plans[0] if src.plans else None
     port_of_flow, dist = _routes_out(src, warnings) if case else ({}, {})
+    tenants = {t["id"]: t for t in data["tenants"]}
+    coms = {c["id"]: c for c in data["commodities"]}
+    if case is not None:
+        used_t = {f["tenant_id"] for f in data["flows"]}
+        warnings += [f"tenant {t}: tidak dipakai flow mana pun — tidak terwakili template" for t in tenants if t not in used_t]
     for t in TABLES:
         sh = wb.create_sheet(t.sheet)
         cols = table_columns(t, forms)
@@ -486,9 +526,17 @@ def write_template(base: Case, case: Case | None = None) -> tuple[bytes, list[st
         sh.freeze_panes = f"B{FIRST_ROW}"
         if case is None and t.sheet not in PREFILL:
             continue
-        for i, item in enumerate(_at(data, t.path)):
+        items = _at(data, t.path)
+        if t.sheet == "Komoditas":  # hanya yang tidak terwakili sheet Tenant & muatan
+            used_c = {f["commodity_id"] for f in data["flows"]}
+            items = [c for c in items if c["id"] not in used_c or c.get("packaging") or c.get("note")]
+        for i, item in enumerate(items):
             for j, c in enumerate(cols, 1):
-                if c.key == "port_id":
+                if c.key in FLOW_TENANT:
+                    v = _get(tenants.get(item["tenant_id"], {}), c.key.split(".", 1)[1])
+                elif c.key in FLOW_COMMODITY:
+                    v = _get(coms.get(item["commodity_id"], {}), c.key.split(".", 1)[1])
+                elif c.key == "port_id":
                     v = port_of_flow.get(item["id"])
                 elif c.key == "kapal_rencana":
                     v = plan.ship_by_flow.get(item["id"]) if plan and item["id"] not in plan.ship_by_flow_phase else None
@@ -628,7 +676,7 @@ def _read_table(ws: Worksheet, cols: list[Col], issues: list[TemplateIssue]) -> 
         if h not in by_key:
             issues.append(TemplateIssue(sheet=ws.title, row=1, column=get_column_letter(out.cols[h]),
                                         msg=f"kolom '{h}' tidak dikenal (kepala kolom jangan diubah)"))
-    extra_keys = {"port_id", "kapal_rencana", "kapal_per_fase", "alat_rencana", "jarak_nm", "max_per_berth"}
+    extra_keys = EXTRA_KEYS
     for r, row in enumerate(ws.iter_rows(min_row=FIRST_ROW, values_only=True), FIRST_ROW):
         if all(v is None or (isinstance(v, str) and not v.strip()) for v in row):
             continue
@@ -658,61 +706,336 @@ def _prune(d: dict) -> dict:
 def is_template(data: bytes) -> bool:
     try:
         wb = load_workbook(io.BytesIO(data), read_only=True)
-        return PETUNJUK in wb.sheetnames and wb[PETUNJUK]["B1"].value == TEMPLATE_VERSION
+        return PETUNJUK in wb.sheetnames and wb[PETUNJUK]["B1"].value in (TEMPLATE_VERSION, *OLD_VERSIONS)
     except Exception:  # noqa: BLE001 — bukan xlsx
         return False
 
 
-def read_template(data: bytes, base: Case) -> tuple[Case, list[str]]:
-    """Template terisi → Case (divalidasi). Galat → `TemplateError` dengan sheet/baris/kolom."""
+def _tenants_commodities(tables: dict, out: dict, issues: list[TemplateIssue]) -> None:
+    """Tenant & komoditas dibentuk dari nama di sheet Tenant & muatan; sheet Komoditas (opsional) menimpa per id."""
+    _, rows, _ = tables[FLOW]
+    letter = {k: get_column_letter(j) for k, j in rows.cols.items()}
+    tenants: dict[str, dict] = {}
+    coms: dict[str, dict] = {}
+
+    def merge(store: dict[str, dict], new: dict, r: int, what: str) -> None:
+        old = store.get(new["id"])
+        if old is None:
+            store[new["id"]] = new
+            return
+        for k, v in new.items():
+            if k in old and old[k] != v:
+                issues.append(TemplateIssue(sheet=FLOW, row=r, column=letter.get(f"{what}.{k}") or letter.get(f"{what}_id"),
+                                            msg=f"{what} '{new['id']}': {k} berbeda dengan baris sebelumnya "
+                                                f"({old[k]!r} vs {v!r})"))
+            old.setdefault(k, v)
+
+    for it, ex, r in zip(rows.items, rows.extra, rows.excel_rows, strict=True):
+        tname = ex.get("tenant.name") or it.get("tenant_id")
+        if tname is not None:
+            tid = str(it.get("tenant_id") or _slug(tname))
+            it["tenant_id"] = tid
+            t = {"id": tid, "name": str(tname)}
+            if ex.get("tenant.sector"):
+                t["sector"] = ex["tenant.sector"]
+            merge(tenants, t, r, "tenant")
+        cname = ex.get("commodity.name") or it.get("commodity_id")
+        if cname is not None:
+            cid = str(it.get("commodity_id") or _slug(cname))
+            it["commodity_id"] = cid
+            c = {"id": cid, "name": str(cname), "cargo_form": it.get("cargo_form")}
+            for k in ("density_t_m3", "stowage_factor_m3_t"):
+                if ex.get(f"commodity.{k}") is not None:
+                    c[k] = ex[f"commodity.{k}"]
+            merge(coms, c, r, "commodity")
+    if "Komoditas" in tables:  # dicocokkan lewat id, atau lewat nama bila id di sheet Tenant & muatan dikosongkan
+        by_name = {c["name"]: k for k, c in coms.items()}
+        for it in tables["Komoditas"][1].items:
+            key = it.get("id") if it.get("id") in coms else by_name.get(it.get("name")) or it.get("id")
+            if key:
+                coms[key] = {**coms.get(key, {}), **it, "id": key}
+    out["tenants"] = list(tenants.values())
+    out["commodities"] = list(coms.values())
+
+
+def _used_terminals(tables: dict, out: dict) -> list[str]:
+    trow = tables["Terminal KEK"][1].items if "Terminal KEK" in tables and tables["Terminal KEK"][1].items else None
+    terms = trow if trow is not None else out["kek_site"]["terminals"]
+    forms = {it.get("cargo_form") for it in tables[FLOW][1].items} if FLOW in tables else set()
+    return [str(t.get("id")) for t in terms if set(t.get("cargo_forms") or []) & forms]
+
+
+def _plan_equipment(tables: dict, out: dict, base: Case, rest: dict[str, Any]) -> dict[str, str]:
+    """Alat rencana per terminal: sheet Terminal KEK, bila kosong rencana acuan yang alatnya ada di sheet Alat BM;
+    jawaban `plan!alat!<terminal>` menimpa."""
+    eq = {it["id"] for it in (tables["Alat BM"][1].items if "Alat BM" in tables else []) if it.get("id")}
+    tk = tables.get("Terminal KEK")
+    if tk is not None and tk[1].items:
+        plan = {it["id"]: ex["alat_rencana"] for it, ex in zip(tk[1].items, tk[1].extra, strict=True)
+                if ex.get("alat_rencana") and "id" in it}
+    else:
+        plan = {t: e for t, e in (base.plans[0].equipment_by_terminal if base.plans else {}).items() if e in eq}
+    for k, v in rest.items():
+        if k.startswith("plan!alat!") and v:
+            plan[k.split("!", 2)[2]] = str(v)
+    return plan
+
+
+def _equipment_questions(tables: dict, out: dict, base: Case, rest: dict[str, Any]) -> list[TemplateQuestion]:
+    plan = _plan_equipment(tables, out, base, rest)
+    rows = tables["Alat BM"][1].items if "Alat BM" in tables else []
+    qs = []
+    for t in _used_terminals(tables, out):
+        if t in plan:
+            continue
+        ch = [str(it["id"]) for it in rows if it.get("id") and it.get("terminal_id") == t]
+        qs.append(TemplateQuestion(
+            id=f"plan!alat!{t}", sheet="Terminal KEK", key="alat_rencana", label=f"Alat B/M rencana terminal {t}",
+            level="disarankan", kind="choice", choices=ch or None, suggested=ch[0] if ch else None,
+            reason="alat yang dipakai hitung manual; optimasi tetap bisa memilih alat lain"))
+    return qs
+
+
+class TemplateQuestion(BaseModel):
+    """Satu data yang perlu dilengkapi pengguna saat import (Tahap 14b)."""
+
+    id: str = Field(description="`Sheet!kolom!baris` untuk sel, atau `plan!alat!<terminal>`")
+    sheet: str
+    row: int | None = None
+    column: str | None = Field(None, description="huruf kolom Excel")
+    key: str = Field(description="kunci kolom / field")
+    label: str = Field(description="kalimat pertanyaan siap tampil")
+    level: Literal["wajib", "disarankan"]
+    kind: Literal["num", "int", "str", "bool", "list", "choice"] = "str"
+    unit: str = ""
+    choices: list[str] | None = None
+    suggested: Any = Field(None, description="nilai usulan (boleh diubah); None = tanpa usulan")
+    reason: str = ""
+
+
+class NeedsInput(Exception):  # noqa: N818 — bukan galat: import butuh jawaban pengguna
+    """`read_template(..., ask=True)`: ada data yang perlu ditanyakan; kirim ulang dengan `answers`."""
+
+    def __init__(self, questions: list[TemplateQuestion], warnings: list[str]):
+        super().__init__(f"{len(questions)} data perlu dilengkapi")
+        self.questions = questions
+        self.warnings = warnings
+
+
+VOL_IND = ("volume.start_year", "volume.initial", "volume.maximum", "volume.growth_rate")
+VOL_RAT = ("volume.basis_flow_id", "volume.ratio")
+#: bentuk muatan yang payload / penyimpanannya butuh massa jenis
+DENSITY_FORMS = ("CC", "CK", "GC")
+
+
+def _slug(s: Any) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", str(s).strip().lower()).strip("_") or "x"
+
+
+def _apply_answers(wb: Any, answers: dict[str, Any]) -> dict[str, Any]:
+    """Jawaban sel (`Sheet!kolom!baris`) diisikan ke workbook seperti diketik pengguna; sisanya dikembalikan."""
+    rest: dict[str, Any] = {}
+    for qid, val in answers.items():
+        parts = qid.split("!")
+        if len(parts) != 3 or parts[0] not in wb.sheetnames or not parts[2].isdigit():
+            rest[qid] = val
+            continue
+        ws = wb[parts[0]]
+        head = {str(c.value): c.column for c in ws[1] if c.value}
+        col = head.get(parts[1])
+        if col is None:  # kolom opsional dihapus pengguna → tambahkan lagi
+            col = ws.max_column + 1
+            ws.cell(1, col, parts[1])
+        ws.cell(int(parts[2]), col, ";".join(map(str, val)) if isinstance(val, list) else (None if val == "" else val))
+    return rest
+
+
+def _choices(c: Col, wb: Any, out: dict, tables: dict, lists: dict[str, list[str]]) -> list[str] | None:
+    if c.choices:
+        return list(c.choices)
+    ref = c.ref or ""
+    if "!" in ref:
+        sheet = ref.split("!")[0].strip("'")
+        if sheet == "Terminal KEK" and not (sheet in tables and tables[sheet][1].items):
+            return [t["id"] for t in out["kek_site"]["terminals"]]
+        if sheet in tables:
+            return [str(it["id"]) for it in tables[sheet][1].items if it.get("id")]
+        return None
+    if ref == "kelas_tarif" and TARIF in wb.sheetnames:
+        own = [str(r[0]) for r in wb[TARIF].iter_rows(min_row=FIRST_ROW, max_col=1, values_only=True) if r[0]]
+        return own or lists.get(ref)
+    return lists.get(ref)
+
+
+def _questions(wb: Any, tables: dict, out: dict, base: Case, answered: set[str]) -> list[TemplateQuestion]:
+    """Sel kosong di sheet tabel: kolom wajib (tanpa nilai bawaan) dan kolom yang punya nilai usulan."""
+    lists = _daftar(base)
+    compat = {k: set(v) for k, v in base.compatibility.items()}
+    ship_type = {it.get("id"): it.get("ship_type") for it in (tables["Kapal"][1].items if "Kapal" in tables else [])}
+    acuan_density = {c.id: c.density_t_m3 for c in base.commodities if c.density_t_m3}
+    form_density: dict[str, list[float]] = {}
+    for c in base.commodities:
+        if c.density_t_m3:
+            form_density.setdefault(c.cargo_form, []).append(c.density_t_m3)
+    com_sheet = {it.get("id"): it for it in (tables["Komoditas"][1].items if "Komoditas" in tables else [])}
+    qs: list[TemplateQuestion] = []
+
+    def add(q: TemplateQuestion) -> None:
+        if q.id not in answered and all(x.id != q.id for x in qs):
+            qs.append(q)
+
+    for sheet, (_t, rows, cols) in tables.items():
+        letter = {k: get_column_letter(j) for k, j in rows.cols.items()}
+        by_key = {c.key: c for c in cols}
+        for it, ex, r in zip(rows.items, rows.extra, rows.excel_rows, strict=True):
+            def val(k: str) -> Any:
+                return ex.get(k) if k in EXTRA_KEYS else _get(it, k)  # noqa: B023
+
+            what = f"{sheet} baris {r}" + (f" ({it['id']})" if it.get("id") else "")
+            need = [c for c in cols if c.required]
+            if sheet == FLOW:
+                ratio = val("volume.mode") == "ratio" or (val("volume.mode") is None and (
+                    val("volume.basis_flow_id") is not None or val("volume.ratio") is not None))
+                need += [by_key[k] for k in (VOL_RAT if ratio else VOL_IND) if k in by_key]
+                if val("tenant_id") is not None:  # id saja cukup: nama = id
+                    need = [c for c in need if c.key != "tenant.name"]
+                if val("commodity_id") is not None:
+                    need = [c for c in need if c.key != "commodity.name"]
+            for c in need:
+                if val(c.key) is not None:
+                    continue
+                ch = _choices(c, wb, out, tables, lists)
+                sug = None
+                if sheet == FLOW and c.key == "id" and val("tenant.name") and val("direction"):
+                    sug = f"{'in' if val('direction') == 'inbound' else 'out'}.{_slug(val('tenant.name'))}"
+                add(TemplateQuestion(
+                    id=f"{sheet}!{c.key}!{r}", sheet=sheet, row=r, column=letter.get(c.key), key=c.key,
+                    label=f"{what}: {c.key}" + (f" — {c.desc}" if c.desc else ""), level="wajib",
+                    kind="choice" if ch else c.kind, unit=c.unit, choices=ch, suggested=sug,
+                    reason="kolom wajib, tidak punya nilai bawaan"))
+            if sheet == FLOW:
+                cid = val("commodity_id") or (_slug(val("commodity.name")) if val("commodity.name") else None)
+                cs = com_sheet.get(cid, {})
+                if (val("unit") == "ton" and val("cargo_form") in DENSITY_FORMS and val("commodity.density_t_m3") is None
+                        and val("commodity.stowage_factor_m3_t") is None and not cs.get("density_t_m3")
+                        and not cs.get("stowage_factor_m3_t")):
+                    pool = sorted(form_density.get(val("cargo_form"), []))
+                    sug = acuan_density.get(cid) or (pool[len(pool) // 2] if pool else None)
+                    add(TemplateQuestion(
+                        id=f"{sheet}!commodity.density_t_m3!{r}", sheet=sheet, row=r,
+                        column=letter.get("commodity.density_t_m3"), key="commodity.density_t_m3",
+                        label=f"{what}: massa jenis {val('commodity.name') or cid}", level="disarankan", kind="num",
+                        unit="t/m³", suggested=sug,
+                        reason="dipakai payload terbatas volume & luas/volume penyimpanan; usulan dari kasus acuan"))
+                if val("kapal_rencana") is None and val("kapal_per_fase") is None:
+                    ok = compat.get(str(val("cargo_form")), set())
+                    add(TemplateQuestion(
+                        id=f"{sheet}!kapal_rencana!{r}", sheet=sheet, row=r, column=letter.get("kapal_rencana"),
+                        key="kapal_rencana", label=f"{what}: kapal rencana", level="disarankan", kind="choice",
+                        choices=[sid for sid, st in ship_type.items() if sid and st in ok] or None,
+                        reason="kosong = hitung manual flow ini belum lengkap; kapal dipilih lewat optimasi"))
+            if sheet == "Pelabuhan" and val("longest_berth_m") is None:
+                add(TemplateQuestion(
+                    id=f"{sheet}!longest_berth_m!{r}", sheet=sheet, row=r, column=letter.get("longest_berth_m"),
+                    key="longest_berth_m", label=f"{what}: panjang dermaga terpanjang", level="disarankan", kind="num",
+                    unit="m", reason="kosong = kelayakan LOA kapal di pelabuhan ini tidak dicek"))
+    return qs
+
+
+def read_template(data: bytes, base: Case, answers: dict[str, Any] | None = None,
+                  ask: bool = False) -> tuple[Case, list[str]]:
+    """Template terisi → Case (divalidasi). Galat format → `TemplateError` (sheet/baris/kolom).
+
+    Data kurang (Tahap 14b): `ask=True` → `NeedsInput` berisi pertanyaan (wajib & disarankan) bila ada yang belum
+    dijawab; `answers` (id pertanyaan → nilai) diisikan ke sel sebelum dibaca. `ask=False` (skrip): yang wajib jadi
+    galat, yang disarankan memakai nilai usulan (dicatat di peringatan)."""
     try:
         wb = load_workbook(io.BytesIO(data), data_only=True)
     except Exception as e:  # noqa: BLE001
         raise TemplateError([TemplateIssue(sheet="-", msg=f"bukan file Excel (.xlsx) yang bisa dibaca: {e}")]) from e
-    if PETUNJUK not in wb.sheetnames or wb[PETUNJUK]["B1"].value != TEMPLATE_VERSION:
+    version = wb[PETUNJUK]["B1"].value if PETUNJUK in wb.sheetnames else None
+    if version in OLD_VERSIONS:
+        raise TemplateError([TemplateIssue(sheet=PETUNJUK, row=1, column="B", msg=(
+            f"template versi lama ({version}) tidak dipakai lagi; unduh template {TEMPLATE_VERSION} dari layar 0 dan "
+            "pindahkan isinya (Tenant & Muatan & Komoditas → sheet 'Tenant & muatan', Kasus → 'Parameter')."))])
+    if version != TEMPLATE_VERSION:
         raise TemplateError([TemplateIssue(sheet=PETUNJUK, row=1, column="B", msg=(
             f"bukan template Vesper ({TEMPLATE_VERSION}); unduh template dari layar 0. Workbook kelompok (format "
             "bebas) dipindahkan ke template lebih dulu."))])
-    issues: list[TemplateIssue] = []
+    answers = dict(answers or {})
+    rest = _apply_answers(wb, answers)
     warnings: list[str] = []
+    forms = [c.code for c in base.cargo_forms]
+
+    def read_tables(issues: list[TemplateIssue]) -> dict[str, tuple[Table, _Rows, list[Col]]]:
+        tabs: dict[str, tuple[Table, _Rows, list[Col]]] = {}
+        for t in TABLES:
+            if t.sheet in wb.sheetnames:
+                cols = table_columns(t, forms)
+                tabs[t.sheet] = (t, _read_table(wb[t.sheet], cols, issues), cols)
+            elif t.sheet in CORE:
+                issues.append(TemplateIssue(sheet=t.sheet, msg="sheet inti tidak ada"))
+        return tabs
+
+    issues: list[TemplateIssue] = []
     out = base.model_dump(mode="json")
+    tables = read_tables(issues)
+    qs = _questions(wb, tables, out, base, set(answers))
+    plan_eq_q: list[TemplateQuestion] = []
+    if not issues:
+        plan_eq_q = _equipment_questions(tables, out, base, rest)
+        qs += [q for q in plan_eq_q if q.id not in answers]
+    if ask and qs and not issues:
+        raise NeedsInput(qs, warnings)
+    if not ask and qs:
+        auto = {q.id: q.suggested for q in qs if q.level == "disarankan" and q.suggested is not None}
+        for q in qs:
+            if q.level == "wajib":
+                issues.append(TemplateIssue(sheet=q.sheet, row=q.row, column=q.column, msg=f"{q.key}: wajib diisi"))
+            elif q.suggested is not None:  # yang tanpa usulan dibiarkan kosong tanpa peringatan (tidak ada yang diubah)
+                warnings.append(f"{q.label}: kosong → usulan {q.suggested}")
+        if auto and not issues:
+            rest |= _apply_answers(wb, auto)
+            tables = read_tables(issues)
+    if issues:
+        raise TemplateError(issues)
+
     out["scenarios"] = []
     out["plans"] = out["plans"][:1]
-    forms = [c["code"] for c in out["cargo_forms"]]
-    tables: dict[str, tuple[Table, _Rows, list[Col]]] = {}
-    for t in TABLES:
-        if t.sheet not in wb.sheetnames:
-            issues.append(TemplateIssue(sheet=t.sheet, msg="sheet tidak ada"))
-            continue
-        cols = table_columns(t, forms)
-        rows = _read_table(wb[t.sheet], cols, issues)
-        tables[t.sheet] = (t, rows, cols)
+    for sheet, (t, rows, _) in tables.items():
+        if sheet == "Komoditas" or (sheet in ACUAN_IF_EMPTY and not rows.items):
+            continue  # Komoditas digabung di bawah; opsional kosong = acuan
         parent = _at(out, t.path[:-1]) if len(t.path) > 1 else out
         parent[t.path[-1]] = rows.items
-
+    if "Asumsi" not in tables:
+        out["assumptions"] = []
     for sheet in NONEMPTY:
         if sheet in tables and not tables[sheet][1].items:
             issues.append(TemplateIssue(sheet=sheet, row=FIRST_ROW, msg="sheet kosong — minimal satu baris"))
 
+    # tenant & komoditas dari sheet Tenant & muatan (+ sheet Komoditas opsional menimpa / menambah)
+    if FLOW in tables:
+        _tenants_commodities(tables, out, issues)
+
     # rute bolak-balik & rencana
-    if "Muatan" in tables and "Pelabuhan" in tables:
+    if FLOW in tables and "Pelabuhan" in tables:
         _, prow, pcols = tables["Pelabuhan"]
         dist = {it.get("id"): ex.get("jarak_nm") for it, ex in zip(prow.items, prow.extra, strict=True)}
         prow_of = {it.get("id"): r for it, r in zip(prow.items, prow.excel_rows, strict=True)}
-        _, frow, fcols = tables["Muatan"]
+        _, frow, fcols = tables[FLOW]
         used: dict[str, set[str]] = {}
         for it, ex in zip(frow.items, frow.extra, strict=True):
             if ex.get("port_id"):
                 used.setdefault(ex["port_id"], set()).add(it.get("direction", ""))
         routes: dict[str, dict] = {}
-        letter = {c.key: get_column_letter(j) for j, c in enumerate(fcols, 1)}
+        letter = {k: get_column_letter(j) for k, j in frow.cols.items()}
         for it, ex, r in zip(frow.items, frow.extra, frow.excel_rows, strict=True):
             port = ex.get("port_id")
             if not port:
-                issues.append(TemplateIssue(sheet="Muatan", row=r, column=letter["port_id"], msg="port_id wajib diisi"))
+                issues.append(TemplateIssue(sheet=FLOW, row=r, column=letter.get("port_id"), msg="port_id wajib diisi"))
                 continue
             if port not in dist:
-                issues.append(TemplateIssue(sheet="Muatan", row=r, column=letter["port_id"],
+                issues.append(TemplateIssue(sheet=FLOW, row=r, column=letter.get("port_id"),
                                             msg=f"pelabuhan '{port}' tidak ada di sheet Pelabuhan"))
                 continue
             d = dist[port]
@@ -736,16 +1059,13 @@ def read_template(data: bytes, base: Case) -> tuple[Case, list[str]]:
                                  if ex.get("kapal_rencana") and "id" in it and not ex.get("kapal_per_fase")}
             p["ship_by_flow_phase"] = {it["id"]: ex["kapal_per_fase"] for it, ex in
                                        zip(frow.items, frow.extra, strict=True) if ex.get("kapal_per_fase") and "id" in it}
-    if "Terminal KEK" in tables:
-        _, trow, _ = tables["Terminal KEK"]
+    trow = tables["Terminal KEK"][1] if "Terminal KEK" in tables and tables["Terminal KEK"][1].items else None
+    if trow is not None:
         out["equipment_rules"]["max_per_berth"] = {it["id"]: ex["max_per_berth"] for it, ex in
                                                    zip(trow.items, trow.extra, strict=True)
                                                    if ex.get("max_per_berth") is not None and "id" in it}
-    if "Terminal KEK" in tables and out["plans"]:
-        _, trow, _ = tables["Terminal KEK"]
-        out["plans"][0]["equipment_by_terminal"] = {it["id"]: ex["alat_rencana"] for it, ex in
-                                                    zip(trow.items, trow.extra, strict=True)
-                                                    if ex.get("alat_rencana") and "id" in it}
+    if out["plans"]:
+        out["plans"][0]["equipment_by_terminal"] = _plan_equipment(tables, out, base, rest)
 
     # TCH (opsional): tipe yang muncul menggantikan titik acuan
     if TCH in wb.sheetnames:
@@ -771,8 +1091,7 @@ def read_template(data: bytes, base: Case) -> tuple[Case, list[str]]:
     # Kasus & Parameter lanjutan (jalur | nilai)
     nullable = {r.path: r for r in kasus_rows(base)}
     for sheet in (KASUS, LANJUTAN):
-        if sheet not in wb.sheetnames:
-            issues.append(TemplateIssue(sheet=sheet, msg="sheet tidak ada"))
+        if sheet not in wb.sheetnames:  # Parameter & Parameter lanjutan opsional (Tahap 14b): nilai acuan
             continue
         for r, row in enumerate(wb[sheet].iter_rows(min_row=FIRST_ROW, max_col=2, values_only=True), FIRST_ROW):
             path, val = (row + (None, None))[:2]
@@ -873,12 +1192,33 @@ def _map_errors(e: ValidationError, tables: dict[str, tuple[Table, _Rows, list[C
 
 
 #: awalan pesan integritas Case → sheet template yang kemungkinan perlu dibetulkan
-_PREFIX = (("horizon", "Fase"), ("flow", "Muatan"), ("plan", "Muatan"), ("equipment_rules", "Terminal KEK"),
+_PREFIX = (("horizon", "Fase"), ("flow", FLOW), ("plan", FLOW), ("equipment_rules", "Terminal KEK"),
            ("equipment", "Alat BM"), ("terminal", "Terminal KEK"), ("kek_site", "Terminal KEK"), ("ship", "Kapal"),
-           ("port", "Pelabuhan"), ("route", "Muatan"), ("commodit", "Komoditas"), ("tenant", "Tenant"),
+           ("port", "Pelabuhan"), ("route", FLOW), ("commodit", FLOW), ("tenant", FLOW),
            ("bentuk muatan", "Terminal KEK"))
 
 
 def _sheet_of(msg: str) -> str:
     low = msg.strip().lower()
     return next((sheet for pre, sheet in _PREFIX if low.startswith(pre)), KASUS)
+
+
+def v2_tables(tables: dict[str, list[tuple[dict, dict]]]) -> dict[str, list[tuple[dict, dict]]]:
+    """Untuk skrip ekstraksi (K21/K24): tabel berbentuk Tenant / Komoditas / Muatan (kunci kolom model) → sheet
+    `Tenant & muatan` (nama tenant & komoditas per baris flow); Komoditas tetap ditulis utuh di sheet opsionalnya."""
+    tenants = {v["id"]: v for v, _ in tables.get("Tenant", [])}
+    coms = {v["id"]: v for v, _ in tables.get("Komoditas", [])}
+    rows = []
+    for v, refs in tables.get("Muatan", []):
+        r = dict(v)
+        ten, com = tenants.get(v.get("tenant_id"), {}), coms.get(v.get("commodity_id"), {})
+        for k in ("name", "sector"):
+            if ten.get(k) is not None:
+                r[f"tenant.{k}"] = ten[k]
+        for k in ("name", "density_t_m3", "stowage_factor_m3_t"):
+            if com.get(k) is not None:
+                r[f"commodity.{k}"] = com[k]
+        rows.append((r, refs))
+    out = {k: v for k, v in tables.items() if k not in ("Tenant", "Muatan")}
+    out[FLOW] = rows
+    return out

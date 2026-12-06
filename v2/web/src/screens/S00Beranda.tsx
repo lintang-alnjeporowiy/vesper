@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Case, FieldError, TemplateIssue } from '../api/case'
+import type { Case, FieldError, TemplateIssue, TemplateQuestion } from '../api/case'
+import { ImportQuestions } from '../components/ImportQuestions'
 import { Badge, Button, Note, ScreenHeader, Section, Table } from '../components/ui'
-import { ApiError, fetchCase, fetchCases, getTemplate, postTemplateImport, postValidateCase } from '../api/client'
+import { ApiError, fetchCase, fetchCases, getTemplate, postTemplateImport, postTemplateResolve, postValidateCase } from '../api/client'
+import type { TemplateImport } from '../api/case'
 import { exportJson, saveBlob, today } from '../lib/report'
 import { CASES, type CaseListItem } from '../mock/case'
 import { usePlanner } from '../store'
@@ -67,19 +69,44 @@ export default function S00Beranda() {
     }
   }
 
-  // Tahap 12a: template Excel standar (bukan workbook kelompok berformat bebas)
+  // Tahap 12a / 14b: template Excel standar; data kurang ditanyakan di dialog lalu dikirim ulang dengan jawaban
+  const [ask, setAsk] = useState<{ file: File; questions: TemplateQuestion[]; prev: Record<string, string> } | null>(null)
+  const [askBusy, setAskBusy] = useState(false)
+  const handleXlsx = (file: File, res: TemplateImport, prev: Record<string, string> = {}) => {
+    if (!res.case) {
+      setAsk({ file, questions: res.questions ?? [], prev })
+      setImportMsg({ ok: true, text: `${file.name}: ${res.questions?.length ?? 0} data perlu dilengkapi — isi di dialog.` })
+      return
+    }
+    setAsk(null)
+    openCase(res.case)
+    setImportMsg({ ok: true, text: `Terbuka: ${res.case.meta.name} (${file.name}) — template lolos validasi engine.${res.warnings?.length ? ` Peringatan: ${res.warnings.join('; ')}` : ''}` })
+  }
+  const xlsxError = (file: File, e: unknown) => {
+    if (e instanceof ApiError && e.status === 422) {
+      const errors = Array.isArray(e.detail) ? sheetErrors(e.detail as TemplateIssue[]) : undefined
+      setImportMsg({ ok: false, text: `Gagal import ${file.name}${errors ? ` (${errors.length} galat)` : `: ${e.message}`}. Kasus aktif tidak berubah.`, errors })
+    } else {
+      setImportMsg({ ok: false, text: `Gagal import ${file.name}: template Excel dibaca engine, API tidak aktif.` })
+    }
+  }
+  const resolve = async (answers: Record<string, unknown>, raw: Record<string, string>) => {
+    if (!ask) return
+    setAskBusy(true)
+    try {
+      handleXlsx(ask.file, await postTemplateResolve(ask.file, answers), raw)
+    } catch (e) {
+      setAsk(null)
+      xlsxError(ask.file, e)
+    } finally {
+      setAskBusy(false)
+    }
+  }
   const onImportXlsx = async (file: File) => {
     try {
-      const res = await postTemplateImport(file)
-      openCase(res.case)
-      setImportMsg({ ok: true, text: `Terbuka: ${res.case.meta.name} (${file.name}) — template lolos validasi engine.${res.warnings?.length ? ` Peringatan: ${res.warnings.join('; ')}` : ''}` })
+      handleXlsx(file, await postTemplateImport(file))
     } catch (e) {
-      if (e instanceof ApiError && e.status === 422) {
-        const errors = Array.isArray(e.detail) ? sheetErrors(e.detail as TemplateIssue[]) : undefined
-        setImportMsg({ ok: false, text: `Gagal import ${file.name}${errors ? ` (${errors.length} galat)` : `: ${e.message}`}. Kasus aktif tidak berubah.`, errors })
-      } else {
-        setImportMsg({ ok: false, text: `Gagal import ${file.name}: template Excel dibaca engine, API tidak aktif.` })
-      }
+      xlsxError(file, e)
     }
   }
   // Tahap 12b: buka kasus dari daftar (API /cases/{id}; API mati → data mock bila ada)
@@ -131,6 +158,7 @@ export default function S00Beranda() {
           </>
         }
       />
+      {ask && <ImportQuestions file={ask.file.name} questions={ask.questions} prev={ask.prev} busy={askBusy} onCancel={() => { setAsk(null); setImportMsg({ ok: false, text: `Import ${ask.file.name} dibatalkan. Kasus aktif tidak berubah.` }) }} onSubmit={(a, raw) => void resolve(a, raw)} />}
       <input ref={fileRef} type="file" accept="application/json,.json,.xlsx" hidden onChange={(e) => e.target.files?.[0] && onImport(e.target.files[0])} />
       {importMsg && (
         <div className="flex flex-col gap-1">
@@ -202,7 +230,7 @@ export default function S00Beranda() {
         </div>
         <div className="flex grow basis-0 flex-col gap-2 rounded-kontrol border border-garis p-6">
           <span className="text-base font-medium">Import dari Excel (template standar)</span>
-          <Note>Isi template Vesper (tenant, muatan, pelabuhan, tarif, kapal, TCH, alat, terminal, parameter); workbook kelompok berformat bebas dipindahkan ke template lebih dulu (K21/K24: tools/extract_k21.py, extract_k24.py).</Note>
+          <Note>Template versi 2: isi 4 sheet inti (Tenant & muatan, Pelabuhan, Kapal, Alat BM) + Parameter; sheet lain opsional. Data yang kurang ditanyakan di dialog saat import. Workbook kelompok berformat bebas dipindahkan ke template lebih dulu (K21/K24: tools/extract_k21.py, extract_k24.py).</Note>
           <span className="font-mono text-[13px]">vesper-template_*.xlsx</span>
         </div>
       </div>

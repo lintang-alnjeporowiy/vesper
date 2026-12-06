@@ -40,6 +40,7 @@ from tpt_engine.template.workbook import (
     TCH,
     TUNDA,
     read_template,
+    v2_tables,
     write_template,
 )
 
@@ -521,7 +522,7 @@ ASSUMPTIONS = [
 def fill_template(base: Case, tables, kasus, lanjutan) -> bytes:
     blank, _ = write_template(base)
     wb = openpyxl.load_workbook(io.BytesIO(blank))
-    for sheet, rows in tables.items():
+    for sheet, rows in v2_tables(tables).items():  # template versi 2 (Tahap 14b)
         ws = wb[sheet]
         head = {c.value: c.column for c in ws[1] if c.value}
         for r in range(FIRST_ROW, ws.max_row + 1):  # prefill acuan (Fase) dibersihkan

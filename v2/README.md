@@ -43,7 +43,7 @@ Contoh lewat peluncur: `Vesper.cmd -Port 8080`.
 | "running scripts is disabled" | jalankan lewat `Vesper.cmd` (memakai `-ExecutionPolicy Bypass` hanya untuk skrip ini) |
 | Halaman "build web belum ada" | build gagal / belum dijalankan → `Vesper.cmd -Rebuild` dan baca pesan galatnya |
 
-Data kasus = berkas JSON di `v2/cases/`; kasus baru masuk lewat **Import file** di layar 0 (template Excel standar atau JSON) dan disimpan lewat **Export JSON**. Tidak ada database dan tidak ada data yang dikirim keluar mesin.
+Data kasus = berkas JSON di `v2/cases/`; kasus baru masuk lewat **Import file** di layar 0 (template Excel versi 2 — isi 4 sheet inti, data kurang ditanyakan di dialog — atau JSON) dan disimpan lewat **Export JSON**. Tidak ada database dan tidak ada data yang dikirim keluar mesin.
 
 ## Mengembangkan
 | Perintah (dari folder repo) | Isi |

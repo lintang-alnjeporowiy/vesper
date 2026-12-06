@@ -82,6 +82,14 @@ export async function postTemplateExport(req: { case: Case; label: string }): Pr
 export const postTemplateImport = (file: Blob) =>
   call<TemplateImport>('/template/import', { method: 'POST', body: file, headers: { 'Content-Type': XLSX } })
 
+/** Tahap 14b: template + jawaban pertanyaan data kurang → kasus, atau pertanyaan yang tersisa. */
+export async function postTemplateResolve(file: Blob, answers: Record<string, unknown>): Promise<TemplateImport> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return call<TemplateImport>('/template/resolve', { method: 'POST', body: JSON.stringify({ file_b64: btoa(bin), answers }) })
+}
+
 /** Tahap 10: tornado, rencana skenario basis dikunci. */
 export const postSensitivity = (req: SensRequest, signal?: AbortSignal) =>
   call<SensResponse>('/sensitivity', { method: 'POST', body: JSON.stringify(req), signal })

@@ -201,7 +201,7 @@
           "template"
         ],
         "summary": "Post Template Import",
-        "description": "Template Excel terisi (isi file sebagai body) → Case tervalidasi + peringatan.",
+        "description": "Template Excel terisi (isi file sebagai body) → Case tervalidasi, atau daftar pertanyaan data kurang.",
         "operationId": "post_template_import_api_template_import_post",
         "requestBody": {
           "content": {
@@ -209,6 +209,48 @@
               "schema": {
                 "type": "string",
                 "format": "binary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateImport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "galat per sheet / baris / kolom",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateInvalid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/template/resolve": {
+      "post": {
+        "tags": [
+          "template"
+        ],
+        "summary": "Post Template Resolve",
+        "description": "Template + jawaban pertanyaan (Tahap 14b) → Case, atau pertanyaan yang masih tersisa.",
+        "operationId": "post_template_resolve_api_template_resolve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateResolve"
               }
             }
           },
@@ -6329,7 +6371,24 @@
       "TemplateImport": {
         "properties": {
           "case": {
-            "$ref": "#/components/schemas/Case"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Case"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "kasus tervalidasi; None bila masih ada pertanyaan"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateQuestion"
+            },
+            "type": "array",
+            "title": "Questions",
+            "description": "Tahap 14b: data yang perlu dilengkapi (wajib / disarankan); jawab lewat /template/resolve",
+            "default": []
           },
           "warnings": {
             "items": {
@@ -6341,9 +6400,6 @@
           }
         },
         "type": "object",
-        "required": [
-          "case"
-        ],
         "title": "TemplateImport"
       },
       "TemplateInvalid": {
@@ -6401,6 +6457,132 @@
           "msg"
         ],
         "title": "TemplateIssue"
+      },
+      "TemplateQuestion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "`Sheet!kolom!baris` untuk sel, atau `plan!alat!<terminal>`"
+          },
+          "sheet": {
+            "type": "string",
+            "title": "Sheet"
+          },
+          "row": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row"
+          },
+          "column": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column",
+            "description": "huruf kolom Excel"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "kunci kolom / field"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "kalimat pertanyaan siap tampil"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "wajib",
+              "disarankan"
+            ],
+            "title": "Level"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "num",
+              "int",
+              "str",
+              "bool",
+              "list",
+              "choice"
+            ],
+            "title": "Kind",
+            "default": "str"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": ""
+          },
+          "choices": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choices"
+          },
+          "suggested": {
+            "title": "Suggested",
+            "description": "nilai usulan (boleh diubah); None = tanpa usulan"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "sheet",
+          "key",
+          "label",
+          "level"
+        ],
+        "title": "TemplateQuestion",
+        "description": "Satu data yang perlu dilengkapi pengguna saat import (Tahap 14b)."
+      },
+      "TemplateResolve": {
+        "properties": {
+          "file_b64": {
+            "type": "string",
+            "title": "File B64",
+            "description": "isi file template .xlsx (base64)"
+          },
+          "answers": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Answers",
+            "description": "id pertanyaan → jawaban (nilai sel / pilihan)",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "file_b64"
+        ],
+        "title": "TemplateResolve"
       },
       "Tenant": {
         "properties": {

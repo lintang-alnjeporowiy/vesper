@@ -127,9 +127,29 @@ export interface paths {
         put?: never;
         /**
          * Post Template Import
-         * @description Template Excel terisi (isi file sebagai body) → Case tervalidasi + peringatan.
+         * @description Template Excel terisi (isi file sebagai body) → Case tervalidasi, atau daftar pertanyaan data kurang.
          */
         post: operations["post_template_import_api_template_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/template/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Template Resolve
+         * @description Template + jawaban pertanyaan (Tahap 14b) → Case, atau pertanyaan yang masih tersisa.
+         */
+        post: operations["post_template_resolve_api_template_resolve_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2921,7 +2941,14 @@ export interface components {
         };
         /** TemplateImport */
         TemplateImport: {
-            case: components["schemas"]["Case"];
+            /** @description kasus tervalidasi; None bila masih ada pertanyaan */
+            case?: components["schemas"]["Case"] | null;
+            /**
+             * Questions
+             * @description Tahap 14b: data yang perlu dilengkapi (wajib / disarankan); jawab lewat /template/resolve
+             * @default []
+             */
+            questions: components["schemas"]["TemplateQuestion"][];
             /**
              * Warnings
              * @default []
@@ -2943,6 +2970,80 @@ export interface components {
             column?: string | null;
             /** Msg */
             msg: string;
+        };
+        /**
+         * TemplateQuestion
+         * @description Satu data yang perlu dilengkapi pengguna saat import (Tahap 14b).
+         */
+        TemplateQuestion: {
+            /**
+             * Id
+             * @description `Sheet!kolom!baris` untuk sel, atau `plan!alat!<terminal>`
+             */
+            id: string;
+            /** Sheet */
+            sheet: string;
+            /** Row */
+            row?: number | null;
+            /**
+             * Column
+             * @description huruf kolom Excel
+             */
+            column?: string | null;
+            /**
+             * Key
+             * @description kunci kolom / field
+             */
+            key: string;
+            /**
+             * Label
+             * @description kalimat pertanyaan siap tampil
+             */
+            label: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "wajib" | "disarankan";
+            /**
+             * Kind
+             * @default str
+             * @enum {string}
+             */
+            kind: "num" | "int" | "str" | "bool" | "list" | "choice";
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /** Choices */
+            choices?: string[] | null;
+            /**
+             * Suggested
+             * @description nilai usulan (boleh diubah); None = tanpa usulan
+             */
+            suggested?: unknown;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** TemplateResolve */
+        TemplateResolve: {
+            /**
+             * File B64
+             * @description isi file template .xlsx (base64)
+             */
+            file_b64: string;
+            /**
+             * Answers
+             * @description id pertanyaan → jawaban (nilai sel / pilihan)
+             * @default {}
+             */
+            answers: {
+                [key: string]: unknown;
+            };
         };
         /** Tenant */
         Tenant: {
@@ -3642,6 +3743,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateImport"];
+                };
+            };
+            /** @description galat per sheet / baris / kolom */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateInvalid"];
+                };
+            };
+        };
+    };
+    post_template_resolve_api_template_resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateResolve"];
             };
         };
         responses: {
