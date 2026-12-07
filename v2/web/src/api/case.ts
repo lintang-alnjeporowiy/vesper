@@ -93,3 +93,17 @@ export type LibraryItem = S['LibraryItem']
 export type WizardSolveResult = S['WizardSolveResult']
 export type CandidateRow = S['CandidateRow']
 export type FeasCell = S['FeasCell']
+// Tahap 17a: multi-user
+export type Health = S['Health']
+export type Me = S['Me']
+export type CodeRequested = S['CodeRequested']
+export type UserRow = S['UserRow']
+export type WsCase = S['WsCase']
+export type WsCaseFull = S['WsCaseFull']
+export type WsVersion = S['WsVersion']
+// Tahap 17b: antrean hitung berat
+export type JobOut = S['JobOut']
+export type JobResult = S['JobResult']
+// Tahap 17c: berbagi & admin
+export type WsShare = S['WsShare']
+export type AuditRow = S['AuditRow']

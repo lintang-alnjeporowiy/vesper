@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react'
 import type { Exercise, ExerciseKey, ExerciseQuestion, KeyItem } from '../api/case'
 import { fetchExerciseKey } from '../api/client'
+import { runHeavy } from '../lib/jobs'
 import { rp } from '../lib/engine'
 import { num, pct } from '../lib/format'
 import type { TraceCtx } from '../lib/registry'
@@ -43,7 +44,8 @@ export function ExercisePanel({ ex, caseId }: { ex: Exercise; caseId: string }) 
   const load = async (part: Part) => {
     setKeys((k) => ({ ...k, [part]: { status: 'loading' } }))
     try {
-      const key = await fetchExerciseKey(caseId, part)
+      // Bagian B (optimasi) lewat antrean di mode multi; Bagian A ringan → langsung
+      const key = part === 'B' ? await runHeavy<ExerciseKey>('exercise_key', { case_id: caseId, part }, () => fetchExerciseKey(caseId, part)) : await fetchExerciseKey(caseId, part)
       setKeys((k) => ({ ...k, [part]: { status: 'ok', key } }))
     } catch (e) {
       setKeys((k) => ({ ...k, [part]: { status: 'error', msg: e instanceof Error ? e.message : String(e) } }))

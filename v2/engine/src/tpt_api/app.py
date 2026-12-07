@@ -21,6 +21,12 @@ from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
+from tpt_api.multi import account as multi_account
+from tpt_api.multi import auth as multi_auth
+from tpt_api.multi import jobs as multi_jobs
+from tpt_api.multi import workspace as multi_ws
+from tpt_api.multi.config import settings as multi_settings
+from tpt_api.multi.security import SecurityMiddleware
 from tpt_engine.calc.core import VoyageResult, VoyageSpec, run_voyage
 from tpt_engine.calc.run import MODULES, CalcResult, CompareResult, Module, calculate, compare
 from tpt_engine.calc.shipcost import CostError
@@ -56,6 +62,23 @@ app = FastAPI(
     description="Engine perencanaan transportasi laut (TPT). Hasil /calculate berkunci id variabel registry.",
     separate_input_output_schemas=False,
 )
+# Tahap 17a: lapisan multi-user (aktif bila VESPER_MODE=multi; mode lokal tidak berubah)
+app.middleware("http")(multi_auth.guard)
+# Tahap 17c: batas ukuran isi & laju, header keamanan, galat 500 generik (terluar, membungkus guard)
+app.add_middleware(SecurityMiddleware)
+app.include_router(multi_auth.router)
+app.include_router(multi_account.router)
+app.include_router(multi_auth.admin_router)
+app.include_router(multi_ws.router)
+app.include_router(multi_jobs.router)
+multi_ws.configure(CASES_DIR)
+multi_jobs.configure(CASES_DIR)
+
+
+def _no_sync(kind: str) -> None:
+    """Tahap 17b: di mode multi hitung berat wajib lewat antrean (`POST /api/jobs`), tidak bisa dilewati."""
+    if multi_settings().multi:
+        raise HTTPException(409, f"mode multi: hitung berat lewat antrean — POST /api/jobs dengan kind '{kind}'")
 
 
 class CaseSummary(BaseModel):
@@ -163,6 +186,8 @@ class Health(BaseModel):
     status: Literal["ok"] = "ok"
     version: str
     modules: list[str]
+    mode: Literal["local", "multi"] = Field("local", description="Tahap 17a: local = satu pengguna tanpa login; "
+                                                                 "multi = akun, sesi, ruang kerja (VESPER_MODE)")
 
 
 def _case_files() -> list[Path]:
@@ -171,7 +196,7 @@ def _case_files() -> list[Path]:
 
 @app.get("/api/health", response_model=Health, tags=["meta"])
 def health() -> Health:
-    return Health(version=app.version, modules=list(MODULES))
+    return Health(version=app.version, modules=list(MODULES), mode=multi_settings().mode)
 
 
 @app.get("/api/cases", response_model=list[CaseSummary], tags=["cases"])
@@ -213,6 +238,8 @@ def get_exercise(case_id: str) -> Exercise:
 def get_exercise_key(case_id: str, part: Part = "A") -> ExerciseKey:
     """Kunci jawaban satu bagian, dihitung engine dari kasus asli (bukan editan UI). Bagian B menjalankan optimasi
     MILP & skenario (K15 ±10 s)."""
+    if part == "B":
+        _no_sync("exercise_key")
     ex = _exercise(case_id)
     try:
         return answer_key(ex, get_case(case_id), part)
@@ -323,8 +350,9 @@ def post_wizard_build(req: WizardBuild) -> WizardBuildResult:
 
 @app.post("/api/wizard/solve", response_model=WizardSolveResult, tags=["wizard"])
 def post_wizard_solve(req: WizardSolve) -> WizardSolveResult:
-    """Tahap 16b: langkah Solve — hitung rencana isian, optimasi MILP (opsi bawaan tanpa per mode & penjelasan), hitung
+    """Mode multi: lewat antrean (kind 'solve'). Tahap 16b: langkah Solve — hitung rencana isian, optimasi MILP (opsi bawaan tanpa per mode & penjelasan), hitung
     ulang rencana optimum; rangkuman KPI dari engine. Kasus hasil memuat rencana optimum sebagai plans[0]."""
+    _no_sync("solve")
     try:
         return wizard_solve(req.case, req.time_limit)
     except (ValueError, KeyError) as e:
@@ -377,6 +405,7 @@ def post_voyage(req: VoyageRequest) -> VoyageResult:
 def post_optimize(req: OptimizeRequest) -> OptimizeResult:
     """Optimasi kapal per flow (atau per fase), alat per terminal, mode perairan: MILP HiGHS (bawaan) atau B&B 9a.
     Plan terpilih dievaluasi ulang dengan calculate(); respons membawa jejak konvergensi dan data penjelasan."""
+    _no_sync("optimize")
     try:
         return optimize_case(req.case, req.options or OptimizeOptions())
     except (ValueError, KeyError) as e:
@@ -386,6 +415,7 @@ def post_optimize(req: OptimizeRequest) -> OptimizeResult:
 @app.post("/api/scenarios", response_model=ScenarioResponse, tags=["scenario"])
 def post_scenarios(req: ScenarioRequest) -> ScenarioResponse:
     """KPI berdampingan untuk kasus aktif dan skenario kasus (override + rencana, optimasi ulang bila diminta)."""
+    _no_sync("scenarios")
     try:
         return evaluate_scenarios(req.case, req.scenario_ids, include_active=req.include_active,
                                   time_limit=req.time_limit)
@@ -422,6 +452,7 @@ def post_export_trace(req: ReportRequest) -> Response:
 @app.post("/api/sensitivity", response_model=SensResponse, tags=["scenario"])
 def post_sensitivity(req: SensRequest) -> SensResponse:
     """Tornado: KPI di titik bawah & atas tiap parameter, rencana skenario basis dikunci."""
+    _no_sync("sensitivity")
     try:
         return sensitivity(req.case, req.scenario_id, req.params, list(req.kpis), time_limit=req.time_limit)
     except (ValueError, KeyError) as e:

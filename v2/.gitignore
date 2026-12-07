@@ -1,0 +1,5 @@
+# Vesper multi-user (Tahap 17): database lokal & rahasia tidak masuk repo
+*.db
+*.db-wal
+*.db-shm
+.env

@@ -1,8 +1,10 @@
-import type { ComponentType } from 'react'
+import { useEffect, type ComponentType } from 'react'
+import { Login } from './components/Login'
 import { Sidebar, TopBar, TraceDrawer } from './components/shell'
 import { Wizard } from './components/Wizard'
 import { useEngineSync } from './lib/engine'
 import { useReviewHydrate } from './review'
+import { useSession, useSessionEffects } from './lib/session'
 import { MAP_SCREEN, usePlanner } from './store'
 import S00Beranda from './screens/S00Beranda'
 import S01Soal from './screens/S01Soal'
@@ -24,10 +26,22 @@ const SCREENS: ComponentType[] = [
   S06Armada, S07Biaya, S08Terminal, S09Investasi, S10Optimasi, S11Skenario, S12Latihan, S13PetaVariabel,
 ]
 
+/** Tahap 17a: mode multi → layar masuk sampai ada sesi; mode lokal langsung ke aplikasi (seperti sebelumnya). */
 export default function App() {
+  const mode = useSession((s) => s.mode)
+  const me = useSession((s) => s.me)
+  const checked = useSession((s) => s.checked)
+  useEffect(() => { void useSession.getState().init() }, [])
+  if (!checked) return <div className="min-h-screen bg-white" aria-busy="true" />
+  if (mode === 'multi' && !me) return <Login />
+  return <Main />
+}
+
+function Main() {
   const screen = usePlanner((s) => s.screen)
   useReviewHydrate()
   useEngineSync()
+  useSessionEffects()
   const Screen = SCREENS[screen]
   const hideSidebar = usePlanner((s) => s.mapWide) && screen === MAP_SCREEN
   const wizardOpen = usePlanner((s) => s.wizardOpen)

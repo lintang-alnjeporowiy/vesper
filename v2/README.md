@@ -43,7 +43,28 @@ Contoh lewat peluncur: `Vesper.cmd -Port 8080`.
 | "running scripts is disabled" | jalankan lewat `Vesper.cmd` (memakai `-ExecutionPolicy Bypass` hanya untuk skrip ini) |
 | Halaman "build web belum ada" | build gagal / belum dijalankan → `Vesper.cmd -Rebuild` dan baca pesan galatnya |
 
-Data kasus = berkas JSON di `v2/cases/`; kasus baru masuk lewat **Import file** di layar 0 (template Excel versi 2 — isi 4 sheet inti, data kurang ditanyakan di dialog — atau JSON) dan disimpan lewat **Export JSON**. Tidak ada database dan tidak ada data yang dikirim keluar mesin.
+Data kasus = berkas JSON di `v2/cases/`; kasus baru masuk lewat **Import file** di layar 0 (template Excel versi 2 — isi 4 sheet inti, data kurang ditanyakan di dialog — atau JSON) dan disimpan lewat **Export JSON**. Mode bawaan ini (satu pengguna) tidak memakai database dan tidak mengirim data keluar mesin.
+
+### Mode multi-user (server, Tahap 17)
+Satu kode, dua mode: tanpa pengaturan apa pun Vesper berjalan sebagai **mode lokal** (di atas). Mode multi-user diaktifkan lewat variabel lingkungan sebelum menjalankan server:
+
+| Variabel | Isi |
+|---|---|
+| `VESPER_MODE=multi` | aktifkan akun, sesi, ruang kerja (wajib login) |
+| `VESPER_DB` | berkas SQLite di luar repo (bawaan `~/.vesper/vesper.db`) — cadangkan berkas ini |
+| `VESPER_SECRET` | kunci acak panjang untuk hash kode masuk (wajib di server; tanpa ini kode lama tidak berlaku setelah restart) |
+| `VESPER_ADMIN_EMAILS` | email admin dipisah koma (selalu boleh daftar, berperan admin) |
+| `VESPER_MAX_USERS` | batas jumlah akun (bawaan 50); pendaftaran terbuka sampai batas ini |
+| `VESPER_SMTP_HOST`, `VESPER_SMTP_PORT`, `VESPER_SMTP_USER`, `VESPER_SMTP_PASSWORD`, `VESPER_SMTP_FROM`, `VESPER_SMTP_TLS` (`starttls`/`ssl`/`none`) | pengiriman kode masuk lewat email; tanpa `VESPER_SMTP_HOST` kode hanya dicatat di log server (`VESPER_MAIL_BACKEND=console`, untuk uji) |
+| `VESPER_COOKIE_SECURE=1` | cookie sesi hanya lewat HTTPS (wajib di server publik) |
+| `VESPER_SESSION_DAYS` | lama sesi (bawaan 14 hari) |
+| `VESPER_TRUST_PROXY=1` | ambil IP klien dari `X-Forwarded-For` (hanya di belakang reverse proxy, mis. Caddy) — dipakai batas laju & log aktivitas |
+
+Pemilik kasus bisa **membagikan baca-saja** ke email pengguna terdaftar (layar 0 → Bagikan; izin duplikat; Cabut). Setiap pengguna bisa **mengekspor** semua datanya (menu nama → Ekspor data saya) dan **menghapus akunnya**. Admin melihat pengguna & **log aktivitas** (90 hari) di layar 0. Batas: 240 permintaan/menit per IP (20/menit untuk kode masuk), upload import 5 MB.
+
+Di mode multi, optimasi, Solve wizard, skenario, sensitivitas, dan kunci soal Bagian B dijalankan lewat **antrean** (satu proses pekerja; 1 hitungan aktif per pengguna, maks 20 antre; batas waktu MILP ≤ 120 s; Batal menghentikan proses di server); hasil dengan isi sama dipakai ulang. Memori puncak satu hitungan ±170 MB (optimasi K15).
+
+Pengguna masuk dengan email → kode 6 digit (berlaku 10 menit, maks 5 percobaan, maks 3 permintaan per 15 menit) — tanpa sandi; email baru otomatis dibuatkan akun. Admin: `GET/PATCH /api/admin/users` (nonaktifkan akun, ubah peran). Rahasia disimpan di berkas env di luar repo, bukan di kode.
 
 ## Mengembangkan
 | Perintah (dari folder repo) | Isi |

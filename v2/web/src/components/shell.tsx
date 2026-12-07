@@ -9,6 +9,8 @@ import { ReviewPanel, VarNotes } from './ReviewPanel'
 import { Badge, Button, InputMark, PH, StatusDot } from './ui'
 import { num } from '../lib/format'
 import { setThemePref, useTheme, type ThemePref } from '../lib/theme'
+import { useSession } from '../lib/session'
+import { JobIndicator, WsBar } from './Workspace'
 
 export const STEPS: { n: number; title: string; group: 'Input' | 'Hasil' | 'Latihan' | 'Telusur'; status?: 'lengkap' | 'asumsi' | 'placeholder' }[] = [
   { n: 0, title: 'Beranda', group: 'Input' },
@@ -132,6 +134,7 @@ function ScenarioPicker({ fallback }: { fallback: string }) {
 export function TopBar() {
   const { caseData, year, setYear, dirty, recalc, toggleTrace, traceOpen, calc, optim, runOptimize, setScreen, navOpen, setNavOpen } = usePlanner()
   const n = Object.keys(dirty).length
+  const multi = useSession((s) => s.mode === 'multi')
   const plan = caseData.plans?.[0]
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-garis bg-white px-3 md:px-4 xl:gap-6 xl:px-6">
@@ -179,6 +182,8 @@ export function TopBar() {
           )}
         </span>
       )}
+      {multi && <JobIndicator />}
+      {multi && <WsBar />}
       <Button variant="utama" onClick={recalc} disabled={n === 0 && calc.status !== 'offline'}>Hitung ulang</Button>
       <span className="hidden xl:contents"><OptimStatus /></span>
       <span className="hidden sm:contents">

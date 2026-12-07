@@ -1,6 +1,8 @@
 import { create } from 'zustand'
-import type { CalcResult, Case, OptimizeOptions, OptimizeResult, Scenario, ScenarioResponse, ScenarioResult, SensParam, SensResponse } from './api/case'
+import type { CalcResult, Case, OptimizeOptions, OptimizeResult, Scenario, ScenarioResponse, ScenarioResult, SensParam, SensRequest, SensResponse } from './api/case'
+type SensRequestKpis = SensRequest['kpis']
 import { ApiError, postOptimize, postScenarios, postSensitivity } from './api/client'
+import { runHeavy } from './lib/jobs'
 import { K15 } from './mock/case'
 import type { TraceCtx, TraceRef } from './lib/registry'
 
@@ -131,6 +133,8 @@ interface PlannerState {
   sens: ReqState<SensResponse>
   runScenarios: () => Promise<void>
   runSensitivity: (scenarioId: string | null, params: SensParam[] | null) => Promise<void>
+  /** Tahap 17b: hasil tersimpan (antrean) untuk versi kasus yang dibuka — tampil tanpa menghitung ulang. */
+  setStoredResults: (r: { optimize?: OptimizeResult; scenarios?: ScenarioResponse; sensitivity?: SensResponse }) => void
   /** Ubah daftar skenario kasus (input berubah). */
   setScenarios: (list: Scenario[], label: string) => void
   /** Skenario yang dimuat ke kasus aktif (null = kasus). */
@@ -142,6 +146,8 @@ interface PlannerState {
   restoreCase: () => void
   /** Kasus kerja seperti dikirim ke API (plans[0] = pilihan manual UI). */
   workCase: () => Case
+  /** Tahap 17a: naik setiap openCase — tautan ruang kerja hanya berlaku untuk pembukaan yang sama. */
+  openSeq: number
   /** Buka kasus (import JSON): kasus kerja, baseline, kapal dari plans[0]; hasil optimasi/skenario lama dibuang. */
   openCase: (c: Case) => void
   setScreen: (n: number) => void
@@ -175,7 +181,8 @@ function withManualPlan(st: PlannerState): Case {
   return { ...st.caseData, plans }
 }
 
-function failure(e: unknown): { status: 'offline' | 'error'; error: string } {
+function failure(e: unknown): { status: 'idle' | 'offline' | 'error'; error: string } {
+  if (e instanceof DOMException && e.name === 'AbortError') return { status: 'idle', error: 'dibatalkan' }
   const offline = !(e instanceof ApiError) || e.status >= 500
   return { status: offline ? 'offline' : 'error', error: e instanceof Error ? e.message : String(e) }
 }
@@ -233,9 +240,14 @@ export const usePlanner = create<PlannerState>((set, get) => ({
     const plans = (caseData.plans ?? []).map((p, i) => (i === 0 ? { ...p, ship_by_flow: manual.shipByFlow, ship_by_flow_phase: manual.shipByFlowPhase } : p))
     set({ optim: { ...optim, status: 'running', error: undefined } })
     try {
-      const result = await postOptimize({ case: { ...caseData, plans }, options: options ? (options as OptimizeOptions) : null })
+      const req = { case: { ...caseData, plans }, options: options ? (options as OptimizeOptions) : null }
+      const result = await runHeavy<OptimizeResult>('optimize', req, () => postOptimize(req))
       set({ optim: { status: 'ok', result, manual, previous: get().optim.previous, applied: false } })
     } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') {
+        set({ optim: { ...get().optim, status: get().optim.result ? 'ok' : 'idle', error: 'optimasi dibatalkan' } })
+        return
+      }
       const offline = !(e instanceof ApiError) || e.status >= 500
       set({ optim: { ...get().optim, status: offline ? 'offline' : 'error', error: e instanceof Error ? e.message : String(e) } })
     }
@@ -255,7 +267,8 @@ export const usePlanner = create<PlannerState>((set, get) => ({
     if (get().scen.status === 'running') return
     set({ scen: { ...get().scen, status: 'running', error: undefined } })
     try {
-      const response = await postScenarios({ case: withManualPlan(get()), scenario_ids: null, include_active: true, time_limit: 60 })
+      const req = { case: withManualPlan(get()), scenario_ids: null, include_active: true, time_limit: 60 }
+      const response = await runHeavy<ScenarioResponse>('scenarios', req, () => postScenarios(req))
       set({ scen: { status: 'ok', response } })
     } catch (e) {
       set({ scen: { ...get().scen, ...failure(e) } })
@@ -265,11 +278,20 @@ export const usePlanner = create<PlannerState>((set, get) => ({
     if (get().sens.status === 'running') return
     set({ sens: { ...get().sens, status: 'running', error: undefined } })
     try {
-      const response = await postSensitivity({ case: withManualPlan(get()), scenario_id: scenarioId, params, kpis: ['npv', 'annuity_ton', 'annuity_teu'], time_limit: 60 })
+      const req = { case: withManualPlan(get()), scenario_id: scenarioId, params, kpis: ['npv', 'annuity_ton', 'annuity_teu'] as SensRequestKpis, time_limit: 60 }
+      const response = await runHeavy<SensResponse>('sensitivity', req, () => postSensitivity(req))
       set({ sens: { status: 'ok', response } })
     } catch (e) {
       set({ sens: { ...get().sens, ...failure(e) } })
     }
+  },
+  setStoredResults: (r) => {
+    const st = get()
+    set({
+      ...(r.optimize ? { optim: { status: 'ok' as const, result: r.optimize, manual: currentManual(st), previous: undefined, applied: false } } : {}),
+      ...(r.scenarios ? { scen: { status: 'ok' as const, response: r.scenarios } } : {}),
+      ...(r.sensitivity ? { sens: { status: 'ok' as const, response: r.sensitivity } } : {}),
+    })
   },
   setScenarios: (list, label) => get().setInput(['scenarios'], list, label),
   loadScenario: (r) => {
@@ -287,6 +309,7 @@ export const usePlanner = create<PlannerState>((set, get) => ({
     set({ caseData: prev.caseData, dirty: prev.dirty, shipByFlow: prev.shipByFlow, shipByFlowPhase: prev.shipByFlowPhase, activeScenario: null, scenarioPrev: undefined })
   },
   workCase: () => withManualPlan(get()),
+  openSeq: 0,
   openCase: (c) => {
     const p = c.plans?.[0]
     const flow = c.flows[0]?.id ?? ''
@@ -296,6 +319,7 @@ export const usePlanner = create<PlannerState>((set, get) => ({
       // jejak lama menunjuk flow/kapal kasus sebelumnya → mulai lagi dari flow pertama kasus baru
       trace: { id: 'voyage.rtd', ctx: { flow, ship: p?.ship_by_flow?.[flow] ?? p?.ship_by_flow_phase?.[flow]?.[0], year: get().year } },
       traceHistory: [],
+      openSeq: get().openSeq + 1,
     })
   },
   restoreManual: () => {

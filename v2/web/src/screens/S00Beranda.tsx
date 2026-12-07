@@ -7,6 +7,9 @@ import type { TemplateImport } from '../api/case'
 import { exportJson, saveBlob, today } from '../lib/report'
 import { CASES, type CaseListItem } from '../mock/case'
 import { usePlanner } from '../store'
+import { SharedPanel, WorkspacePanel } from '../components/Workspace'
+import { AdminPanel } from '../components/Admin'
+import { useSession } from '../lib/session'
 
 /** Hasil import terakhir: pesan + galat per field dari engine. */
 interface ImportMsg {
@@ -24,6 +27,8 @@ export default function S00Beranda() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [importMsg, setImportMsg] = useState<ImportMsg | null>(null)
   const openCase = usePlanner((s) => s.openCase)
+  const multi = useSession((s) => s.mode === 'multi')
+  const sessionBusy = useSession((s) => s.busy)
   // Daftar kasus dari API /cases (file di v2/cases); kasus yang belum diekstrak tetap dari daftar mock.
   const [apiCases, setApiCases] = useState<CaseListItem[] | null>(null)
   useEffect(() => {
@@ -194,7 +199,10 @@ export default function S00Beranda() {
         </div>
       </div>
 
-      <Section title="Semua kasus">
+      {multi && <WorkspacePanel />}
+      {multi && <SharedPanel />}
+
+      <Section title={multi ? 'Kasus contoh (baca saja)' : 'Semua kasus'}>
         <Table<CaseListItem>
           rowKey={(r) => r.id}
           rows={caseRows}
@@ -209,12 +217,15 @@ export default function S00Beranda() {
               key: 'o',
               head: '',
               render: (r) =>
-                r.id === caseData.meta.id ? (
+                r.id === caseData.meta.id && !multi ? (
                   <span className="text-[13px] text-abu">terbuka</span>
                 ) : r.status === 'siap' ? (
-                  <Button size="sm" onClick={() => void openListed(r)}>
-                    Buka
-                  </Button>
+                  <span className="flex gap-1.5">
+                    <Button size="sm" onClick={() => void openListed(r)}>
+                      Buka
+                    </Button>
+                    {multi && <Button size="sm" variant="tipis" disabled={sessionBusy} onClick={() => void useSession.getState().duplicate(r.id)}>Duplikat</Button>}
+                  </span>
                 ) : null,
             },
           ]}
@@ -234,6 +245,7 @@ export default function S00Beranda() {
           <span className="font-mono text-[13px]">vesper-template_*.xlsx</span>
         </div>
       </div>
+      {multi && <AdminPanel />}
     </>
   )
 }

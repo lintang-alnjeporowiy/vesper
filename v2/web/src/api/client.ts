@@ -1,5 +1,5 @@
 // Klien API FastAPI (Tahap 4). Dev: Vite mem-proxy /api → http://127.0.0.1:8000 (vite.config.ts).
-import type { CalcRequest, CalcResult, Case, CaseSummary, CompareRequest, Exercise, ExerciseKey, WizardBuildResult, WizardRows, WizardSchema, WizardSolveResult, CompareResult, OptimizeRequest, OptimizeResult, ReportRequest, ScenarioRequest, ScenarioResponse, SensRequest, SensResponse, Summary, TemplateImport } from './case'
+import type { CalcRequest, CalcResult, Case, CaseSummary, AuditRow, CodeRequested, CompareRequest, JobOut, JobResult, UserRow, WsShare, Exercise, ExerciseKey, Health, Me, WsCase, WsCaseFull, WsVersion, WizardBuildResult, WizardRows, WizardSchema, WizardSolveResult, CompareResult, OptimizeRequest, OptimizeResult, ReportRequest, ScenarioRequest, ScenarioResponse, SensRequest, SensResponse, Summary, TemplateImport } from './case'
 
 export const API_BASE = '/api'
 
@@ -14,8 +14,12 @@ export class ApiError extends Error {
   }
 }
 
+/** Tahap 17a: respons 401 (sesi habis / belum masuk, mode multi) diumumkan agar layar masuk tampil. */
+export const UNAUTHORIZED_EVENT = 'vesper:401'
+
 async function send(path: string, init?: RequestInit): Promise<Response> {
-  const res = await fetch(`${API_BASE}${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } })
+  const res = await fetch(`${API_BASE}${path}`, { credentials: 'same-origin', ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } })
+  if (res.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
   if (!res.ok) {
     let detail = res.statusText
     let raw: unknown
@@ -114,3 +118,53 @@ export const postWizardBuild = (rows: WizardRows, answers: Record<string, unknow
 /** Tahap 16b: langkah Solve wizard — hitung + optimasi MILP + rangkuman KPI (rencana optimum jadi plans[0]). */
 export const postWizardSolve = (c: Case, timeLimit: number, signal?: AbortSignal) =>
   call<WizardSolveResult>('/wizard/solve', { method: 'POST', body: JSON.stringify({ case: c, time_limit: timeLimit }), signal })
+
+// ─── Tahap 17a: multi-user (akun lewat kode email, ruang kerja & versi) ───
+export const fetchHealth = () => call<Health>('/health')
+export const authRequestCode = (email: string) => call<CodeRequested>('/auth/request-code', { method: 'POST', body: JSON.stringify({ email }) })
+export const authVerify = (email: string, code: string, name?: string) =>
+  call<Me>('/auth/verify', { method: 'POST', body: JSON.stringify({ email, code, name: name || null }) })
+export const authMe = () => call<Me>('/auth/me')
+export const authLogout = () => send('/auth/logout', { method: 'POST' })
+export const wsList = () => call<WsCase[]>('/ws/cases')
+export const wsGet = (id: string) => call<WsCaseFull>(`/ws/cases/${encodeURIComponent(id)}`)
+export const wsCreate = (c: Case, source: string, name?: string) =>
+  call<WsCase>('/ws/cases', { method: 'POST', body: JSON.stringify({ case: c, source, name: name || null }) })
+export const wsFromExample = (exampleId: string) => call<WsCase>('/ws/cases/from-example', { method: 'POST', body: JSON.stringify({ example_id: exampleId }) })
+export const wsSave = (id: string, c: Case, note: string, baseVersion: number) =>
+  call<WsCase>(`/ws/cases/${encodeURIComponent(id)}/versions`, { method: 'POST', body: JSON.stringify({ case: c, note, base_version: baseVersion }) })
+export const wsDraft = (id: string, c: Case, baseVersion: number) =>
+  send(`/ws/cases/${encodeURIComponent(id)}/draft`, { method: 'PUT', body: JSON.stringify({ case: c, base_version: baseVersion }) })
+export const wsDiscardDraft = (id: string) => send(`/ws/cases/${encodeURIComponent(id)}/draft`, { method: 'DELETE' })
+export const wsVersions = (id: string) => call<WsVersion[]>(`/ws/cases/${encodeURIComponent(id)}/versions`)
+export const wsVersion = (id: string, n: number) => call<Case>(`/ws/cases/${encodeURIComponent(id)}/versions/${n}`)
+export const wsRename = (id: string, name: string) => call<WsCase>(`/ws/cases/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ name }) })
+export const wsDelete = (id: string) => send(`/ws/cases/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
+// ─── Tahap 17b: antrean hitung berat (mode multi) ───
+export type JobKind = 'optimize' | 'solve' | 'scenarios' | 'sensitivity' | 'exercise_key'
+export const jobSubmit = (kind: JobKind, payload: unknown, caseId?: string, caseVersion?: number) =>
+  call<JobOut>('/jobs', { method: 'POST', body: JSON.stringify({ kind, payload, case_id: caseId ?? null, case_version: caseVersion ?? null }) })
+export const jobGet = (id: string) => call<JobOut>(`/jobs/${encodeURIComponent(id)}`)
+export const jobCancel = (id: string) => call<JobOut>(`/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' })
+export const jobResult = (id: string) => call<JobResult>(`/jobs/${encodeURIComponent(id)}/result`)
+export const jobLatest = (caseId: string, version: number, kind: JobKind) =>
+  call<JobResult | null>(`/jobs/latest?case_id=${encodeURIComponent(caseId)}&version=${version}&kind=${kind}`)
+
+// ─── Tahap 17c: berbagi baca-saja, akun, admin ───
+export const wsShared = () => call<WsCase[]>('/ws/shared')
+export const wsShares = (id: string) => call<WsShare[]>(`/ws/cases/${encodeURIComponent(id)}/shares`)
+export const wsShareAdd = (id: string, email: string, canDuplicate: boolean) =>
+  call<WsShare[]>(`/ws/cases/${encodeURIComponent(id)}/shares`, { method: 'POST', body: JSON.stringify({ email, can_duplicate: canDuplicate }) })
+export const wsShareRemove = (id: string, userId: number) => send(`/ws/cases/${encodeURIComponent(id)}/shares/${userId}`, { method: 'DELETE' })
+export const wsDuplicate = (id: string) => call<WsCase>(`/ws/cases/${encodeURIComponent(id)}/duplicate`, { method: 'POST' })
+export async function meExport(): Promise<{ blob: Blob; name: string }> {
+  const res = await send('/me/export')
+  const m = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')
+  return { blob: await res.blob(), name: m?.[1] ?? 'vesper_data.json' }
+}
+export const meDelete = (confirmEmail: string) => send('/me', { method: 'DELETE', body: JSON.stringify({ confirm_email: confirmEmail }) })
+export const adminUsers = () => call<UserRow[]>('/admin/users')
+export const adminPatchUser = (id: number, patch: { role?: 'admin' | 'user'; status?: 'active' | 'disabled' }) =>
+  call<UserRow>(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(patch) })
+export const adminAudit = (action?: string) => call<AuditRow[]>(`/admin/audit?limit=200${action ? `&action=${encodeURIComponent(action)}` : ''}`)

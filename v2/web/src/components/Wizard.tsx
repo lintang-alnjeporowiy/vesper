@@ -8,6 +8,8 @@ import { num, pct } from '../lib/format'
 import { saveBlob, today } from '../lib/report'
 import { CASES } from '../mock/case'
 import { usePlanner } from '../store'
+import { useSession } from '../lib/session'
+import { runHeavy, useJobs } from '../lib/jobs'
 import { Badge, Button, Note } from './ui'
 
 type Row = Record<string, unknown>
@@ -81,9 +83,15 @@ const flowId = (r: Row) => (empty(r['tenant.name']) || empty(r.direction) ? '' :
 let schemaPromise: Promise<WizardSchema> | null = null
 const loadSchema = () => (schemaPromise ??= fetchWizardSchema().catch((e) => { schemaPromise = null; throw e }))
 
+/** Draft wizard per pengguna di mode multi (Tahap 17a). */
+const draftKey = () => {
+  const me = useSession.getState().me
+  return me ? `${DRAFT_KEY}.${me.id}` : DRAFT_KEY
+}
+
 function loadDraft(): Draft | null {
   try {
-    const raw = localStorage.getItem(DRAFT_KEY)
+    const raw = localStorage.getItem(draftKey())
     return raw ? (JSON.parse(raw) as Draft) : null
   } catch {
     return null
@@ -378,6 +386,7 @@ export function Wizard() {
   const [now, setNow] = useState(0)
   const solveAbort = useRef<AbortController | null>(null)
   const [exporting, setExporting] = useState(false)
+  const job = useJobs((s) => (s.active?.kind === 'solve' ? s.active : null))
 
   useEffect(() => {
     loadSchema().then(setSchema).catch((e: unknown) => setSchemaErr(e instanceof Error ? e.message : String(e)))
@@ -405,7 +414,7 @@ export function Wizard() {
   }, [setOpen])
   // draft otomatis
   useEffect(() => {
-    if (draft) localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...draft, step, saved: new Date().toISOString() }))
+    if (draft) localStorage.setItem(draftKey(), JSON.stringify({ ...draft, step, saved: new Date().toISOString() }))
   }, [draft, step])
   // pemeriksaan engine (debounce)
   useEffect(() => {
@@ -513,6 +522,7 @@ export function Wizard() {
     openCase(res.case)
     setOpen(false)
     setScreen(1)
+    if (useSession.getState().me) void useSession.getState().saveNew('wizard') // mode multi: langsung ke ruang kerja
   }
   const runSolve = async () => {
     if (!res?.case) return
@@ -523,7 +533,8 @@ export function Wizard() {
     setNow(t0)
     setSolve({ status: 'running', t0 })
     try {
-      const r = await postWizardSolve(res.case, timeLimit, ac.signal)
+      const c = res.case
+      const r = await runHeavy<WizardSolveResult>('solve', { case: c, time_limit: timeLimit }, () => postWizardSolve(c, timeLimit, ac.signal), ac.signal)
       setSolve({ status: 'ok', r, draft: forDraft })
       setStep(stepIdx('rangkuman'))
     } catch (e) {
@@ -539,6 +550,7 @@ export function Wizard() {
     openCase(solved)
     setOpen(false)
     setScreen(9)
+    if (useSession.getState().me) void useSession.getState().saveNew('wizard')
   }
   const exportSolved = async (kind: 'json' | 'xlsx') => {
     if (!solved) return
@@ -722,7 +734,7 @@ export function Wizard() {
               <div role="status" aria-live="polite" className="flex flex-col gap-1.5">
                 {solve.status === 'running' && (
                   <>
-                    <span className="text-sm">Mengoptimasi… <span className="font-mono">{num((now - solve.t0) / 1000, 0)} s</span> / batas {timeLimit} s</span>
+                    <span className="text-sm">{job?.status === 'queued' ? <>Menunggu antrean server — posisi <span className="font-mono">{job.position ?? '–'}</span></> : <>Mengoptimasi… <span className="font-mono">{num((job?.seconds ?? (now - solve.t0) / 1000), 0)} s</span> / batas {timeLimit} s</>}</span>
                     <span className="block h-1.5 w-full max-w-[480px] overflow-hidden rounded-kontrol bg-permukaan"><span className="block h-full bg-hitam transition-[width]" style={{ width: `${Math.min(100, ((now - solve.t0) / 1000 / timeLimit) * 100)}%` }} /></span>
                     <Note>Tahap: hitung rencana isian → prakalkulasi kandidat → MILP HiGHS → hitung ulang rencana optimum. Batal menghentikan tunggu di browser; server tetap menyelesaikan pemecahan sampai batas waktu.</Note>
                   </>
