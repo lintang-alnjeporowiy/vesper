@@ -56,11 +56,16 @@ CASES_DIR = Path(os.environ.get("TPT_CASES_DIR") or Path(__file__).resolve().par
 #: kasus acuan template Excel (bagian yang tidak ada di template: tarif, TCH, aturan alat, penyimpanan, harga satuan)
 ACUAN = Path(os.environ.get("TPT_TEMPLATE_BASE") or CASES_DIR / "k15-batam.json")
 
+#: Tahap 18a: VESPER_DOCS=0 mematikan /docs, /redoc, /openapi.json (server publik); bawaan hidup (dev & lokal)
+DOCS = os.environ.get("VESPER_DOCS", "1").strip().lower() not in ("0", "false", "tidak", "no")
 app = FastAPI(
     title="Vesper API",
     version="0.9.0",
     description="Engine perencanaan transportasi laut (TPT). Hasil /calculate berkunci id variabel registry.",
     separate_input_output_schemas=False,
+    docs_url="/docs" if DOCS else None,
+    redoc_url="/redoc" if DOCS else None,
+    openapi_url="/openapi.json" if DOCS else None,
 )
 # Tahap 17a: lapisan multi-user (aktif bila VESPER_MODE=multi; mode lokal tidak berubah)
 app.middleware("http")(multi_auth.guard)

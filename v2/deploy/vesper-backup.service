@@ -1,0 +1,14 @@
+# Cadangan harian database Vesper (Tahap 18a): .backup SQLite (aman saat berjalan) + gzip, simpan 14 generasi.
+[Unit]
+Description=Cadangan database Vesper
+
+[Service]
+Type=oneshot
+User=vesper
+Group=vesper
+EnvironmentFile=/etc/vesper.env
+ExecStart=/opt/vesper/current/deploy/backup.sh
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/vesper

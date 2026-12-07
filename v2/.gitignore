@@ -3,3 +3,5 @@
 *.db-wal
 *.db-shm
 .env
+# Rilis Vesper (Tahap 18): arsip dari tools/release.ps1
+release/

@@ -58,6 +58,9 @@ Satu kode, dua mode: tanpa pengaturan apa pun Vesper berjalan sebagai **mode lok
 | `VESPER_SMTP_HOST`, `VESPER_SMTP_PORT`, `VESPER_SMTP_USER`, `VESPER_SMTP_PASSWORD`, `VESPER_SMTP_FROM`, `VESPER_SMTP_TLS` (`starttls`/`ssl`/`none`) | pengiriman kode masuk lewat email; tanpa `VESPER_SMTP_HOST` kode hanya dicatat di log server (`VESPER_MAIL_BACKEND=console`, untuk uji) |
 | `VESPER_COOKIE_SECURE=1` | cookie sesi hanya lewat HTTPS (wajib di server publik) |
 | `VESPER_SESSION_DAYS` | lama sesi (bawaan 14 hari) |
+| `VESPER_PORT` | port lokal uvicorn di server (bawaan 6969; hanya 127.0.0.1) |
+| `VESPER_CLIENT_IP_HEADER=cf-connecting-ip` | IP pengguna dari header Cloudflare (hanya untuk koneksi dari cloudflared lokal) — batas laju & log aktivitas |
+| `VESPER_DOCS=0` | matikan `/docs`, `/redoc`, `/openapi.json` di server publik |
 | `VESPER_TRUST_PROXY=1` | ambil IP klien dari `X-Forwarded-For` (hanya di belakang reverse proxy, mis. Caddy) — dipakai batas laju & log aktivitas |
 
 Pemilik kasus bisa **membagikan baca-saja** ke email pengguna terdaftar (layar 0 → Bagikan; izin duplikat; Cabut). Setiap pengguna bisa **mengekspor** semua datanya (menu nama → Ekspor data saya) dan **menghapus akunnya**. Admin melihat pengguna & **log aktivitas** (90 hari) di layar 0. Batas: 240 permintaan/menit per IP (20/menit untuk kode masuk), upload import 5 MB.
@@ -65,6 +68,49 @@ Pemilik kasus bisa **membagikan baca-saja** ke email pengguna terdaftar (layar 0
 Di mode multi, optimasi, Solve wizard, skenario, sensitivitas, dan kunci soal Bagian B dijalankan lewat **antrean** (satu proses pekerja; 1 hitungan aktif per pengguna, maks 20 antre; batas waktu MILP ≤ 120 s; Batal menghentikan proses di server); hasil dengan isi sama dipakai ulang. Memori puncak satu hitungan ±170 MB (optimasi K15).
 
 Pengguna masuk dengan email → kode 6 digit (berlaku 10 menit, maks 5 percobaan, maks 3 permintaan per 15 menit) — tanpa sandi; email baru otomatis dibuatkan akun. Admin: `GET/PATCH /api/admin/users` (nonaktifkan akun, ubah peran). Rahasia disimpan di berkas env di luar repo, bukan di kode.
+
+## Deploy ke VPS (Tahap 18)
+Target: Ubuntu 24.04 LTS, 1 vCPU, RAM ±1 GB, mode multi-user. Akses publik lewat **Cloudflare Tunnel** (dikelola dari dashboard): hostname Vesper → `http://localhost:6969`; HTTPS & sertifikat di Cloudflare, tanpa Nginx/certbot dan tanpa port masuk 80/443. Build web dilakukan **di mesin dev**, bukan di VPS. Berkas: [deploy/](deploy/) (systemd, contoh env, skrip server) dan `tools/release.ps1`, `tools/fetch-backup.ps1`; arsip rilis membawa README ini.
+
+Susunan di server: rilis di `/opt/vesper/releases/<versi>` (masing-masing dengan `engine/.venv` sendiri; Python 3.13 dipasang uv di `/opt/vesper/python`), `/opt/vesper/current` → rilis aktif, database & cadangan di `/var/lib/vesper` (hanya user `vesper`), konfigurasi & rahasia di `/etc/vesper.env` (root:vesper, 640). Layanan `vesper` (uvicorn 1 worker, hanya `127.0.0.1:6969`, `MemoryMax=850M`) dan `vesper-backup.timer` (harian 02.30, 14 generasi).
+
+**0. Prasyarat:** akses SSH dengan sudo; cloudflared sudah berjalan di VPS sebagai tunnel yang dikelola dashboard; hostname (sub)domain untuk Vesper; akun SMTP untuk kode masuk. Disarankan swap 2 GB:
+```bash
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+
+**1. Buat rilis (di mesin dev):**
+```powershell
+powershell -File v2	ools
+elease.ps1
+```
+Hasil `v2
+eleaseesper-<versi>.tar.gz` (±1 MB; `-SkipCheck` melewati check.ps1). Salin ke VPS, mis. `scp vesper-<versi>.tar.gz <server>:/tmp/`.
+
+**2. Pasang pertama kali (di server):**
+```bash
+cd /tmp && tar -xzf vesper-<versi>.tar.gz
+sudo bash vesper-<versi>/deploy/install.sh /tmp/vesper-<versi>.tar.gz --admin-user "$USER" [--with-ufw]
+```
+Skrip memasang paket dasar, user `vesper`, uv + Python 3.13, `/etc/vesper.env` (dengan `VESPER_SECRET` acak, `VESPER_PORT=6969`, `VESPER_CLIENT_IP_HEADER=cf-connecting-ip`), unit systemd, firewall opsional (`--with-ufw`: tolak semua masuk kecuali OpenSSH — tunnel keluar dari VPS), lalu rilis pertama + cek kesehatan. Port 6969 dipakai proses lain → berhenti dengan pesan. Aman dijalankan ulang.
+
+**3. Isi konfigurasi langsung di server** (jangan ditempel ke chat/repo): `sudo nano /etc/vesper.env` → `VESPER_ADMIN_EMAILS`, `VESPER_SMTP_*` (lihat penjelasan di berkasnya), lalu `sudo systemctl restart vesper`.
+
+**4. Cloudflare Tunnel (dashboard):** Zero Trust → Networks → Tunnels → tunnel VPS ini → *Public Hostname* → *Add*: (sub)domain Vesper, Service **HTTP**, URL **`localhost:6969`**. Di pengaturan domain Cloudflare: *Always Use HTTPS* hidup; **matikan Rocket Loader dan Email Address Obfuscation** (keduanya menyisipkan skrip yang diblokir Content-Security-Policy Vesper). Cloudflare tidak menyimpan cache JSON `/api`; aset web berhash aman di-cache.
+
+**5. Uji asap & admin pertama:** `sudo bash /opt/vesper/current/deploy/smoke.sh` (test antrean forkserver, multi-user, berbagi + ukur memori; DB sementara), lalu buka `https://<hostname>` dan masuk dengan email admin. Cek IP asli tercatat di panel Admin → log aktivitas (bukan 127.0.0.1).
+
+**Pembaruan & rollback:**
+```bash
+sudo bash /opt/vesper/current/deploy/update.sh /tmp/vesper-<versi-baru>.tar.gz   # cadangan pra-update, ganti, cek; gagal → kembali otomatis
+sudo bash /opt/vesper/current/deploy/rollback.sh [versi]                          # kembali ke rilis sebelumnya (3 rilis disimpan)
+```
+Rollback tidak mengubah database; bila rilis baru sudah menaikkan versi skema, pulihkan cadangan `pra-update`.
+
+**Cadangan & pemulihan:** otomatis harian (`systemctl list-timers vesper-backup.timer`); manual `sudo -u vesper bash /opt/vesper/current/deploy/backup.sh manual`; unduh ke mesin dev `powershell -File v2	oolsetch-backup.ps1 -Server <server>` (butuh `--admin-user` saat pasang); pulihkan `sudo bash /opt/vesper/current/deploy/restore.sh /var/lib/vesper/backup/<berkas>.db.gz` (database sekarang dicadangkan dulu sebagai `pra-pulih`).
+
+**Kesehatan & log:** `curl -s http://127.0.0.1:6969/api/health` (harus `"mode":"multi"`), `systemctl status vesper`, `journalctl -u vesper -f` (galat, dan kode masuk bila SMTP belum diisi), `systemctl status cloudflared`.
 
 ## Mengembangkan
 | Perintah (dari folder repo) | Isi |
@@ -80,8 +126,9 @@ Pengguna masuk dengan email → kode 6 digit (berlaku 10 menit, maks 5 percobaan
 | [blueprint/index.html](blueprint/index.html) | peta variabel interaktif, peta layar, prototipe rantai hitung 1 rute (statis) |
 | [cases/](cases/) | kasus K15 (Batam), K21 (Gresik), K24 (Palu) + `case.schema.json` |
 | [engine/](engine/README.md) | engine Python (uv): model `Case`, kalkulasi, optimizer HiGHS, template Excel, FastAPI (`src/tpt_api`) |
-| [web/](web/src/App.tsx) | UI React + Vite + Tailwind + Zustand, layar 0–12 |
+| [web/](web/src/App.tsx) | UI React + Vite + Tailwind + Zustand, layar 0–13 |
 | [design/](design/wireframe-2a.fig) | wireframe OpenPencil (Tahap 2a) + pratinjau PNG |
-| [tools/](tools/) | `run.ps1`, `dev.ps1`, `check.ps1`, ekstraksi K15/K21/K24, export skema & OpenAPI |
+| [tools/](tools/) | `run.ps1`, `dev.ps1`, `check.ps1`, `release.ps1` & `fetch-backup.ps1` (deploy), ekstraksi K15/K21/K24, export skema & OpenAPI |
+| [deploy/](deploy/) | deploy VPS (Tahap 18, Cloudflare Tunnel): unit systemd, `vesper.env.example`, skrip `install`/`update`/`rollback`/`backup`/`restore`/`smoke` |
 
 `../apps/` = v1 (referensi saja, tidak dilanjutkan). Bahan asli TPT ada di `../referensi/` (tidak masuk git).

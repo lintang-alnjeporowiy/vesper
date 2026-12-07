@@ -141,3 +141,26 @@ def test_results_reused_per_content_and_version(multi):
     assert wait(a, ka["id"])["status"] == "done"
     kb = submit(b, "exercise_key", {"case_id": "k15-batam", "part": "A"})
     assert kb["cached"] and b.get(f"/api/jobs/{kb['id']}/result").json()["data"]["part"] == "A"
+
+
+def test_worker_context_and_memory_probe():
+    """Tahap 18a: Linux memakai forkserver (preload runners), Windows spawn; pengukur memori puncak berfungsi."""
+    import sys
+
+    from tpt_api.multi import jobs, runners
+
+    ctx = jobs.Dispatcher._ctx()
+    assert ctx.get_start_method() == ("spawn" if sys.platform == "win32" else "forkserver")
+    peak = runners.peak_mb()
+    assert peak is not None and 5 < peak < 4000
+
+
+def test_docs_can_be_disabled():
+    import subprocess
+    import sys
+
+    code = ("import os; os.environ['VESPER_DOCS']='0'; from fastapi.testclient import TestClient; "
+            "from tpt_api.app import app; c=TestClient(app); "
+            "print(c.get('/docs').status_code, c.get('/openapi.json').status_code, c.get('/api/health').status_code)")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.split()
+    assert out == ["404", "404", "200"]

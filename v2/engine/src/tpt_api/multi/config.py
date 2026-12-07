@@ -32,6 +32,7 @@ class Settings:
     smtp_tls: Literal["starttls", "ssl", "none"] = "starttls"
     secret_from_env: bool = False
     trust_proxy: bool = False
+    client_ip_header: str = ""
 
     @property
     def multi(self) -> bool:
@@ -65,6 +66,7 @@ def settings() -> Settings:
         smtp_from=_env("VESPER_SMTP_FROM") or _env("VESPER_SMTP_USER"),
         smtp_tls=(_env("VESPER_SMTP_TLS").lower() or "starttls"),  # type: ignore[arg-type]
         trust_proxy=_env("VESPER_TRUST_PROXY").lower() in ("1", "true", "ya", "yes"),
+        client_ip_header=_env("VESPER_CLIENT_IP_HEADER").lower(),
     )
 
 

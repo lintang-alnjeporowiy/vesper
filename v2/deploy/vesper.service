@@ -1,0 +1,39 @@
+# Vesper — API + web satu proses (Tahap 18a, SPEC §9.6). Pasang: deploy/install.sh (menyalin ke /etc/systemd/system).
+# Satu worker uvicorn (penghitung batas laju & dispatcher antrean ada di memori proses ini); hitung berat berjalan di
+# proses anak (forkserver) per job. Hanya mendengar 127.0.0.1:${VESPER_PORT} (bawaan 6969); publik lewat Cloudflare
+# Tunnel (cloudflared → http://localhost:6969). IP pengguna dari header CF-Connecting-IP (VESPER_CLIENT_IP_HEADER), jadi
+# uvicorn --no-proxy-headers.
+[Unit]
+Description=Vesper — perencanaan transportasi laut (API + web)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vesper
+Group=vesper
+WorkingDirectory=/opt/vesper/current
+EnvironmentFile=/etc/vesper.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/vesper/current/engine/.venv/bin/uvicorn tpt_api.app:app --host 127.0.0.1 --port ${VESPER_PORT} --workers 1 --no-proxy-headers --no-server-header
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+KillMode=mixed
+# memori: API ±66 MB + satu job puncak ±170 MB (optimasi K15); batas lunak/keras untuk VPS 1 GB
+MemoryHigh=600M
+MemoryMax=850M
+# pengamanan dasar
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/vesper
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

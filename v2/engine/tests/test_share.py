@@ -194,3 +194,36 @@ def test_parallel_two_users(multi):
     assert [e for e in errors if not e.startswith("seen:")] == [], errors
     assert errors[-1] == "seen:2"  # penerima melihat versi baru pemilik
     assert viewer.get("/api/jobs/latest", params={"case_id": cid, "version": 1, "kind": "optimize"}).json() is not None
+
+
+def test_forwarded_for_uses_last_entry(multi, monkeypatch):
+    """Tahap 18a: IP dari X-Forwarded-For = entri terakhir (dari proxy tepercaya), bukan entri pertama yang dipalsukan."""
+    from tpt_api.multi.security import client_ip
+
+    scope = {"headers": [(b"x-forwarded-for", b"1.2.3.4, 10.0.0.9")], "client": ("127.0.0.1", 5000)}
+    assert client_ip(scope) == "127.0.0.1"  # tanpa VESPER_TRUST_PROXY: alamat koneksi
+    monkeypatch.setenv("VESPER_TRUST_PROXY", "1")
+    config.reset()
+    assert client_ip(scope) == "10.0.0.9"
+
+
+def test_cloudflare_client_ip_header(multi, monkeypatch):
+    """Tahap 18a: Cloudflare Tunnel — CF-Connecting-IP dipakai hanya bila koneksi dari cloudflared lokal; batas laju per IP
+    asli (pengguna berbeda tidak berbagi satu jatah 127.0.0.1)."""
+    from tpt_api.multi.security import client_ip
+
+    monkeypatch.setenv("VESPER_CLIENT_IP_HEADER", "CF-Connecting-IP")
+    config.reset()
+    h = [(b"cf-connecting-ip", b"203.0.113.7"), (b"x-forwarded-for", b"6.6.6.6")]
+    assert client_ip({"headers": h, "client": ("127.0.0.1", 5000)}) == "203.0.113.7"
+    assert client_ip({"headers": h, "client": ("198.51.100.2", 5000)}) == "198.51.100.2"  # bukan dari cloudflared lokal
+    assert client_ip({"headers": [], "client": ("127.0.0.1", 5000)}) == "127.0.0.1"
+    monkeypatch.setattr(security, "RATE_AUTH", 2)
+    security.WINDOW.clear()
+    c = TestClient(app, client=("127.0.0.1", 50000))
+
+    def req(ip: str, i: int) -> int:
+        return c.post("/api/auth/request-code", json={"email": f"x{i}@contoh.id"}, headers={"CF-Connecting-IP": ip}).status_code
+
+    assert [req("203.0.113.7", i) for i in range(3)] == [200, 200, 429]
+    assert req("203.0.113.8", 9) == 200  # IP lain punya jatah sendiri

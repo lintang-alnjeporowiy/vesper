@@ -57,13 +57,30 @@ class _Window:
 WINDOW = _Window()
 
 
+LOCAL_PEERS = ("127.0.0.1", "::1")
+
+
 def client_ip(scope: Scope) -> str:
-    if settings().trust_proxy:
+    """IP klien (batas laju & log aktivitas).
+
+    - `VESPER_CLIENT_IP_HEADER` (mis. `cf-connecting-ip` untuk Cloudflare Tunnel, Tahap 18a): header itu dipakai hanya
+      bila koneksi datang dari mesin sendiri (cloudflared di 127.0.0.1); uvicorn dijalankan `--no-proxy-headers`.
+    - `VESPER_TRUST_PROXY=1` (proxy lain): entri **terakhir** X-Forwarded-For (yang ditambahkan proxy tepercaya), bukan
+      entri pertama yang bisa dipalsukan klien.
+    - selain itu: alamat koneksi."""
+    c = scope.get("client")
+    peer = c[0] if c else ""
+    s = settings()
+    want = s.client_ip_header.encode("latin-1") if s.client_ip_header else None
+    if want and peer in LOCAL_PEERS:
+        for k, v in scope.get("headers") or []:
+            if k == want and v.strip():
+                return v.decode("latin-1").strip()
+    if s.trust_proxy:
         for k, v in scope.get("headers") or []:
             if k == b"x-forwarded-for":
-                return v.decode("latin-1").split(",")[0].strip()
-    c = scope.get("client")
-    return c[0] if c else ""
+                return v.decode("latin-1").split(",")[-1].strip()
+    return peer
 
 
 async def _plain(send: Send, status: int, text: str, extra: list[tuple[bytes, bytes]] | None = None) -> None:
