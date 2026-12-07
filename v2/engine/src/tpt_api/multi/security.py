@@ -1,10 +1,12 @@
-"""Keamanan dasar (Tahap 17c, SPEC §9.6): batas ukuran isi permintaan, batas laju per IP (mode multi), header keamanan,
-galat 500 generik. Tanpa layanan tambahan: penghitung di memori proses (satu proses uvicorn, Tahap 18).
+"""Keamanan dasar (Tahap 17c, SPEC §9.6): batas ukuran isi permintaan, batas laju per sesi & plafon per IP (mode
+multi), header keamanan, galat 500 generik. Tanpa layanan tambahan: penghitung di memori proses (satu proses uvicorn,
+Tahap 18).
 """
 
 from __future__ import annotations
 
 import contextvars
+import hashlib
 import logging
 import threading
 import time
@@ -22,8 +24,10 @@ UPLOAD_PATHS = ("/api/template/import", "/api/template/resolve", "/api/cases/val
 UPLOAD_MAX = 5 * 2**20  # import JSON/xlsx
 BODY_MAX = 10 * 2**20  # isi JSON lain (kasus utuh ±0,1–1 MB)
 DRAIN_MAX = 64 * 2**20  # isi kebesaran sampai batas ini dibuang dulu sebelum menjawab 413
-RATE_GENERAL = 240  # permintaan /api per menit per IP (mode multi)
+RATE_GENERAL = 240  # permintaan /api per menit per sesi masuk (belum masuk: per IP) — mode multi
+RATE_IP = 1200  # plafon /api per menit per IP: satu kelas di balik satu NAT/Wi-Fi berbagi IP (temuan Tahap 18b)
 RATE_AUTH = 20  # permintaan /api/auth/request-code & verify per menit per IP
+SESSION_COOKIE = "vesper_session"  # = auth.COOKIE (tidak diimpor: auth → audit → security)
 AUTH_PATHS = ("/api/auth/request-code", "/api/auth/verify")
 CSP = ("default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; "
        "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
@@ -83,6 +87,18 @@ def client_ip(scope: Scope) -> str:
     return peer
 
 
+def session_key(scope: Scope) -> str | None:
+    """Kunci batas laju untuk permintaan bercookie sesi: hash token (token tidak disimpan di penghitung). Cookie palsu
+    yang terus diganti tetap tertahan plafon per IP."""
+    for k, v in scope.get("headers") or []:
+        if k == b"cookie":
+            for part in v.decode("latin-1").split(";"):
+                name, _, value = part.strip().partition("=")
+                if name == SESSION_COOKIE and value.strip('"'):
+                    return hashlib.sha256(value.strip('"').encode()).hexdigest()[:24]
+    return None
+
+
 async def _plain(send: Send, status: int, text: str, extra: list[tuple[bytes, bytes]] | None = None) -> None:
     body = ('{"detail": "' + text.replace('"', "'") + '"}').encode()
     await send({"type": "http.response.start", "status": status,
@@ -117,7 +133,10 @@ class SecurityMiddleware:
         CLIENT_IP.set(ip)
         s = settings()
         if s.multi and path.startswith("/api/"):
-            wait = WINDOW.hit(f"g:{ip}", RATE_GENERAL)
+            sk = session_key(scope)
+            wait = WINDOW.hit(f"i:{ip}", RATE_IP)
+            if not wait:
+                wait = WINDOW.hit(f"s:{sk}" if sk else f"g:{ip}", RATE_GENERAL)
             if not wait and path.startswith(AUTH_PATHS):
                 wait = WINDOW.hit(f"a:{ip}", RATE_AUTH)
             if wait:

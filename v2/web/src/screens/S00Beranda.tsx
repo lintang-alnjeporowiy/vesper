@@ -30,7 +30,8 @@ export default function S00Beranda() {
   const multi = useSession((s) => s.mode === 'multi')
   const sessionBusy = useSession((s) => s.busy)
   // Daftar kasus dari API /cases (file di v2/cases); kasus yang belum diekstrak tetap dari daftar mock.
-  const [apiCases, setApiCases] = useState<CaseListItem[] | null>(null)
+  // undefined = masih dimuat (jangan menampilkan teks "API tidak aktif" sesaat — temuan 18b), null = API mati.
+  const [apiCases, setApiCases] = useState<CaseListItem[] | null | undefined>(undefined)
   useEffect(() => {
     let alive = true
     fetchCases()
@@ -230,7 +231,7 @@ export default function S00Beranda() {
             },
           ]}
         />
-        <Note>{apiCases ? 'Kasus berstatus siap dibaca dari API /cases (folder v2/cases).' : 'API tidak aktif: daftar kasus dari mock.'} K21 dan K24 diekstrak lewat template standar (Tahap 12b–12c). K7 (hub-spoke) di luar cakupan.</Note>
+        <Note>{apiCases ? 'Kasus berstatus siap dibaca dari API /cases (folder v2/cases).' : apiCases === undefined ? 'Memuat daftar kasus dari API…' : 'API tidak aktif: daftar kasus dari mock.'} K21 dan K24 diekstrak lewat template standar (Tahap 12b–12c). K7 (hub-spoke) di luar cakupan.</Note>
       </Section>
 
       <div className="flex w-full gap-8">

@@ -20,7 +20,8 @@ Restart=on-failure
 RestartSec=3
 TimeoutStopSec=20
 KillMode=mixed
-# memori: API ±66 MB + satu job puncak ±170 MB (optimasi K15); batas lunak/keras untuk VPS 1 GB
+# memori: API ±70–120 MB + satu job puncak ±190 MB (K15, Linux); terukur 18b: cgroup puncak ±300 MB; batas lunak/keras
+# untuk VPS 1 GB
 MemoryHigh=600M
 MemoryMax=850M
 # pengamanan dasar

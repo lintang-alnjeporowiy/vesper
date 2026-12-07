@@ -146,6 +146,23 @@ def test_limits_and_headers(multi, monkeypatch):
     assert r429.status_code == 429 and int(r429.headers["retry-after"]) > 0
 
 
+def test_rate_limit_per_session_with_ip_ceiling(multi, monkeypatch):
+    """Tahap 18b: pengguna yang sudah masuk punya jatah per sesi (satu kelas di balik satu NAT tidak berbagi satu jatah),
+    dibatasi plafon per IP; tanpa sesi tetap per IP."""
+    a, b = login("ani@contoh.id"), login("budi@contoh.id")
+    monkeypatch.setattr(security, "RATE_GENERAL", 3)
+    monkeypatch.setattr(security, "RATE_IP", 8)
+    security.WINDOW.clear()
+    assert [a.get("/api/ws/cases").status_code for _ in range(4)] == [200, 200, 200, 429]  # jatah sesi a habis (IP: 4)
+    assert [b.get("/api/ws/cases").status_code for _ in range(3)] == [200, 200, 200]  # sesi b jatah sendiri (IP: 7)
+    anon = TestClient(app)
+    assert anon.get("/api/health").status_code == 200  # IP: 8 = plafon
+    assert anon.get("/api/health").status_code == 429  # lewat plafon IP
+    assert b.get("/api/ws/cases").status_code == 429  # plafon IP berlaku juga untuk sesi
+    assert security.session_key({"headers": [(b"cookie", b"x=1; vesper_session=abc")]}) is not None
+    assert security.session_key({"headers": [(b"cookie", b"x=1")]}) is None
+
+
 def test_local_mode_has_headers_but_no_rate_limit():
     c = TestClient(app)
     assert c.get("/api/health").json()["mode"] == "local"

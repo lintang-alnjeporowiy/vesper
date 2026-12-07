@@ -232,9 +232,23 @@ function SharePanel({ c, onChange, onClose }: { c: WsCase; onChange: () => void;
       setErr(e instanceof Error ? e.message : String(e))
     }
   }
+  // Setelah cabut, daftar dimuat ulang dari server (sumber kebenaran): di uji VPS (Tahap 18b) jawaban 204 lewat
+  // Cloudflare Tunnel tercatat gagal di browser walau server sudah mencabut, dan panel tidak ikut segar.
   const remove = async (uid: number) => {
-    await wsShareRemove(c.id, uid)
-    setShares(shares.filter((s) => s.user_id !== uid))
+    setErr(null)
+    let failure: string | null = null
+    try {
+      await wsShareRemove(c.id, uid)
+    } catch (e) {
+      failure = e instanceof Error ? e.message : String(e)
+    }
+    try {
+      const fresh = await wsShares(c.id)
+      setShares(fresh)
+      if (failure && fresh.some((s) => s.user_id === uid)) setErr(`Gagal mencabut: ${failure}`)
+    } catch (e) {
+      setErr(failure ? `Gagal mencabut: ${failure}` : e instanceof Error ? e.message : String(e))
+    }
     onChange()
   }
   return (

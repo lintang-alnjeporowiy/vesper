@@ -13,6 +13,9 @@ VER=$(tar -xzOf "$TARBALL" --wildcards '*/VERSION' | head -1 | awk '{print $1}')
 DEST=$RELEASES/$VER
 if [ -d "$DEST" ]; then
   [ "$FORCE" = "--force" ] || die "rilis $VER sudah terpasang (pakai --force untuk memasang ulang)"
+  # rilis aktif tidak boleh dihapus selagi layanan (dan skrip ini sendiri) berjalan darinya — temuan 18b
+  [ "$(readlink -e "$CURRENT" 2>/dev/null || true)" != "$(readlink -e "$DEST")" ] \
+    || die "rilis $VER sedang aktif; --force hanya untuk rilis yang tidak aktif (rollback dulu atau buat versi baru)"
   rm -rf "$DEST"
 fi
 
