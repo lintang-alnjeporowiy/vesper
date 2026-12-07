@@ -72,6 +72,51 @@ export const Note = ({ children }: { children: ReactNode }) => <p className="m-0
 export const Label = ({ children }: { children: ReactNode }) => <span className="text-[13px] font-medium text-abu">{children}</span>
 
 // ── Tombol ──────────────────────────────────────────────────────────────────
+export type ChipTone = 'ok' | 'buruk' | 'info' | 'proses'
+
+const CHIP_DOT: Record<ChipTone, string> = {
+  ok: 'bg-hijau',
+  buruk: 'bg-merah',
+  info: 'bg-biru',
+  proses: 'bg-biru animate-pulse',
+}
+
+/** Titik warna status (dipakai chip & tombol akun ponsel). */
+export const ChipDot = ({ tone, className = '' }: { tone: ChipTone; className?: string }) => (
+  <span aria-hidden className={`h-2 w-2 shrink-0 ${CHIP_DOT[tone]} ${className}`} />
+)
+
+/** Chip status bar atas: titik + label pendek; keterangan lengkap muncul saat hover/fokus. `onClick` → chip menjadi
+ *  tombol (mis. ke layar terkait). `hideLabel` = di bawah breakpoint itu (bawaan xl) hanya titik yang tampil agar bar
+ *  muat; label tetap terbaca pembaca layar dan keterangan tetap muncul saat hover. */
+export function StatusChip(props: { tone: ChipTone; label: ReactNode; detail: ReactNode; onClick?: () => void; hideLabel?: 'lg' | 'xl' | '2xl' | '3xl' | 'tidak' }) {
+  const id = useId()
+  const hide = { lg: 'max-lg:sr-only', xl: 'max-xl:sr-only', '2xl': 'max-2xl:sr-only', '3xl': 'max-3xl:sr-only', tidak: '' }[props.hideLabel ?? 'xl']
+  const body = (
+    <>
+      <ChipDot tone={props.tone} />
+      <span className={`whitespace-nowrap ${props.tone === 'buruk' ? 'text-merah' : 'text-hitam'} ${hide}`}>{props.label}</span>
+    </>
+  )
+  const cls = 'flex h-8 items-center gap-1.5 rounded-kontrol border border-garis bg-white px-2 text-[13px] font-medium'
+  return (
+    <span className="group relative flex shrink-0">
+      {props.onClick ? (
+        <button type="button" aria-describedby={id} onClick={props.onClick} className={`${cls} cursor-pointer hover:bg-permukaan`}>{body}</button>
+      ) : (
+        <span role="status" tabIndex={0} aria-describedby={id} className={cls}>{body}</span>
+      )}
+      <span
+        id={id}
+        role="tooltip"
+        className="invisible absolute top-full right-0 z-40 mt-1.5 w-max max-w-80 rounded-kontrol max-md:fixed max-md:inset-x-3 max-md:top-16 max-md:mt-0 max-md:w-auto max-md:max-w-none border border-garis bg-white p-2.5 text-[13px] leading-snug font-normal whitespace-normal text-hitam opacity-0 shadow-[0_4px_16px_rgba(0,0,0,0.15)] transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+      >
+        {props.detail}
+      </span>
+    </span>
+  )
+}
+
 export function Button(props: { variant?: 'utama' | 'garis' | 'tipis'; size?: 'md' | 'sm'; onClick?: () => void; children: ReactNode; disabled?: boolean }) {
   const v = props.variant ?? 'garis'
   const cls =

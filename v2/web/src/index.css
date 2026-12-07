@@ -31,6 +31,8 @@
   --font-mono: 'Chivo Mono Variable', ui-monospace, Consolas, monospace;
   --radius-badge: 2px;
   --radius-kontrol: 4px;
+  /* layar sangat lebar: bar atas menampilkan nama kasus & label status sekunder */
+  --breakpoint-3xl: 115rem;
 }
 
 /* Tema gelap: dipasang lewat <html data-theme="dark"> (sakelar Pengaturan atau prefers-color-scheme; lib/theme.ts). */

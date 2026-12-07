@@ -234,13 +234,13 @@ export default function S00Beranda() {
         <Note>{apiCases ? 'Kasus berstatus siap dibaca dari API /cases (folder v2/cases).' : apiCases === undefined ? 'Memuat daftar kasus dari API…' : 'API tidak aktif: daftar kasus dari mock.'} K21 dan K24 diekstrak lewat template standar (Tahap 12b–12c). K7 (hub-spoke) di luar cakupan.</Note>
       </Section>
 
-      <div className="flex w-full gap-8">
-        <div className="flex grow basis-0 flex-col gap-2 rounded-kontrol border border-garis p-6">
+      <div className="flex w-full gap-8 max-sm:flex-col max-sm:gap-4">
+        <div className="flex min-w-0 grow basis-0 flex-col gap-2 rounded-kontrol border border-garis p-6">
           <span className="text-base font-medium">Import dari JSON</span>
           <Note>File kasus sesuai case.schema.json (termasuk skenario), divalidasi engine lewat API /cases/validate; galat ditampilkan per field.</Note>
-          <span className="font-mono text-[13px]">k15-batam.json · k21-gresik.json · k24-palu.json</span>
+          <span className="font-mono text-[13px] break-words">k15-batam.json · k21-gresik.json · k24-palu.json</span>
         </div>
-        <div className="flex grow basis-0 flex-col gap-2 rounded-kontrol border border-garis p-6">
+        <div className="flex min-w-0 grow basis-0 flex-col gap-2 rounded-kontrol border border-garis p-6">
           <span className="text-base font-medium">Import dari Excel (template standar)</span>
           <Note>Template versi 2: isi 4 sheet inti (Tenant & muatan, Pelabuhan, Kapal, Alat BM) + Parameter; sheet lain opsional. Data yang kurang ditanyakan di dialog saat import. Workbook kelompok berformat bebas dipindahkan ke template lebih dulu (K21/K24: tools/extract_k21.py, extract_k24.py).</Note>
           <span className="font-mono text-[13px]">vesper-template_*.xlsx</span>

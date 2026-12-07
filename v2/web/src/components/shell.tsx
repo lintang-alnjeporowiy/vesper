@@ -6,7 +6,7 @@ import { PH_SAMPLE, PH_SAMPLE_CTX } from '../mock/placeholders'
 import { computedText, isComputed } from '../lib/engine'
 import { useReview } from '../review'
 import { ReviewPanel, VarNotes } from './ReviewPanel'
-import { Badge, Button, InputMark, PH, StatusDot } from './ui'
+import { Badge, Button, InputMark, PH, StatusChip, StatusDot } from './ui'
 import { num } from '../lib/format'
 import { setThemePref, useTheme, type ThemePref } from '../lib/theme'
 import { useSession } from '../lib/session'
@@ -86,23 +86,62 @@ export function Sidebar() {
   )
 }
 
-/** Status /optimize di bar atas (Tahap 9b): NPV optimum vs plan acuan; klik → layar 10 (penuh di 9c). */
+/** Status hitungan engine di bar atas: chip ringkas, keterangan lengkap saat hover/fokus. */
+function CalcChip() {
+  const { dirty, calc, setScreen } = usePlanner()
+  const changed = Object.values(dirty).map((d) => d.label)
+  const incomplete = Object.entries(calc.result?.incomplete ?? {})
+  if (changed.length > 0) {
+    return (
+      <StatusChip tone="buruk" label={`${changed.length} input berubah`} detail={<>
+        <b>Perlu Hitung ulang.</b> Angka hasil masih dari hitungan sebelum perubahan ini: {changed.join(', ')}.
+      </>} />
+    )
+  }
+  if (calc.status === 'offline') {
+    return <StatusChip tone="buruk" label="API mati" detail={<><b>API tidak aktif</b> — semua hasil yang tampil adalah placeholder. Jalankan API lalu tekan Hitung ulang.{calc.error ? ` (${calc.error})` : ''}</>} />
+  }
+  if (calc.status === 'error') {
+    return <StatusChip tone="buruk" label="Kasus ditolak" detail={<><b>Engine menolak kasus.</b> {calc.error} Rincian per field ada di laci jejak.</>} />
+  }
+  if (!calc.result) return <StatusChip tone="proses" label="Menghubungi…" detail="Menghubungi engine untuk hitungan pertama." />
+  if (calc.status === 'loading') return <StatusChip tone="proses" label="Menghitung…" detail="Engine sedang menghitung ulang kasus." />
+  if (incomplete.length > 0) {
+    return (
+      <StatusChip tone="buruk" label={`${incomplete.length} flow gagal`} onClick={() => setScreen(6)} detail={<>
+        <b>Hasil belum lengkap</b> — {incomplete.length} flow tidak terhitung (klik untuk membuka layar 06 Armada):
+        <span className="mt-1 flex flex-col font-mono text-[12px]">{incomplete.map(([f, why]) => <span key={f}>{f}: {why}</span>)}</span>
+      </>} />
+    )
+  }
+  return (
+    <StatusChip tone="ok" label="Engine OK" detail={<>
+      <b>Semua hasil dihitung engine:</b> demand, operasi, biaya pelayaran, terminal, perairan, investasi & agregasi (NPV, unit cost).
+    </>} />
+  )
+}
+
+/** Status /optimize di bar atas (Tahap 9b): NPV optimum; rincian (status, gap, selisih vs manual) saat hover; klik →
+ *  layar 10. */
 function OptimStatus() {
   const { optim, setScreen } = usePlanner()
+  const multi = useSession((s) => s.mode === 'multi') // mode multi: job berjalan sudah tampil di indikator antrean
+  const go = () => setScreen(10)
   if (optim.status === 'idle') return null
-  if (optim.status === 'running') return <span className="text-[13px] text-abu">optimasi berjalan (MILP HiGHS)…</span>
+  if (optim.status === 'running') return multi ? null : <StatusChip tone="proses" label="Optimasi…" onClick={go} detail="Optimasi berjalan (prakalkulasi + MILP HiGHS)." />
   if (optim.status !== 'ok' || !optim.result) {
-    return <span className="text-[13px] text-merah" title={optim.error}>{optim.status === 'offline' ? 'optimasi: API tidak aktif' : 'optimasi gagal · lihat keterangan'}</span>
+    return <StatusChip tone="buruk" label={optim.status === 'offline' ? 'Optimasi: API mati' : 'Optimasi gagal'} onClick={go} detail={optim.error ?? 'Lihat keterangan di layar 10.'} />
   }
   const r = optim.result
   const T = (v: number | null | undefined) => (v == null ? '–' : `Rp ${num(v / 1e12, 3)} T`)
   const delta = r.npv != null && r.baseline_npv ? (r.npv / r.baseline_npv - 1) * 100 : null
-  const title = [`status ${r.status}${r.gap != null ? ` · gap ${num(r.gap * 100, 3)} %` : ''}`, `${num(r.seconds, 1)} s`, ...r.notes].join(' · ')
+  const verdict = r.proven ? 'optimum terbukti' : r.exact ? 'belum terbukti optimum' : 'didekati (heuristik)'
   return (
-    <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-abu" title={title} onClick={() => setScreen(10)}>
-      <span className={r.proven ? 'text-hijau-teks' : 'text-merah'}>{r.proven ? 'optimum terbukti' : r.exact ? 'belum terbukti' : 'didekati'}</span>
-      {' · '}NPV {T(r.npv)}{delta != null ? ` (${delta > 0 ? '+' : ''}${num(delta, 2)} % vs manual)` : ''}
-    </button>
+    <StatusChip tone={r.proven ? 'ok' : 'buruk'} label={`NPV ${T(r.npv)}`} onClick={go} hideLabel="3xl" detail={<>
+      <b>Hasil optimasi: {verdict}.</b> NPV {T(r.npv)}{delta != null ? ` (${delta > 0 ? '+' : ''}${num(delta, 2)} % vs rencana manual)` : ''}.
+      <span className="mt-1 block text-abu">status {r.status}{r.gap != null ? ` · gap ${num(r.gap * 100, 3)} %` : ''} · {num(r.seconds, 1)} s{r.notes.length ? ` · ${r.notes.join(' · ')}` : ''}</span>
+      <span className="mt-1 block text-abu">Klik untuk membuka layar 10.</span>
+    </>} />
   )
 }
 
@@ -120,13 +159,14 @@ function ScenarioPicker({ fallback }: { fallback: string }) {
     if (r?.ok) loadScenario(r)
   }
   return (
-    <span className="flex items-center gap-1.5">
-      <span className="text-[13px] text-abu">Skenario</span>
-      <select aria-label="Skenario aktif" value={activeScenario?.id ?? ''} disabled={scen.status === 'running'} onChange={(e) => void pick(e.target.value)} className="h-8 max-w-[150px] rounded-kontrol border border-garis bg-white px-2 text-sm font-medium xl:max-w-[220px]">
+    // satu-satunya elemen bar atas yang boleh menyempit (min 96 px) bila status tambahan (job, hasil optimasi) muncul
+    <span className="flex min-w-0 items-center gap-1.5">
+      <span className="shrink-0 text-[13px] text-abu max-xl:sr-only">Skenario</span>
+      <select aria-label="Skenario aktif" value={activeScenario?.id ?? ''} disabled={scen.status === 'running'} onChange={(e) => void pick(e.target.value)} className="h-8 min-w-24 max-w-[150px] shrink rounded-kontrol border border-garis bg-white px-2 text-sm font-medium xl:max-w-[180px] 2xl:max-w-[220px]">
         <option value="">{`Kasus · ${fallback}`}</option>
         {list.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select>
-      {scen.status === 'running' && <span className="text-[13px] text-abu">menghitung…</span>}
+      {scen.status === 'running' && <span className="shrink-0 text-[13px] whitespace-nowrap text-abu">menghitung…</span>}
     </span>
   )
 }
@@ -137,62 +177,41 @@ export function TopBar() {
   const multi = useSession((s) => s.mode === 'multi')
   const plan = caseData.plans?.[0]
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-garis bg-white px-3 md:px-4 xl:gap-6 xl:px-6">
-      <button type="button" aria-label={navOpen ? 'Tutup menu langkah' : 'Buka menu langkah'} aria-expanded={navOpen} aria-controls="menu-langkah" onClick={() => setNavOpen(!navOpen)} className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-kontrol border border-garis bg-white text-lg text-hitam md:hidden">
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-garis bg-white px-3 md:px-4 xl:gap-3 xl:px-6 2xl:gap-4 3xl:gap-5">
+      <button type="button" aria-label={navOpen ? 'Tutup menu langkah' : 'Buka menu langkah'} aria-expanded={navOpen} aria-controls="menu-langkah" onClick={() => setNavOpen(!navOpen)} className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-kontrol border border-garis bg-white text-lg text-hitam md:hidden">
         <span aria-hidden="true">{navOpen ? '×' : '≡'}</span>
       </button>
-      <span className="hidden items-center gap-1.5 lg:flex">
-        <span className="text-[13px] text-abu">Kasus</span>
-        <span className="text-sm font-medium">{caseData.meta.name.replace('—', '·')}</span>
+      {/* nama kasus: di xl+ juga tampil di sidebar; di bar atas hanya di layar sangat lebar agar bar tidak meluap */}
+      <span className="hidden min-w-0 items-center gap-1.5 3xl:flex">
+        <span className="shrink-0 text-[13px] text-abu">Kasus</span>
+        <span title={caseData.meta.name} className="min-w-0 max-w-[260px] truncate text-sm font-medium whitespace-nowrap">{caseData.meta.name.replace('—', '·')}</span>
       </span>
-      <span className="hidden h-6 w-px bg-garis lg:block" />
+      <span className="hidden h-6 w-px bg-garis 3xl:block" />
       <span className="hidden md:contents"><ScenarioPicker fallback={plan?.name ?? 'Manual'} /></span>
       <span className="hidden h-6 w-px bg-garis md:block" />
       <span className="flex items-center gap-2">
-        <span className="hidden text-[13px] text-abu sm:inline">Tahun</span>
+        <span className="hidden text-[13px] text-abu 2xl:inline">Tahun</span>
         <span className="flex items-center rounded-badge border border-garis">
           <button type="button" aria-label="Tahun sebelumnya" className="cursor-pointer border-0 bg-transparent px-2 py-1 font-mono text-[13px] text-abu" onClick={() => setYear(Math.max(1, year - 1))}>−</button>
           <span className="px-2 py-1 font-mono text-sm font-medium">{year}</span>
           <button type="button" aria-label="Tahun berikutnya" className="cursor-pointer border-0 bg-transparent px-2 py-1 font-mono text-[13px] text-abu" onClick={() => setYear(Math.min((caseData.horizon.years ?? 20), year + 1))}>+</button>
         </span>
-        <span className="hidden font-mono text-[13px] text-abu sm:inline">/ {(caseData.horizon.years ?? 20)}</span>
+        <span className="hidden font-mono text-[13px] whitespace-nowrap text-abu sm:inline">/ {(caseData.horizon.years ?? 20)}</span>
       </span>
       <span className="grow" />
-      {n === 0 && calc.result && Object.keys(calc.result.incomplete ?? {}).length > 0 && (
-        <button type="button" onClick={() => setScreen(6)} title={Object.entries(calc.result.incomplete ?? {}).map(([f, why]) => `${f}: ${why}`).join('\n')} className="flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-[13px] text-merah">
-          <span className="h-2 w-2 shrink-0 bg-merah" />
-          <span className="max-lg:sr-only">hasil belum lengkap · {Object.keys(calc.result.incomplete ?? {}).length} flow tidak terhitung</span>
-        </button>
-      )}
-      {n > 0 ? (
-        <span role="status" className="flex items-center gap-2 text-[13px] text-merah" title={Object.values(dirty).map((d) => d.label).join(', ')}>
-          <span className="h-2 w-2 shrink-0 bg-merah" />
-          <span className="max-lg:sr-only">{n} input berubah · perlu hitung ulang</span>
-        </span>
-      ) : (
-        <span role="status" className="flex min-w-0 items-center gap-2 text-[13px] text-abu" title={calc.error}>
-          {calc.status === 'offline' ? (
-            <><span className="h-2 w-2 shrink-0 bg-merah" /><span className="max-2xl:sr-only">API tidak aktif · semua hasil placeholder</span></>
-          ) : calc.status === 'error' ? (
-            <><span className="h-2 w-2 shrink-0 bg-merah" /><span className="max-2xl:sr-only">engine menolak kasus · lihat laci</span></>
-          ) : calc.result ? (
-            <><span className="h-2 w-2 shrink-0 bg-hijau" /><span className="max-2xl:sr-only">{calc.status === 'loading' ? 'menghitung…' : 'demand, operasi, biaya pelayaran, terminal, perairan, investasi & agregasi (NPV, unit cost) dihitung engine'}</span></>
-          ) : (
-            <span className="max-lg:sr-only">menghubungi engine…</span>
-          )}
-        </span>
-      )}
+      <CalcChip />
       {multi && <JobIndicator />}
       {multi && <WsBar />}
-      <Button variant="utama" onClick={recalc} disabled={n === 0 && calc.status !== 'offline'}>Hitung ulang</Button>
-      <span className="hidden xl:contents"><OptimStatus /></span>
+      <Button variant="utama" onClick={recalc} disabled={n === 0 && calc.status !== 'offline'}><span className="whitespace-nowrap">Hitung<span className="max-sm:hidden"> ulang</span></span></Button>
+      <span className="hidden lg:contents"><OptimStatus /></span>
       <span className="hidden sm:contents">
         <Button onClick={() => { setScreen(10); void runOptimize() }} disabled={optim.status === 'running'}>
-          {optim.status === 'running' ? 'Mengoptimasi…' : <><span className="max-lg:hidden">Jalankan </span>optimasi</>}
+          {/* satu elemen: di tombol flex, spasi di ujung span terpangkas ("Jalankanoptimasi") */}
+          <span className="whitespace-nowrap">{optim.status === 'running' ? 'Mengoptimasi…' : <><span className="2xl:hidden">Optimasi</span><span className="max-2xl:hidden">Jalankan optimasi</span></>}</span>
         </Button>
       </span>
       <span className="hidden md:contents"><Button variant="tipis" onClick={() => usePlanner.getState().setWizardOpen(true)}>Wizard</Button></span>
-      <span id="tombol-jejak" className="contents"><Button variant="tipis" onClick={toggleTrace}>{traceOpen ? 'Tutup laci' : 'ƒx Jejak'}</Button></span>
+      <span id="tombol-jejak" className="contents"><Button variant="tipis" onClick={toggleTrace}><span className="whitespace-nowrap">{traceOpen ? <>Tutup<span className="max-sm:hidden"> laci</span></> : <>ƒx<span className="max-sm:hidden"> Jejak</span></>}</span></Button></span>
     </header>
   )
 }

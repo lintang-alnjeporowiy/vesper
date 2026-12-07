@@ -1,5 +1,5 @@
 // Tahap 17a: ruang kerja multi-user — status simpan di bar atas & panel "Ruang kerja saya" di layar 0.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { WsCase, WsShare, WsVersion } from '../api/case'
 import { meDelete, meExport, wsDelete, wsDuplicate, wsList, wsShareAdd, wsShareRemove, wsShared, wsShares, wsVersions } from '../api/client'
 import { saveBlob } from '../lib/report'
@@ -7,7 +7,7 @@ import { useLink, useSession, useUnsaved } from '../lib/session'
 import { cancelActive, useJobs } from '../lib/jobs'
 import { CASES } from '../mock/case'
 import { usePlanner } from '../store'
-import { Badge, Button, Note, Section, Table } from './ui'
+import { Badge, Button, ChipDot, Note, Section, StatusChip, Table, type ChipTone } from './ui'
 
 const when = (iso: string) => new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -33,7 +33,16 @@ export function WsBar() {
     if (ok) { setOpen(false); setNote('') }
   }
   const viewer = link?.role === 'viewer'
-  const status = viewer ? `dibagikan oleh ${link?.ownerName ?? '–'} · baca saja · v${link?.viewing ?? link?.head}` : link ? `v${link.head}${link.viewing ? ` · melihat v${link.viewing}` : ''} · ${unsaved ? 'belum disimpan' : 'tersimpan'}` : 'belum di ruang kerja'
+  // chip ringkas; keterangan lengkap saat hover/fokus
+  const chip: { tone: ChipTone; label: string; detail: ReactNode } = viewer && link
+    ? { tone: 'info', label: `Baca saja · v${link.viewing ?? link.head}`, detail: <><b>Dibagikan oleh {link.ownerName ?? 'pemilik'} — baca saja.</b> Perubahan tidak bisa disimpan{link.canDuplicate ? '; Duplikat untuk menyalinnya ke ruang kerja Anda.' : ' (pemilik tidak mengizinkan duplikat).'}</> }
+    : link?.viewing
+      ? { tone: 'info', label: `Lihat v${link.viewing}`, detail: <><b>Melihat versi lama v{link.viewing}</b> dari “{link.name}” (terbaru v{link.head}). Simpan untuk menjadikannya versi {link.head + 1}; riwayat tidak ditimpa.</> }
+      : link && unsaved
+        ? { tone: 'buruk', label: `v${link.head} · berubah`, detail: <><b>Ada perubahan belum disimpan</b> atas v{link.head} “{link.name}” — dijaga otomatis sebagai draft. Simpan untuk menjadikannya versi {link.head + 1}.</> }
+        : link
+          ? { tone: 'ok', label: `v${link.head} tersimpan`, detail: <><b>Tersimpan</b> di ruang kerja sebagai “{link.name}” versi {link.head}.</> }
+          : { tone: 'buruk', label: 'Belum disimpan', detail: <><b>Kasus ini belum ada di ruang kerja Anda</b> (contoh atau import). Simpan untuk menyimpannya sebagai kasus baru (versi 1); sebelum itu perubahan hanya ada di browser ini.</> }
   const duplicateShared = async () => {
     if (!link) return
     try {
@@ -60,23 +69,25 @@ export function WsBar() {
       setMenuMsg(e instanceof Error ? e.message : String(e))
     }
   }
+  const saveAction = viewer ? (
+    <span title={link?.canDuplicate ? 'Salin ke ruang kerja saya untuk mengubahnya' : 'Pemilik tidak mengizinkan duplikat'} className="contents">
+      <Button size="sm" variant="tipis" onClick={() => { setMenu(false); void duplicateShared() }} disabled={busy || !link?.canDuplicate}>Duplikat</Button>
+    </span>
+  ) : (
+    <span title={link ? 'Simpan sebagai versi baru' : 'Simpan ke ruang kerja (kasus baru)'} className="contents">
+      <Button size="sm" variant="tipis" onClick={() => { setMenu(false); if (link) setOpen((v) => !v); else void save() }} disabled={busy || (!!link && !unsaved && !link.viewing)}>Simpan</Button>
+    </span>
+  )
+  // layar < 768 px: status, Simpan/Duplikat, dan akun digabung di satu tombol menu agar bar atas muat
+  const pop = 'absolute top-10 right-0 z-40 flex flex-col gap-2 rounded-kontrol border border-garis bg-white p-3 text-[13px] shadow-[0_4px_16px_rgba(0,0,0,0.15)] max-md:fixed max-md:inset-x-3 max-md:top-16 max-md:w-auto'
   return (
     <span className="relative flex items-center gap-2">
-      <span role="status" className="flex items-center gap-1.5 text-[13px] text-abu">
-        <span className={`h-2 w-2 shrink-0 ${viewer ? 'bg-biru' : link && !unsaved ? 'bg-hijau' : 'bg-merah'}`} />
-        <span className="max-2xl:sr-only">{status}</span>
+      <span className="contents max-md:hidden">
+        <StatusChip tone={chip.tone} label={chip.label} detail={chip.detail} hideLabel="2xl" />
+        {saveAction}
       </span>
-      {viewer ? (
-        <span title={link?.canDuplicate ? 'Salin ke ruang kerja saya untuk mengubahnya' : 'Pemilik tidak mengizinkan duplikat'} className="contents">
-          <Button size="sm" variant="tipis" onClick={() => void duplicateShared()} disabled={busy || !link?.canDuplicate}>Duplikat</Button>
-        </span>
-      ) : (
-        <span title={link ? 'Simpan sebagai versi baru' : 'Simpan ke ruang kerja (kasus baru)'} className="contents">
-          <Button size="sm" variant="tipis" onClick={() => (link ? setOpen((v) => !v) : void save())} disabled={busy || (!!link && !unsaved && !link.viewing)}>Simpan</Button>
-        </span>
-      )}
       {open && link && (
-        <span className="absolute top-10 right-0 z-40 flex w-72 flex-col gap-2 rounded-kontrol border border-garis bg-white p-3 shadow-[0_4px_16px_rgba(0,0,0,0.15)]">
+        <span className={`${pop} w-72`}>
           <label className="flex flex-col gap-1 text-[13px]">
             Catatan versi {link.head + 1} <span className="text-abu">(opsional)</span>
             <input ref={noteRef} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void save(); if (e.key === 'Escape') setOpen(false) }} className="h-8 rounded-kontrol border border-garis bg-white px-2 text-[13px] text-hitam" />
@@ -87,11 +98,18 @@ export function WsBar() {
           </span>
         </span>
       )}
-      <button type="button" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)} title={me.email} className="flex h-8 max-w-[120px] cursor-pointer items-center gap-1 rounded-kontrol border border-garis bg-white px-2 text-[13px] text-hitam">
-        <span className="truncate">{me.name}</span><span aria-hidden="true">▾</span>
+      <button type="button" aria-haspopup="dialog" aria-expanded={menu} aria-label={`Menu akun ${me.name} · ${chip.label}`} onClick={() => setMenu((v) => !v)} title={me.email} className="flex h-8 cursor-pointer items-center gap-1 rounded-kontrol border border-garis bg-white px-2 text-[13px] text-hitam md:max-w-[90px] 2xl:max-w-[120px]">
+        <ChipDot tone={chip.tone} className="md:hidden" />
+        <span aria-hidden="true" className="font-medium md:hidden">{(me.name.trim()[0] ?? '?').toUpperCase()}</span>
+        <span className="truncate max-md:hidden">{me.name}</span><span aria-hidden="true">▾</span>
       </button>
       {menu && (
-        <span role="menu" className="absolute top-10 right-0 z-40 flex w-60 flex-col gap-2 rounded-kontrol border border-garis bg-white p-3 text-[13px] shadow-[0_4px_16px_rgba(0,0,0,0.15)]">
+        <span role="dialog" aria-label="Menu akun" className={`${pop} w-60`}>
+          <span className="flex flex-col gap-1.5 border-b border-garis pb-2 md:hidden">
+            <span className="flex items-center gap-1.5 font-medium"><ChipDot tone={chip.tone} />{chip.label}</span>
+            <span className="text-abu">{chip.detail}</span>
+            {saveAction}
+          </span>
           <span className="flex flex-col"><span>{me.name}</span><span className="text-abu">{me.email}{me.role === 'admin' ? ' · admin' : ''}</span></span>
           <Button size="sm" variant="tipis" onClick={() => void exportData()}>Ekspor data saya (JSON)</Button>
           {delAsk ? (
@@ -113,15 +131,24 @@ export function WsBar() {
   )
 }
 
-/** Bar atas (mode multi): job hitung berat aktif — posisi antrean / detik berjalan, Batal (proses di server dihentikan). */
+/** Bar atas (mode multi): job hitung berat aktif — posisi antrean / detik berjalan, Batal (proses di server dihentikan).
+ *  Di layar < 1024 px tampil sebagai bar melayang di bawah layar agar bar atas tetap muat. */
 export function JobIndicator() {
   const a = useJobs((s) => s.active)
+  const name = a ? `${a.label.charAt(0).toUpperCase()}${a.label.slice(1)}` : ''
+  const label = !a ? '' : a.status === 'queued' ? `Antre #${a.position ?? '–'}` : a.cancel_requested ? 'Membatalkan…' : `${name} ${Math.round(a.seconds ?? 0)} s`
+  const floating = 'max-lg:fixed max-lg:inset-x-3 max-lg:bottom-3 max-lg:z-40 max-lg:rounded-kontrol max-lg:border max-lg:border-garis max-lg:bg-white max-lg:p-2 max-lg:shadow-[0_4px_16px_rgba(0,0,0,0.15)]'
   return (
-    <span role="status" aria-live="polite" className="flex items-center gap-2 text-[13px]">
+    <span aria-live="polite" className={`flex items-center gap-2 text-[13px] ${a ? floating : ''}`}>
       {a && (
         <>
-          <span className="h-2 w-2 shrink-0 animate-pulse bg-biru" />
-          <span className="max-xl:sr-only">{a.status === 'queued' ? `${a.label}: antre #${a.position ?? '–'}` : a.cancel_requested ? `${a.label}: membatalkan…` : `${a.label}: ${Math.round(a.seconds ?? 0)} s`}</span>
+          <StatusChip
+            tone="proses"
+            hideLabel="3xl"
+            label={label}
+            detail={<><b>{name}</b> {a.status === 'queued' ? `menunggu di antrean server (posisi ${a.position ?? '–'}); satu hitungan berat berjalan bergantian.` : a.cancel_requested ? 'sedang dibatalkan di server.' : `berjalan di server ${Math.round(a.seconds ?? 0)} s.`} Batal menghentikan prosesnya.</>}
+          />
+          <span aria-hidden="true" className="grow lg:hidden">{label}</span>
           <Button size="sm" variant="tipis" onClick={() => void cancelActive()} disabled={a.cancel_requested}>Batal</Button>
         </>
       )}
