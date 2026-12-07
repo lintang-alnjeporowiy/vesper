@@ -33,7 +33,8 @@ sudo -u vesper "$DEST/engine/.venv/bin/python" -c "import tpt_api.app" || die "r
 PREV=$(readlink -e "$CURRENT" 2>/dev/null || true)
 if [ -n "$PREV" ] && [ -f "$DATA/vesper.db" ]; then
   say "cadangan sebelum ganti rilis"
-  sudo -u vesper env VESPER_PY="$DEST/engine/.venv/bin/python" bash "$DEST/deploy/backup.sh" pra-update
+  sudo -u vesper env VESPER_PY="$DEST/engine/.venv/bin/python" bash "$DEST/deploy/backup.sh" pra-update \
+    || die "cadangan pra-update gagal; rilis aktif tidak diganti"
 fi
 
 say "ganti ke $VER"

@@ -25,5 +25,6 @@ gzip -9 "$FILE"
 chmod 640 "$FILE.gz"
 echo "cadangan: $FILE.gz ($(du -h "$FILE.gz" | cut -f1))"
 # simpan KEEP cadangan harian terbaru (cadangan berlabel lain disimpan 30 hari)
-ls -1t "$OUT"/vesper-*-harian.db.gz 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
+# (belum ada cadangan harian → ls gagal; dengan pipefail itu menggagalkan skrip & update.sh berhenti diam-diam — temuan 18b)
+{ ls -1t "$OUT"/vesper-*-harian.db.gz 2>/dev/null || true; } | tail -n +$((KEEP + 1)) | xargs -r rm --
 find "$OUT" -name 'vesper-*.db.gz' ! -name '*-harian.db.gz' -mtime +30 -delete
