@@ -48,5 +48,6 @@ def send(to: str, subject: str, body: str) -> None:
 
 def send_code(to: str, code: str, minutes: int) -> None:
     send(to, f"Kode masuk Vesper: {code}",
-         f"Kode masuk Vesper Anda: {code}\n\nBerlaku {minutes} menit dan hanya sekali pakai. "
-         "Abaikan email ini bila Anda tidak meminta kode.\n\n— Vesper · perencanaan transportasi laut")
+         f"Salam hangat,\n\nBerikut kode masuk Vesper Anda:\n\n    {code}\n\n"
+         f"Kode ini berlaku {minutes} menit dan hanya dapat dipakai sekali. "
+         "Abaikan email ini bila Anda tidak meminta kode.\n\n— Vesper")
