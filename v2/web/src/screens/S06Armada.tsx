@@ -110,8 +110,8 @@ export default function S06Armada() {
             </span>
             <Slider label="Tahun tinjau" value={year} min={1} max={(c.horizon.years ?? 20)} step={1} display={`${year} / ${(c.horizon.years ?? 20)}`} onChange={setYear} input={false} dark />
             <span className="flex items-center gap-2">
-              {c.plans?.[0]?.ship_by_flow[flow.id] === shipId ? <Badge kind="audit">rencana k15-excel</Badge> : <Badge kind="gugur">diubah dari rencana</Badge>}
-              <span className="text-[13px] text-abu">pilihan Evolver: {c.ships.find((s) => s.id === c.plans?.[0]?.ship_by_flow[flow.id])?.name}</span>
+              {c.plans?.[0]?.ship_by_flow[flow.id] === shipId ? <Badge kind="audit">rencana {c.plans[0].id}</Badge> : <Badge kind="gugur">diubah dari rencana</Badge>}
+              <span className="text-[13px] text-abu">kapal rencana {c.plans?.[0]?.name ? `(${c.plans[0].name})` : ''}: {c.ships.find((s) => s.id === c.plans?.[0]?.ship_by_flow[flow.id])?.name ?? '–'}</span>
             </span>
             <Note>Kecepatan = Vs kapal (keputusan kecepatan, I2, menyusul).</Note>
           </div>

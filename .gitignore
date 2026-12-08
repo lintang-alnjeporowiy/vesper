@@ -8,6 +8,11 @@ referensi/
 *.pdf
 ~$*
 
+# ── Video demo: bahan kasus KEK Arun (laporan & PPT kelompok lain + turunannya) dan proyek Remotion
+#    (tangkapan layar, render, musik, node_modules ±1 GB) — lokal saja, jangan di-commit ──
+bahan-demo/
+demo-video/
+
 # ── v1 (repo git tersendiri, hanya referensi) & arsip catatan lama ──
 apps/
 arsip/

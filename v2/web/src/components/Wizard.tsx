@@ -98,10 +98,12 @@ function loadDraft(): Draft | null {
   }
 }
 
+const PLAN_DEFAULT = { 'plans[0].id': 'rencana', 'plans[0].name': 'Rencana wizard', 'plans[0].description': null }
+
 function emptyRows(): WizardRows {
   return {
     sheets: { [FLOW]: [], Pelabuhan: [], Kapal: [], 'Alat BM': [] },
-    parameters: { 'meta.id': '', 'meta.name': '', 'meta.kek_name': '', 'meta.kek_port_name': '', 'meta.location': '', 'meta.description': null, 'meta.extracted_at': null, 'plans[0].id': 'rencana', 'plans[0].name': 'Rencana wizard', 'plans[0].description': null },
+    parameters: { 'meta.id': '', 'meta.name': '', 'meta.kek_name': '', 'meta.kek_port_name': '', 'meta.location': '', 'meta.description': null, 'meta.extracted_at': null, ...PLAN_DEFAULT },
     advanced: {},
   }
 }
@@ -479,6 +481,8 @@ export function Wizard() {
         const c: Case | undefined = kind === 'aktif' ? caseData : CASES.find((x) => x.id === example)?.data
         if (!c) throw new Error('kasus contoh tidak tersedia')
         rows = await postWizardRows(c)
+        // kasus baru: identitas rencana tidak diwarisi dari kasus sumber (mis. `k15-excel` K15)
+        rows = { ...rows, parameters: { ...rows.parameters, ...PLAN_DEFAULT } }
         label = c.meta.name
       }
       setDraft({ rows, answers: {}, step: 1, label, saved: new Date().toISOString() })
